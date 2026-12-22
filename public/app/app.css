@@ -1,0 +1,226 @@
+/* Bilmasvoy Mini App — katak daftar va qizil ruchka. */
+
+@font-face { font-family: 'Kalam'; src: url('fonts/kalam-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Kalam'; src: url('fonts/kalam-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Nunito'; src: url('fonts/nunito-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Nunito'; src: url('fonts/nunito-latin-800-normal.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+
+:root {
+  --paper: #FCFDFF;
+  --grid: #DCE8F7;
+  --margin: #F08A8A;
+  --ink: #2340A8;       /* ruchka siyohi — Bilmasvoy yozuvi */
+  --pencil: #7C8498;    /* qalam — o'ylash */
+  --red: #D7263D;       /* o'qituvchi ruchkasi — o'quvchi belgilari */
+  --green: #1F9D55;
+  --slice-a: #4C7DF0;
+  --slice-b: #F2A33A;
+  --text: #1E2340;
+  --dock: #FFFFFF;
+  --line: #E3E8F2;
+  --cell: 24px;
+  --hand: 'Kalam', 'Comic Sans MS', cursive;
+  --ui: 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--ui);
+  color: var(--text);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--slice-a); outline-offset: 2px; border-radius: 8px; }
+
+/* ---------- yuqori panel ---------- */
+.top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 14px;
+  background: var(--dock);
+  border-bottom: 1px solid var(--line);
+}
+.who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.avatar { width: 46px; height: 46px; flex: none; }
+.avatar svg { width: 100%; height: 100%; display: block; }
+.avatar.bounce svg { animation: bounce .5s ease; }
+.avatar.shake svg { animation: shake .45s ease; }
+.who-text { min-width: 0; }
+.name { font-weight: 800; font-size: 17px; line-height: 1.1; }
+.title { font-size: 13px; color: var(--pencil); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.score { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+.streak { color: #E4572E; }
+.menu-btn { border: 0; background: transparent; padding: 6px; border-radius: 10px; display: grid; place-items: center; }
+.menu-btn svg { fill: var(--pencil); }
+.progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--line); }
+.progress i { display: block; height: 100%; width: 0; background: var(--green); transition: width .6s ease; }
+
+/* ---------- daftar varag'i ---------- */
+.page {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 16px 28px 58px;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(90deg, transparent 43px, var(--margin) 43px, var(--margin) 45px, transparent 45px),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 100% 100%, var(--cell) var(--cell), var(--cell) var(--cell);
+  background-attachment: local;
+  scroll-behavior: smooth;
+}
+.entry { margin: 0 0 22px; max-width: 520px; }
+.entry.appear { animation: write .35s ease-out; }
+
+/* Misol raqami — daftardagidek, qalam bilan */
+.exercise {
+  font-family: var(--hand); font-weight: 700; color: var(--pencil); font-size: 18px;
+  margin-top: 30px; padding-top: 10px; border-top: 2px dashed #C9D6EA; max-width: 520px;
+}
+.page > .exercise:first-child { margin-top: 0; border-top: 0; }
+
+/* Bilmasvoy yozuvi — ko'k ruchka, qo'lyozma */
+.note { font-family: var(--hand); color: var(--ink); font-size: 21px; line-height: 1.35; }
+.note p { margin: 0 0 8px; }
+.note b { font-weight: 700; }
+.note .think { color: var(--pencil); font-size: 19px; border-left: 3px dotted #C3C9D6; padding-left: 10px; margin: 6px 0 10px; }
+
+/* Kasrlar — ustma-ust, qo'lyozmada */
+.eq { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 12px; font-family: var(--hand); font-weight: 700; color: var(--ink); }
+.fr { display: inline-flex; flex-direction: column; align-items: center; font-size: 38px; line-height: 1; min-width: 34px; }
+.fr .num, .fr .den { padding: 0 6px; }
+.fr .bar { align-self: stretch; height: 3px; background: currentColor; border-radius: 2px; margin: 5px 0; }
+.eq .op { font-size: 34px; color: var(--pencil); }
+.eq .whole { font-size: 38px; }
+.eq .q { font-size: 42px; color: var(--slice-b); }
+.eq .bilmasvoy { color: var(--ink); }
+.eq .student { color: var(--red); }
+.eq .right { color: var(--green); }
+
+/* Pitsa rasmlari */
+.pies { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 6px 0 12px; }
+.pies svg { width: 74px; height: 74px; }
+.pies .op { font-family: var(--hand); font-size: 30px; color: var(--pencil); }
+.pies figure { margin: 0; text-align: center; }
+.pies figcaption { font-family: var(--hand); color: var(--pencil); font-size: 16px; }
+
+/* O'quvchi belgilari — qizil ruchka */
+.mark {
+  font-family: var(--hand); font-weight: 700; color: var(--red);
+  font-size: 22px; line-height: 1.3;
+  margin-left: auto; text-align: right;
+  transform: rotate(-2deg); transform-origin: right center;
+  padding-right: 4px;
+}
+.mark .stroke { display: inline-block; vertical-align: middle; width: 34px; height: 34px; margin-right: 6px; }
+.mark .stroke path { stroke: var(--red); stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw .4s ease forwards; }
+.mark .eq { justify-content: flex-end; }
+
+/* Bilmasvoy yozmoqda... */
+.typing { font-family: var(--hand); color: var(--pencil); font-size: 19px; display: flex; align-items: center; gap: 8px; }
+.typing .pen { display: inline-block; animation: scribble .6s ease-in-out infinite alternate; }
+
+/* ---------- pastki panel ---------- */
+.dock {
+  background: var(--dock);
+  border-top: 1px solid var(--line);
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+}
+.dock:empty { display: none; }
+.btn {
+  display: block; width: 100%;
+  border: 2px solid var(--line); background: #fff;
+  border-radius: 16px; padding: 13px 16px;
+  font-weight: 800; font-size: 16px; text-align: left;
+  transition: transform .08s ease, background .15s ease;
+}
+.btn:active { transform: scale(.98); }
+.btn + .btn { margin-top: 8px; }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; text-align: center; }
+.btn.ghost { text-align: center; color: var(--ink); }
+.option { display: flex; align-items: center; gap: 12px; }
+.option::before {
+  content: ''; flex: none; width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid #B9C2D6;
+}
+
+/* To'g'ri / Xato — qizil ruchka belgilari */
+.verdicts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.verdict {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  border: 2px solid var(--line); background: #fff; border-radius: 18px;
+  padding: 10px 8px 12px; font-weight: 800; font-size: 16px;
+}
+.verdict svg { width: 40px; height: 40px; }
+.verdict path { stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.verdict.yes path { stroke: var(--green); }
+.verdict.no path { stroke: var(--red); }
+.verdict:active { transform: scale(.97); }
+
+/* Kasr kiritish: ustma-ust katakchalar + raqamlar */
+.fraction-input { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 10px; }
+.slots { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
+.slot {
+  width: 86px; height: 52px; border-radius: 12px;
+  border: 2px dashed #B9C2D6; background: var(--paper);
+  font-family: var(--hand); font-weight: 700; font-size: 34px; color: var(--red);
+  display: grid; place-items: center;
+}
+.slot.active { border-style: solid; border-color: var(--red); }
+.slots .bar { width: 96px; height: 4px; background: var(--red); border-radius: 2px; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.key { border: 0; background: #F1F4FA; border-radius: 14px; padding: 12px 0; font-weight: 800; font-size: 22px; }
+.key:active { background: #E2E8F3; }
+.key.send { background: var(--red); color: #fff; font-size: 17px; }
+.key.send:disabled { background: #F3B9C1; }
+
+/* O'z so'zi bilan tushuntirish */
+.write { display: flex; gap: 8px; align-items: flex-end; }
+.write textarea {
+  flex: 1; min-height: 52px; max-height: 140px; resize: none;
+  border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px;
+  font-family: var(--hand); font-size: 20px; color: var(--red); background: var(--paper);
+}
+.write .btn { width: auto; padding: 14px 18px; }
+
+/* Menyu va natijalar oynasi */
+.menu {
+  position: fixed; top: 62px; right: 12px; z-index: 20;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(30, 35, 64, .16); overflow: hidden;
+}
+.menu button { display: block; width: 100%; border: 0; background: none; padding: 13px 18px; text-align: left; font-weight: 700; }
+.menu button + button { border-top: 1px solid var(--line); }
+.sheet { position: fixed; inset: 0; z-index: 30; background: rgba(30, 35, 64, .35); display: flex; align-items: flex-end; }
+.sheet[hidden], .menu[hidden] { display: none; }
+.sheet-card {
+  width: 100%; background: var(--paper); border-radius: 22px 22px 0 0;
+  padding: 20px 18px calc(16px + env(safe-area-inset-bottom));
+  max-height: 85dvh; overflow-y: auto; animation: up .25s ease;
+}
+.sheet-body { font-size: 16px; line-height: 1.5; margin-bottom: 14px; }
+.sheet-body h2 { font-family: var(--hand); color: var(--ink); font-size: 28px; margin: 0 0 8px; }
+.stat { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--grid); }
+.stat b { color: var(--ink); text-align: right; }
+.tip { margin-top: 12px; padding: 12px 14px; background: #FFF6E5; border-radius: 12px; }
+
+@keyframes write { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes scribble { from { transform: translateX(-3px) rotate(-8deg); } to { transform: translateX(3px) rotate(6deg); } }
+@keyframes bounce { 0%, 100% { transform: none; } 40% { transform: translateY(-6px) scale(1.06); } }
+@keyframes shake { 0%, 100% { transform: none; } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+@keyframes up { from { transform: translateY(30px); opacity: .6; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+  .mark .stroke path { stroke-dashoffset: 0; }
+}

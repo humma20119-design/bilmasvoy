@@ -15,7 +15,7 @@ import * as persona from './persona.js';
 import * as adaptive from './adaptive.js';
 import { analyze } from './explain.js';
 
-const LEVELS = [
+export const LEVELS = [
   { xp: 0, title: 'Bilmasvoy' },
   { xp: 30, title: 'Ozgina biladigan Bilmasvoy' },
   { xp: 70, title: 'Kasrchi Bilmasvoy' },

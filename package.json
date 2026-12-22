@@ -6,9 +6,12 @@
   "description": "Bilmasvoy — o'quvchi o'rgatadigan Telegram bot (SVU)",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "simulate": "node tools/simulate.js"
+    "simulate": "node tools/simulate.js",
+    "build:app": "node tools/build_app.mjs"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0"
+    "wrangler": "^4.0.0",
+    "@fontsource/kalam": "^5.0.0",
+    "@fontsource/nunito": "^5.0.0"
   }
 }

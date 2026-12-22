@@ -50,9 +50,11 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Wrangler o'rnatish
+      - name: Wrangler o'rnatish va Mini App yig'ish
         if: steps.check.outputs.ready == 'true'
-        run: npm install --no-audit --no-fund
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:app
 
       - name: D1 bazasi (yo'q bo'lsa yaratiladi)
         if: steps.check.outputs.ready == 'true'

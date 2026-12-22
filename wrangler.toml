@@ -3,6 +3,10 @@ main = "src/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
+# Mini App sahifasi (public/app). Mos fayl bo'lmasa, so'rov Worker'ga o'tadi.
+[assets]
+directory = "./public"
+
 # database_id GitHub Actions tomonidan avtomatik qo'yiladi (deploy.yml).
 [[d1_databases]]
 binding = "DB"
