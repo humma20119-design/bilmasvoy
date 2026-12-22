@@ -38,7 +38,7 @@ export const misconceptions = [
     // a=1 yoki b=1 bo'lsa bu xato boshqa xatolar bilan adashib ketadi, a=b=2 da esa javob to'g'ri chiqib qoladi.
     when: (p) => p.a > 1 && p.b > 1 && p.a * p.b !== p.a + p.b,
     result: (p) => [p.a * p.b, p.n],
-    where: "Suratlarni qo'shish o'rniga ko'paytirdim",
+    where: "Suratlarni ko'paytirib yubordim",
     hint: (p) =>
       `"Qo'shish" — bo'laklarni bir joyga yig'ish: ${p.a} ta bo'lakning yoniga yana ${p.b} ta bo'lak qo'yamiz. ` +
       `Jami ${p.a + p.b} ta bo'lak bo'ladi.`,
@@ -118,12 +118,12 @@ export function whereOptions(p, rng = Math.random) {
 
 /** "Nega maxraj o'zgarmaydi?" savoli uchun tanlovlar. */
 export function whyOptions(p, rng = Math.random) {
-  const verb = p.op === '+' ? "qo'shamiz" : 'ayiramiz';
   return shuffle(
     [
-      { id: 'deep', text: `Bo'laklar o'lchami o'zgarmaydi, faqat sonini ${verb}` },
-      { id: 'rule', text: 'Qoida shunaqa: maxraj doim o\'zgarmaydi' },
-      { id: 'bad1', text: `Maxrajni ${p.op === '+' ? "qo'shish" : 'ayirish'} qiyin bo'lgani uchun` },
+      // Tugma yozuvlari telefonda to'liq sig'ishi uchun qisqa (34 belgigacha).
+      { id: 'deep', text: "Bo'laklar kattaligi o'zgarmaydi" },
+      { id: 'rule', text: "Qoida shunaqa, maxraj o'zgarmaydi" },
+      { id: 'bad1', text: `Maxrajni ${p.op === '+' ? "qo'shish" : 'ayirish'} qiyin` },
       { id: 'bad2', text: 'Katta son har doim yutadi' },
     ],
     rng,

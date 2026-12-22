@@ -313,9 +313,15 @@ function onFix(s, say, text, rng) {
     const red = reduce(ans);
     if (gcd(ans[0], ans[1]) > 1 && red[1] !== 1) {
       tokens.push({ op: '=' }, { frac: red, color: 'right' });
-      note = " Uni qisqartirsa ham bo'ladi.";
+      note = " Uni qisqartirsa ham bo'lar ekan.";
     }
-    say(`${pick(rng, ['Zo\'r!', 'Ajoyib!', 'Barakalla!'])} To'g'ri! ✅${note}\n\n${topic.picture(r)}`, null, tokens);
+    // Bilmasvoy — o'rganuvchi: baho qo'ymaydi, ustozidan o'rganib, rasm bilan o'zi ishonch hosil qiladi.
+    say(
+      `${pick(rng, ['Aha, javob shunday ekan-da! 💡', 'Voy, endi tushundim! 💡', 'Ana endi tushunarli! 💡'])}${note}\n\n` +
+        `Rasm chizib tekshirib ko'rdim — haqiqatan ham shunday chiqdi:\n\n${topic.picture(r)}`,
+      null,
+      tokens,
+    );
     s.step = 'why';
     askWhy(s, say, rng);
     return { state: s, messages: drain(say) };
@@ -325,7 +331,7 @@ function onFix(s, say, text, rng) {
   if (m) s.stats.own[m.id] = (s.stats.own[m.id] || 0) + 1;
   if (s.tries >= 3) {
     say(
-      `Keling, birga hisoblaymiz 🤝\n\n${topic.picture(r)}\n\n` +
+      `Ustoz, keling, rasm chizib birga hisoblab ko'raylik 🤝\n\n${topic.picture(r)}\n\n` +
         (m ? m.hint(r) : 'Maxraj o\'zgarmaydi, faqat suratlar bilan amal bajariladi.'),
       null,
       equation(r, right, 'right'),
@@ -335,9 +341,17 @@ function onFix(s, say, text, rng) {
     return { state: s, messages: drain(say) };
   }
   if (m) {
-    say(`Voy, siz ham men kabi qildingizmi? 🙈 Sizning javobingiz 👆\n\n${m.hint(r)}\n\nYana bir urinib ko'ring:`, null, equation(r, ans, 'student'));
+    say(
+      `Voy, ustoz, siz ham men kabi qildingizmi? 🙈 Men rasm chizib o'ylab ko'rdim:\n\n${m.hint(r)}\n\nQayta hisoblab ko'rasizmi?`,
+      null,
+      equation(r, ans, 'student'),
+    );
   } else {
-    say(`Hmm, bunday chiqmaydi shekilli 🤔 Rasmga qarang:\n\n${pictureNoAnswer(r)}\n\nYana bir urinib ko'ring:`, null, equation(r, ans, 'student'));
+    say(
+      `Hmm, ustoz, men rasm chizib tekshirib ko'rdim — boshqacha chiqyapti 🤔\n\n${pictureNoAnswer(r)}\n\nQayta hisoblab ko'rasizmi?`,
+      null,
+      equation(r, ans, 'student'),
+    );
   }
   return { state: s, messages: drain(say) };
 }

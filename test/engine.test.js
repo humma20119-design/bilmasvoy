@@ -97,7 +97,7 @@ test("to'g'ri yechimni xato deyish va 3 ta noto'g'ri urinishdan keyin yordam", (
     s.send({ type: 'text', text: '99/98' });
     s.send({ type: 'text', text: '97/98' });
     const msgs = s.send({ type: 'text', text: '96/98' });
-    assert.match(msgs[0].text, /birga hisoblaymiz/);
+    assert.match(msgs[0].text, /birga hisoblab/);
     assert.equal(s.state.step, 'why');
     return;
   }
@@ -150,7 +150,7 @@ test('2000 qadamlik tasodifiy o\'quvchi: xatosiz, Telegram cheklovlariga mos', (
         assert.ok(!/undefined|NaN|\[object/.test(m.text), m.text);
         for (const b of (m.buttons || []).flat()) {
           assert.ok(new TextEncoder().encode(b.data).length <= 64, 'callback_data <= 64 bayt');
-          assert.ok(b.text.length > 0 && b.text.length <= 60, b.text);
+          assert.ok(b.text.length > 0 && b.text.length <= 34, `tugma yozuvi telefonga sig'masligi mumkin: ${b.text}`);
         }
       }
       if (s.state.step === 'fix') {
