@@ -392,7 +392,7 @@ function finishRound(s, say, rng = Math.random) {
     );
   }
   const L = LEVELS[s.level];
-  say(`${L.face} Rahmat, ustoz! Bilmasvoy: <b>${L.title}</b> · ⭐ ${s.xp}`, [
+  say(`${L.face} Rahmat, ustoz! Darajam: <b>${L.title}</b> · ⭐ ${s.xp}`, [
     [btn('➡️ Yana bitta misol', s, 'next')],
     [btn('📊 Natijalarim', s, 'stats')],
   ]);
@@ -429,7 +429,7 @@ function report(s) {
     `To'g'ri javobni birinchi urinishda yozdingiz: ${st.fixedFirst}`,
     whyTotal ? `"Nega?" savoliga chuqur javob: ${st.why.deep}/${whyTotal}` : null,
     '',
-    `Bilmasvoy: ${L.face} ${L.title} · ⭐ ${s.xp}`,
+    `Bilmasvoy darajasi: ${L.face} ${L.title} · ⭐ ${s.xp}`,
   ].filter((x) => x !== null);
   const top = Object.entries(st.own).sort((a, b) => b[1] - a[1])[0];
   if (top) {
