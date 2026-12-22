@@ -38,13 +38,27 @@ function save() {
 
 async function run(event) {
   if (!ONLINE) return handle(state || newState(), { ...event, firstName, now: Date.now() });
-  const res = await fetch('../api/event', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ initData: tg.initData, event }),
-  });
-  if (!res.ok) throw new Error(String(res.status));
-  return res.json();
+  // Ba'zi mobil tarmoqlarda birinchi ulanish (QUIC/HTTP3) uziladi; brauzer keyingi urinishda
+  // oddiy ulanishga o'tadi. Shuning uchun tarmoq xatosida 2 marta qayta urinamiz.
+  const delays = [0, 500, 1500];
+  let lastErr;
+  for (const d of delays) {
+    if (d) await wait(d);
+    try {
+      const res = await fetch('../api/event', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ initData: tg.initData, event }),
+      });
+      if (res.status >= 500) throw new Error(String(res.status));
+      if (!res.ok) throw Object.assign(new Error(String(res.status)), { final: true });
+      return await res.json();
+    } catch (err) {
+      lastErr = err;
+      if (err.final) break;
+    }
+  }
+  throw lastErr;
 }
 
 async function send(event) {
