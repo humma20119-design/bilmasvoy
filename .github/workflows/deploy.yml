@@ -92,10 +92,16 @@ jobs:
           set -euo pipefail
           secret="$(printf %s "$TELEGRAM_BOT_TOKEN" | sha256sum | cut -c1-32)"
           api="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
-          curl -sS "$api/setWebhook" \
-            --data-urlencode "url=${URL}/webhook" \
-            --data-urlencode "secret_token=${secret}" \
-            --data-urlencode 'allowed_updates=["message","callback_query"]' > webhook.json
+          # Yangi workers.dev manzili DNS'da tarqalishi uchun bir necha daqiqa kerak bo'lishi mumkin.
+          for i in $(seq 1 12); do
+            curl -sS "$api/setWebhook" \
+              --data-urlencode "url=${URL}/webhook" \
+              --data-urlencode "secret_token=${secret}" \
+              --data-urlencode 'allowed_updates=["message","callback_query"]' > webhook.json
+            if jq -e '.ok == true' webhook.json > /dev/null; then break; fi
+            echo "Urinish $i: $(jq -r '.description' webhook.json) — 30 soniyadan keyin qayta urinaman"
+            sleep 30
+          done
           jq -e '.ok == true' webhook.json || { cat webhook.json; exit 1; }
           curl -sS "$api/setMyCommands" -H 'content-type: application/json' -d '{
             "commands": [
