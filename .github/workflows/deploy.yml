@@ -113,4 +113,8 @@ jobs:
               {"command": "yordam", "description": "Yordam"}
             ]}' | jq -e '.ok == true'
           curl -sS "$api/setMyDescription" --data-urlencode "description=Bilmasvoy hech narsani bilmaydi — uni siz o'rgatasiz! 🤔 Misollarni tekshiring, xatolarini toping va tushuntiring. (SVU)" | jq -e '.ok == true'
+          # Chat pastidagi menyu tugmasi Mini App'ni ochadi.
+          curl -sS "$api/setChatMenuButton" -H 'content-type: application/json' \
+            -d "{\"menu_button\": {\"type\": \"web_app\", \"text\": \"📓 Daftar\", \"web_app\": {\"url\": \"${URL}/app/\"}}}" | jq -e '.ok == true'
           echo "✅ Bilmasvoy ishga tushdi: $URL"
+          echo "📓 Mini App: $URL/app/"

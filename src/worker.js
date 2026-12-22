@@ -9,6 +9,7 @@ import { stack } from './fraction.js';
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method === 'POST' && url.pathname === '/api/event') return apiEvent(request, env);
     if (request.method === 'GET') return new Response('Bilmasvoy ishlayapti 🤔 (SVU)');
     if (request.method !== 'POST' || url.pathname !== '/webhook') return new Response('Not found', { status: 404 });
 
@@ -24,7 +25,7 @@ export default {
       return new Response('Bad request', { status: 400 });
     }
     try {
-      await processUpdate(update, env);
+      await processUpdate(update, env, { appUrl: `${url.origin}/app/` });
     } catch (err) {
       console.error('update failed', err && err.stack ? err.stack : err);
     }
@@ -87,6 +88,10 @@ export async function processUpdate(update, env, deps = {}) {
   }
   const sleep = deps.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
   let thinkBudget = 2500; // bitta javobda "yozmoqda..." uchun ko'pi bilan 2,5 soniya
+  // /start javobiga Mini App'ni ochadigan tugma qo'shiladi.
+  if (deps.appUrl && event.type === 'command' && event.name === 'start' && messages[0] && messages[0].buttons) {
+    messages[0] = { ...messages[0], appButton: { text: '📓 Daftarni ochish', url: deps.appUrl } };
+  }
   for (const m of messages) {
     if (m.think && thinkBudget > 0) {
       const ms = Math.min(m.think, thinkBudget);
@@ -94,9 +99,9 @@ export async function processUpdate(update, env, deps = {}) {
       await tg('sendChatAction', { chat_id: chatId, action: m.image ? 'upload_photo' : 'typing' }).catch(() => {});
       await sleep(ms);
     }
-    const markup = m.buttons
-      ? { inline_keyboard: m.buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) }
-      : undefined;
+    const rows = m.buttons ? m.buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) : [];
+    if (m.appButton) rows.unshift([{ text: m.appButton.text, web_app: { url: m.appButton.url } }]);
+    const markup = rows.length ? { inline_keyboard: rows } : undefined;
     if (m.image) {
       try {
         await sendEquation(tg, db, chatId, m, markup);
@@ -200,4 +205,78 @@ export async function webhookSecret(token) {
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('')
     .slice(0, 32);
+}
+
+// ---------------------------------------------------------------- Mini App API
+
+/**
+ * Mini App so'rovi: { initData, event }. initData Telegram imzosi bilan tekshiriladi,
+ * keyin chatdagi bot bilan bir xil holat (D1) ustida engine ishlaydi — natijalar umumiy.
+ */
+export async function apiEvent(request, env, deps = {}) {
+  const json = (data, status = 200) =>
+    new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "So'rov noto'g'ri" }, 400);
+  }
+  const user = await verifyInitData(body && body.initData, env.TELEGRAM_BOT_TOKEN, deps.now || Date.now());
+  if (!user) return json({ error: 'Telegram orqali oching' }, 401);
+
+  const db = deps.store || store(env.DB);
+  const prev = (await db.load(user.id)) || newState();
+  let event = body.event || {};
+  if (event.type === 'resume') {
+    event = prev.role ? { type: 'button', data: `${prev.roundNo}:${prev.step}:go` } : { type: 'command', name: 'start' };
+  }
+  if (!['command', 'button', 'text'].includes(event.type)) return json({ error: "Noma'lum amal" }, 400);
+  const clean = {
+    type: event.type,
+    name: typeof event.name === 'string' ? event.name.slice(0, 20) : undefined,
+    data: typeof event.data === 'string' ? event.data.slice(0, 64) : undefined,
+    text: typeof event.text === 'string' ? event.text.slice(0, 500) : undefined,
+    firstName: user.first_name, // faqat shu javob uchun, saqlanmaydi
+    now: deps.now || Date.now(),
+  };
+  const { state, messages } = handle(prev, clean);
+  await db.save(user.id, state);
+  return json({ state, messages });
+}
+
+/**
+ * Telegram WebApp initData imzosini tekshiradi (core.telegram.org/bots/webapps).
+ * To'g'ri bo'lsa foydalanuvchini qaytaradi, aks holda null.
+ */
+export async function verifyInitData(initData, botToken, now = Date.now()) {
+  if (typeof initData !== 'string' || !initData || !botToken) return null;
+  const params = new URLSearchParams(initData);
+  const hash = params.get('hash');
+  if (!hash) return null;
+  params.delete('hash');
+  const check = [...params.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${k}=${v}`)
+    .join('\n');
+  const enc = new TextEncoder();
+  const hmac = async (key, data) => {
+    const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return new Uint8Array(await crypto.subtle.sign('HMAC', k, typeof data === 'string' ? enc.encode(data) : data));
+  };
+  const secret = await hmac(enc.encode('WebAppData'), botToken);
+  const sig = await hmac(secret, check);
+  const hex = [...sig].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (hex.length !== hash.length) return null;
+  let diff = 0;
+  for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ hash.charCodeAt(i);
+  if (diff !== 0) return null;
+  const authDate = Number(params.get('auth_date')) * 1000;
+  if (!authDate || now - authDate > 24 * 3600 * 1000) return null; // eski havola
+  try {
+    const user = JSON.parse(params.get('user') || 'null');
+    return user && Number.isInteger(user.id) ? user : null;
+  } catch {
+    return null;
+  }
 }

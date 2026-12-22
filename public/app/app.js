@@ -5,13 +5,16 @@ import * as adaptive from './lib/adaptive.js';
 
 const tg = window.Telegram && window.Telegram.WebApp;
 const firstName = tg?.initDataUnsafe?.user?.first_name || null;
+// Telegram ichida ochilsa — natijalar serverda, chatdagi bot bilan umumiy.
+// Oddiy brauzerda — namuna rejimi, natijalar faqat shu qurilmada.
+const ONLINE = Boolean(tg && tg.initData);
 const STORE_KEY = 'bilmasvoy-demo-v1';
 
 const $ = (id) => document.getElementById(id);
 const page = $('page');
 const dock = $('dock');
 
-let state = load();
+let state = ONLINE ? null : load();
 let busy = false;
 let lastRound = null;
 
@@ -33,14 +36,31 @@ function save() {
   }
 }
 
+async function run(event) {
+  if (!ONLINE) return handle(state || newState(), { ...event, firstName, now: Date.now() });
+  const res = await fetch('../api/event', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ initData: tg.initData, event }),
+  });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json();
+}
+
 async function send(event) {
   if (busy) return;
   busy = true;
   dock.replaceChildren();
-  const result = handle(state || newState(), { ...event, firstName, now: Date.now() });
+  let result;
+  try {
+    result = await run(event);
+  } catch {
+    busy = false;
+    return showError(event);
+  }
   const prevMood = state?.mood ?? 0;
   state = result.state;
-  save();
+  if (!ONLINE) save();
   await play(result.messages, state.round);
   renderTop(prevMood);
   renderDock(result.messages);
@@ -323,6 +343,22 @@ function writeBox() {
   return box;
 }
 
+function showError(event) {
+  const el = document.createElement('section');
+  el.className = 'entry appear note';
+  el.textContent = "Internet bilan aloqa uzildi 📶 Ulanishni tekshirib, qayta urinib ko'ring.";
+  page.append(el);
+  const retry = document.createElement('button');
+  retry.className = 'btn primary';
+  retry.textContent = 'Qayta urinish';
+  retry.onclick = () => {
+    el.remove();
+    send(event);
+  };
+  dock.replaceChildren(retry);
+  scrollDown();
+}
+
 // ------------------------------------------------------------------ yuqori panel
 
 function renderTop(prevMood = 0) {
@@ -332,8 +368,14 @@ function renderTop(prevMood = 0) {
   av.innerHTML = avatar(mood);
   av.classList.remove('bounce', 'shake');
   void av.offsetWidth;
-  if (mood > prevMood) av.classList.add('bounce');
-  if (mood < prevMood) av.classList.add('shake');
+  if (mood > prevMood) {
+    av.classList.add('bounce');
+    notify('success');
+  }
+  if (mood < prevMood) {
+    av.classList.add('shake');
+    notify('warning');
+  }
   const lvl = levelFor(state.xp);
   $('title').textContent = `${lvl + 1}-daraja · qiyinlik ${adaptive.params(state).label}`;
   $('xp').textContent = `⭐ ${state.xp}`;
@@ -444,6 +486,13 @@ function reduced() {
 function scrollDown() {
   page.scrollTop = page.scrollHeight;
 }
+function notify(kind) {
+  try {
+    tg?.HapticFeedback?.notificationOccurred(kind);
+  } catch {
+    /* Telegram'dan tashqarida — tebranish yo'q */
+  }
+}
 function haptic(kind) {
   try {
     tg?.HapticFeedback?.impactOccurred(kind);
@@ -461,5 +510,6 @@ if (tg) {
   tg.setBackgroundColor?.('#FCFDFF');
 }
 renderTop();
-if (state && state.role) send({ type: 'button', data: `${state.roundNo}:${state.step}:go` });
+if (ONLINE) send({ type: 'resume' });
+else if (state && state.role) send({ type: 'button', data: `${state.roundNo}:${state.step}:go` });
 else send({ type: 'command', name: 'start' });
