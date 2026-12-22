@@ -145,6 +145,11 @@ export function picture(p) {
   return lines.join('\n');
 }
 
+/** Misol qismlari: [[a, n], '+', [b, n]] — stack() uchun. */
+export function parts(p) {
+  return [[p.a, p.n], p.op === '+' ? '+' : '−', [p.b, p.n]];
+}
+
 export function expression(p) {
   return `${p.a}/${p.n} ${p.op === '+' ? '+' : '−'} ${p.b}/${p.n}`;
 }

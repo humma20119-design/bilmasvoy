@@ -75,3 +75,21 @@ test('to\'g\'ri javob hech bir xato qoidaga mos kelmaydi', () => {
           assert.equal(topic.diagnose(p, topic.correct(p)), null, `${op} ${a} ${b} ${n}`);
         }
 });
+
+test("kasrlar ustma-ust chiziladi va ustunlar tekis turadi", async () => {
+  const { stack } = await import('../src/fraction.js');
+  const out = stack([[2, 8], '+', [2, 8], '=', [12, 16]]);
+  assert.ok(out.startsWith('<pre>') && out.endsWith('</pre>'));
+  const [top, mid, bot] = out.slice(5, -6).split('\n');
+  assert.equal(mid, '─── + ─── = ────');
+  // Har bir surat va maxraj o'z chizig'ining ustida/ostida turadi.
+  assert.equal(top.indexOf('2'), 1);
+  assert.equal(bot.indexOf('8'), 1);
+  assert.equal(top.lastIndexOf('12'), 13);
+  assert.equal(bot.lastIndexOf('16'), 13);
+  // Butun son va '?' o'rta qatorda.
+  const q = stack([[3, 4], '=', '?']).slice(5, -6).split('\n');
+  assert.equal(q[1], '─── = ?');
+  const whole = stack([[4, 4], '=', [1, 1]]).slice(5, -6).split('\n');
+  assert.equal(whole[1], '─── = 1');
+});

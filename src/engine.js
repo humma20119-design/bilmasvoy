@@ -9,7 +9,7 @@
 // Xabar: { text, buttons?: [[{ text, data }]] }
 
 import * as topic from './topics/kasrlar.js';
-import { equal, format, parse, reduce, gcd } from './fraction.js';
+import { equal, format, parse, reduce, gcd, stack } from './fraction.js';
 
 const LEVELS = [
   { xp: 0, title: 'Bilmasvoy', face: '🤔' },
@@ -128,12 +128,12 @@ function resume(s, say, rng) {
   const r = s.round;
   switch (s.step) {
     case 'judge':
-      say(`${topic.expression(r)} = <b>${showFraction(r.shown)}</b>\n\nTo'g'rimi?`, [
+      say(`${equation(r, r.shown)}\nTo'g'rimi?`, [
         [btn("✅ To'g'ri", s, 'yes'), btn('❌ Xato', s, 'no')],
       ]);
       break;
     case 'recheck':
-      say(`${topic.picture(r)}\n\nMen yozgan javob: ${showFraction(r.shown)}. To'g'rimi?`, [
+      say(`${topic.picture(r)}\n\nMen yozgan javob:\n${equation(r, r.shown)}\nTo'g'rimi?`, [
         [btn("✅ To'g'ri", s, 'yes'), btn('❌ Xato ekan', s, 'no')],
       ]);
       break;
@@ -144,7 +144,7 @@ function resume(s, say, rng) {
       askWhy(s, say, rng);
       break;
     case 'fix':
-      say(`${topic.expression(r)} = ?\n\nTo'g'ri javobni yozib yuboring (masalan: <b>3/4</b>).`);
+      say(`${equation(r, '?')}\nTo'g'ri javobni yozib yuboring (masalan: <b>3/4</b>).`);
       break;
     default:
       if (s.role === 'student') return nextRound(s, say, rng, false);
@@ -193,7 +193,7 @@ function nextRound(s, say, rng, fresh) {
     'Endi bunisini yechib ko\'rdim:',
   ]);
   say(
-    `${face} ${intro}\n\n<b>${topic.expression(r)} = ${showFraction(r.shown)}</b>\n\nTo'g'rimi?`,
+    `${face} ${intro}\n${equation(r, r.shown)}\nTo'g'rimi?`,
     [[btn("✅ To'g'ri", s, 'yes'), btn('❌ Xato', s, 'no')]],
   );
   return { state: s, messages: drain(say) };
@@ -224,7 +224,7 @@ function onJudge(s, say, value, rng) {
     s.step = 'recheck';
     say(
       `Hurraa! 🥳 ...Shoshmang, rasm chizib tekshirib ko'ray-chi:\n\n${topic.picture(r)}\n\n` +
-        `Hmm... rasmda boshqacha chiqyapti 🤔 Men yozgan javob esa ${showFraction(r.shown)}.\n\nBaribir to'g'rimi?`,
+        `Hmm... rasmda boshqacha chiqyapti 🤔 Men esa bunday yozgandim:\n${equation(r, r.shown)}\nBaribir to'g'rimi?`,
       [[btn("✅ To'g'ri", s, 'yes'), btn('❌ Xato ekan', s, 'no')]],
     );
     return { state: s, messages: drain(say) };
@@ -275,7 +275,7 @@ function onWhere(s, say, value, rng) {
   if (s.tries < 2) {
     say(
       `Hmm, unaqa emas shekilli 🤔 Men yozgan misolga yana bir qarang — surat va maxrajni alohida tekshiring:\n\n` +
-        `${topic.expression(r)} = <b>${showFraction(r.shown)}</b>`,
+        equation(r, r.shown),
     );
     askWhere(s, say, rng, 'Qayerda adashdim?');
     return { state: s, messages: drain(say) };
@@ -303,8 +303,8 @@ function onFix(s, say, text, rng) {
     addXp(s, say, s.tries === 0 ? 10 : 5);
     let note = '';
     const red = reduce(ans);
-    if (gcd(ans[0], ans[1]) > 1 && red[1] !== 1) note = ` (Uni qisqartirsa ${format(red)} bo'ladi.)`;
-    say(`${pick(rng, ['Zo\'r!', 'Ajoyib!', 'Barakalla!'])} ${format(ans)} — to'g'ri! ✅${note}\n\n${topic.picture(r)}`);
+    if (gcd(ans[0], ans[1]) > 1 && red[1] !== 1) note = `Uni qisqartirsa ham bo'ladi:\n${stack([ans, '=', red])}\n`;
+    say(`${pick(rng, ['Zo\'r!', 'Ajoyib!', 'Barakalla!'])} To'g'ri! ✅\n${equation(r, ans)}\n${note}${topic.picture(r)}`);
     s.step = 'why';
     askWhy(s, say, rng);
     return { state: s, messages: drain(say) };
@@ -314,7 +314,7 @@ function onFix(s, say, text, rng) {
   if (m) s.stats.own[m.id] = (s.stats.own[m.id] || 0) + 1;
   if (s.tries >= 3) {
     say(
-      `Keling, birga hisoblaymiz 🤝\n\n${topic.picture(r)}\n\n${topic.expression(r)} = <b>${format(right)}</b>\n\n` +
+      `Keling, birga hisoblaymiz 🤝\n\n${topic.picture(r)}\n${equation(r, right)}\n` +
         (m ? m.hint(r) : 'Maxraj o\'zgarmaydi, faqat suratlar bilan amal bajariladi.'),
     );
     s.step = 'why';
@@ -322,9 +322,9 @@ function onFix(s, say, text, rng) {
     return { state: s, messages: drain(say) };
   }
   if (m) {
-    say(`Voy, siz ham men kabi qildingizmi? 🙈 Sizning javobingiz — ${showFraction(ans)}.\n\n${m.hint(r)}\n\nYana bir urinib ko'ring:`);
+    say(`Voy, siz ham men kabi qildingizmi? 🙈 Sizning javobingiz:\n${equation(r, ans)}\n${m.hint(r)}\n\nYana bir urinib ko'ring:`);
   } else {
-    say(`Hmm, ${showFraction(ans)} chiqmaydi shekilli 🤔 Rasmga qarang:\n\n${pictureNoAnswer(r)}\n\nYana bir urinib ko'ring:`);
+    say(`Hmm, bunday chiqmaydi shekilli 🤔\n${equation(r, ans)}\nRasmga qarang:\n\n${pictureNoAnswer(r)}\n\nYana bir urinib ko'ring:`);
   }
   return { state: s, messages: drain(say) };
 }
@@ -387,7 +387,7 @@ function finishRound(s, say, rng = Math.random) {
     demo = { ...demo, mis: null, shown: topic.correct(demo) };
     say(
       `🎉 <b>Yangi daraja!</b> Endi men — ${L.face} <b>${L.title}</b>!\n\n` +
-        `Qarang, endi o'zim yecha olaman: <b>${topic.expression(demo)} = ${showFraction(demo.shown)}</b> 😎\n` +
+        `Qarang, endi o'zim yecha olaman 😎\n${equation(demo, demo.shown)}\n` +
         `Bularning hammasini siz o'rgatdingiz, ustoz!`,
     );
   }
@@ -449,6 +449,11 @@ function help() {
 
 function pictureNoAnswer(r) {
   return topic.picture(r).split('\n').slice(0, 2).join('\n');
+}
+
+/** Misolni kasrlar ustma-ust turadigan ko'rinishda chizadi: a/n ± b/n = javob */
+function equation(r, result) {
+  return stack([...topic.parts(r), '=', result]);
 }
 
 function showFraction(f) {

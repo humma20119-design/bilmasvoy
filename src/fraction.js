@@ -48,3 +48,42 @@ export function bar([num, den], fill = '🟩') {
   if (num > den) return null;
   return fill.repeat(num) + '⬜'.repeat(den - num);
 }
+
+/**
+ * Misolni kasrlar ustma-ust turadigan qilib, 3 qatorda chizadi (Telegram'da <pre> ichida):
+ *
+ *    2     2     4
+ *   ─── + ─── = ───
+ *    8     8     8
+ *
+ * tokens: kasrlar [surat, maxraj], butun son [n, 1] yoki belgi ('+', '−', '=', '?').
+ */
+export function stack(tokens) {
+  const top = [];
+  const mid = [];
+  const bot = [];
+  const center = (s, w) => {
+    const left = Math.floor((w - s.length) / 2);
+    return ' '.repeat(left) + s + ' '.repeat(w - s.length - left);
+  };
+  for (const t of tokens) {
+    if (Array.isArray(t) && t[1] !== 1) {
+      const num = String(t[0]);
+      const den = String(t[1]);
+      const w = Math.max(num.length, den.length) + 2;
+      top.push(center(num, w));
+      mid.push('─'.repeat(w));
+      bot.push(center(den, w));
+    } else {
+      const s = Array.isArray(t) ? String(t[0]) : String(t);
+      // Amal belgilari atrofida bo'sh joy qoldiriladi; javob (butun son yoki '?') esa bo'sh joysiz.
+      const isOp = ['+', '−', '-', '='].includes(s);
+      const w = isOp ? s.length + 2 : s.length;
+      top.push(' '.repeat(w));
+      mid.push(center(s, w));
+      bot.push(' '.repeat(w));
+    }
+  }
+  const trim = (parts) => parts.join('').replace(/\s+$/, '');
+  return `<pre>${trim(top)}\n${trim(mid)}\n${trim(bot)}</pre>`;
+}
