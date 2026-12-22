@@ -1,171 +1,354 @@
-// Misolni darslikdagidek chiroyli PNG rasm qilib chizadi (tashqi kutubxonasiz).
+// Misolni "Bilmasvoyning daftari" ko'rinishidagi PNG rasm qilib chizadi (tashqi kutubxonasiz):
+// katakli varaq, qizil hoshiya, qo'lyozma kasrlar, pitsalar va Bilmasvoyning yuzi.
 //
-//   2     2     4
-//  ─── + ─── = ───
-//   8     8     8
-//
+// spec:
+//   { eq?: tokens, pies?: { a, b, n, op, result: bool }, label?: '3-misol', mood?: -2..3 }
+//   (eski format: faqat tokens massivi — { eq: tokens } deb qabul qilinadi)
 // tokens:
-//   { frac: [surat, maxraj], color? }  — kasr (maxraj 1 bo'lsa butun son sifatida)
+//   { frac: [surat, maxraj], color? }  — kasr (maxraj 1 bo'lsa butun son)
 //   { op: '+' | '−' | '=' }            — amal belgisi
-//   { q: true }                        — so'roq belgisi (javob noma'lum)
+//   { q: true }                        — so'roq belgisi
 
-import { GLYPHS, GLYPH_HEIGHT } from './glyphs.js';
+import { HAND, LABEL } from './glyphs.js';
 
 export const COLORS = {
-  ink: [33, 37, 64],
-  op: [110, 116, 145],
-  bilmasvoy: [123, 63, 228], // Bilmasvoyning javobi — binafsha
-  student: [30, 136, 229], // o'quvchining javobi — ko'k
-  right: [34, 150, 80], // to'g'ri javob — yashil
+  ink: [35, 64, 168], // ko'k ruchka — Bilmasvoy yozuvi
+  pencil: [124, 132, 152], // qalam — amal belgilari, sarlavha
+  bilmasvoy: [35, 64, 168],
+  student: [215, 38, 61], // o'quvchi — qizil ruchka
+  right: [31, 157, 85], // to'g'ri javob — yashil
   question: [242, 140, 40], // so'roq — to'q sariq
 };
-const BG = [255, 252, 244];
-const CARD_EDGE = [240, 230, 205];
+const PAPER = [252, 253, 255];
+const GRID = [220, 232, 247];
+const MARGIN = [240, 138, 138];
+const SLICE_A = [76, 125, 240];
+const SLICE_B = [242, 163, 58];
+const SLICE_EMPTY = [255, 247, 230];
+const CRUST = [233, 184, 114];
+const SEPARATOR = [226, 185, 121];
+const SKIN = [255, 227, 179];
+const CHEEK = [246, 166, 166];
 
-const H = GLYPH_HEIGHT; // raqam balandligi
-const GAP = 16; // raqam va kasr chizig'i orasidagi masofa
-const BAR = 9; // kasr chizig'i qalinligi
-const OVER = 14; // kasr chizig'ining raqamlardan chiqib turgan qismi
-const OP_W = 92; // amal belgisi egallaydigan kenglik
-const PAD_X = 48;
-const PAD_Y = 40;
+const CELL = 28; // katak o'lchami
+const MARGIN_X = 58; // qizil hoshiya chizig'i
+const LEFT = MARGIN_X + 26; // yozuv boshlanadigan joy
+const H = HAND.height;
+const GAP = 10;
+const BAR = 7;
+const OVER = 12;
+const OP_W = 72;
+const PIE_R = 50;
 
-const decoded = {};
-function glyph(ch) {
-  if (!decoded[ch]) {
-    const g = GLYPHS[ch];
+// ------------------------------------------------------------------ belgilar atlasi
+
+const decoded = new Map();
+function glyph(set, ch) {
+  const key = (set === HAND ? 'h' : 'l') + ch;
+  if (!decoded.has(key)) {
+    const g = set.glyphs[ch];
     const bin = atob(g.a);
     const a = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
-    decoded[ch] = { w: g.w, a };
+    decoded.set(key, { w: g.w, a });
   }
-  return decoded[ch];
+  return decoded.get(key);
 }
-
-function textWidth(s) {
+function textWidth(set, s) {
   let w = 0;
-  for (const ch of s) w += glyph(ch).w;
+  for (const ch of s) w += glyph(set, ch).w;
   return w;
 }
 
-/** Tokenlar joylashuvini hisoblaydi va kerakli rasm o'lchamini qaytaradi. */
-function layout(tokens) {
+function measureEq(tokens) {
+  let w = 0;
   const hasFrac = tokens.some((t) => t.frac && t.frac[1] !== 1);
-  const height = hasFrac ? PAD_Y * 2 + H * 2 + GAP * 2 + BAR : PAD_Y * 2 + H;
-  const barTop = hasFrac ? PAD_Y + H + GAP : Math.round(height / 2 - BAR / 2);
-  const mid = barTop + BAR / 2; // kasr chizig'ining o'rtasi — hamma narsa shunga tekislanadi
-  let x = PAD_X;
-  const items = [];
   for (const t of tokens) {
-    if (t.frac && t.frac[1] !== 1) {
-      const num = String(t.frac[0]);
-      const den = String(t.frac[1]);
-      const w = Math.max(textWidth(num), textWidth(den)) + OVER * 2;
-      items.push({ kind: 'frac', x, w, num, den, color: COLORS[t.color] || COLORS.ink });
-      x += w;
-    } else if (t.frac) {
-      const s = String(t.frac[0]);
-      const w = textWidth(s) + 8;
-      items.push({ kind: 'text', x, w, s, color: COLORS[t.color] || COLORS.ink });
-      x += w;
-    } else if (t.q) {
-      const w = textWidth('?') + 8;
-      items.push({ kind: 'text', x, w, s: '?', color: COLORS.question });
-      x += w;
-    } else if (t.op) {
-      items.push({ kind: 'op', x, w: OP_W, op: t.op });
-      x += OP_W;
-    }
+    if (t.frac && t.frac[1] !== 1) w += Math.max(textWidth(HAND, String(t.frac[0])), textWidth(HAND, String(t.frac[1]))) + OVER * 2;
+    else if (t.frac) w += textWidth(HAND, String(t.frac[0])) + 8;
+    else if (t.q) w += textWidth(HAND, '?') + 8;
+    else w += OP_W;
   }
-  return { width: x + PAD_X, height, barTop, mid, items };
+  return { w, h: hasFrac ? H * 2 + GAP * 2 + BAR : H };
 }
 
-/** Misolni RGB piksellar massiviga chizadi. */
-export function draw(tokens) {
-  const L = layout(tokens);
-  const { width, height } = L;
-  // Piksellar PNG qatorlari ko'rinishida saqlanadi: har qator boshida 1 bayt filtr (0).
+function normalize(spec) {
+  return Array.isArray(spec) ? { eq: spec } : spec || {};
+}
+
+// ------------------------------------------------------------------ chizish
+
+export function draw(input) {
+  const spec = normalize(input);
+  const eq = spec.eq ? measureEq(spec.eq) : { w: 0, h: 0 };
+  const pieCount = spec.pies ? (spec.pies.result ? 3 : 2) : 0;
+  const piesW = pieCount ? pieCount * (PIE_R * 2 + 8) + (pieCount - 1) * 56 : 0;
+  const hasTop = Boolean(spec.label) || spec.mood !== undefined;
+  const topH = hasTop ? 84 : 26;
+  const eqH = eq.h ? eq.h + 22 : 0;
+  const piesH = pieCount ? PIE_R * 2 + 30 : 0;
+  const width = Math.max(560, LEFT + Math.max(eq.w, piesW) + 110);
+  const height = topH + eqH + piesH + 18;
+
   const stride = width * 3 + 1;
   const px = new Uint8Array(stride * height);
-  const row = new Uint8Array(stride);
-  for (let x = 0; x < width; x++) row.set(BG, 1 + x * 3);
-  for (let y = 0; y < height; y++) px.set(row, y * stride);
 
-  const blend = (x, y, color, alpha) => {
+  // Katakli varaq: ikki xil qator tayyorlab, nusxalaymiz (tez).
+  const plain = new Uint8Array(stride);
+  const lined = new Uint8Array(stride);
+  for (let x = 0; x < width; x++) {
+    const onV = x % CELL === 0;
+    const onM = x >= MARGIN_X && x < MARGIN_X + 3;
+    plain.set(onM ? MARGIN : onV ? GRID : PAPER, 1 + x * 3);
+    lined.set(onM ? MARGIN : GRID, 1 + x * 3);
+  }
+  for (let y = 0; y < height; y++) px.set(y % CELL === 0 ? lined : plain, y * stride);
+
+  const blend = (x, y, c, alpha) => {
     if (alpha <= 0 || x < 0 || y < 0 || x >= width || y >= height) return;
     const i = y * stride + 1 + x * 3;
     if (alpha >= 255) {
-      px[i] = color[0];
-      px[i + 1] = color[1];
-      px[i + 2] = color[2];
+      px[i] = c[0];
+      px[i + 1] = c[1];
+      px[i + 2] = c[2];
       return;
     }
     const a = alpha / 255;
     const b = 1 - a;
-    px[i] = px[i] * b + color[0] * a;
-    px[i + 1] = px[i + 1] * b + color[1] * a;
-    px[i + 2] = px[i + 2] * b + color[2] * a;
+    px[i] = px[i] * b + c[0] * a;
+    px[i + 1] = px[i + 1] * b + c[1] * a;
+    px[i + 2] = px[i + 2] * b + c[2] * a;
   };
-  // Yumaloq burchakli to'rtburchak (silliq chetlar bilan).
-  const rect = (x0, y0, w, h, color, r = Math.min(w, h) / 2) => {
+  const rect = (x0, y0, w, h, c, r = Math.min(w, h) / 2) => {
     for (let y = Math.floor(y0); y < Math.ceil(y0 + h); y++)
       for (let x = Math.floor(x0); x < Math.ceil(x0 + w); x++) {
         const fx = x + 0.5;
         const fy = y + 0.5;
-        const inner = fx >= x0 + r && fx <= x0 + w - r ? fy >= y0 + 0.5 && fy <= y0 + h - 0.5 : fy >= y0 + r && fy <= y0 + h - r && fx >= x0 + 0.5 && fx <= x0 + w - 0.5;
-        if (inner) {
-          blend(x, y, color, 255);
-          continue;
-        }
         const cx = Math.min(Math.max(fx, x0 + r), x0 + w - r);
         const cy = Math.min(Math.max(fy, y0 + r), y0 + h - r);
         const d = Math.hypot(fx - cx, fy - cy);
-        const cover = Math.max(0, Math.min(1, r - d + 0.5));
-        blend(x, y, color, cover * 255);
+        blend(x, y, c, Math.max(0, Math.min(1, r - d + 0.5)) * 255);
       }
   };
-  const text = (s, x, top, color) => {
+  const disc = (cx, cy, r, c) => {
+    for (let y = Math.floor(cy - r - 1); y <= Math.ceil(cy + r + 1); y++)
+      for (let x = Math.floor(cx - r - 1); x <= Math.ceil(cx + r + 1); x++) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        blend(x, y, c, Math.max(0, Math.min(1, r - d + 0.5)) * 255);
+      }
+  };
+  // Ruchka izi: nuqtalar bo'ylab doirachalar; har piksel uchun eng katta qoplama olinadi
+  // (bir joy ikki marta bo'yalib, qorayib ketmasligi uchun). Tezlik uchun oddiy massivlar.
+  const cov = new Float32Array(width * height);
+  const covColor = new Array(0);
+  const touched = [];
+  const stamp = (cx, cy, r, c) => {
+    for (let y = Math.max(0, Math.floor(cy - r - 1)); y <= Math.min(height - 1, Math.ceil(cy + r + 1)); y++)
+      for (let x = Math.max(0, Math.floor(cx - r - 1)); x <= Math.min(width - 1, Math.ceil(cx + r + 1)); x++) {
+        const dx = x + 0.5 - cx;
+        const dy = y + 0.5 - cy;
+        const a = r + 0.5 - Math.sqrt(dx * dx + dy * dy);
+        if (a <= 0) continue;
+        const k = y * width + x;
+        const v = a > 1 ? 1 : a;
+        if (cov[k] === 0) touched.push(k);
+        if (v > cov[k]) {
+          cov[k] = v;
+          covColor[k] = c;
+        }
+      }
+  };
+  const stroke = (pts, wdt, c) => {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0] = pts[i];
+      const [x1, y1] = pts[i + 1];
+      const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.7));
+      for (let k = 0; k <= steps; k++) stamp(x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps, wdt / 2, c);
+    }
+  };
+  const flush = () => {
+    for (const k of touched) {
+      blend(k % width, Math.floor(k / width), covColor[k], cov[k] * 255);
+      cov[k] = 0;
+    }
+    touched.length = 0;
+  };
+  const curve = (p0, p1, p2, n = 24) => {
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      pts.push([(1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0], (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]]);
+    }
+    return pts;
+  };
+  const text = (set, s, x, top, c) => {
+    const h = set.height;
     for (const ch of s) {
-      const g = glyph(ch);
-      for (let y = 0; y < H; y++)
-        for (let gx = 0; gx < g.w; gx++) blend(x + gx, top + y, color, g.a[y * g.w + gx]);
+      const g = glyph(set, ch);
+      for (let y = 0; y < h; y++) {
+        const row = y * g.w;
+        for (let gx = 0; gx < g.w; gx++) {
+          const a = g.a[row + gx];
+          if (a) blend(x + gx, top + y, c, a);
+        }
+      }
       x += g.w;
     }
   };
-
-  // Ramka: och rangli yupqa chegara.
-  rect(0, 0, width, 4, CARD_EDGE, 2);
-  rect(0, height - 4, width, 4, CARD_EDGE, 2);
-
-  for (const it of L.items) {
-    if (it.kind === 'frac') {
-      const nw = textWidth(it.num);
-      const dw = textWidth(it.den);
-      text(it.num, Math.round(it.x + (it.w - nw) / 2), L.barTop - GAP - H, it.color);
-      rect(it.x, L.barTop, it.w, BAR, it.color);
-      text(it.den, Math.round(it.x + (it.w - dw) / 2), L.barTop + BAR + GAP, it.color);
-    } else if (it.kind === 'text') {
-      text(it.s, Math.round(it.x + (it.w - textWidth(it.s)) / 2), Math.round(L.mid - H / 2), it.color);
+  const opSign = (cx, cy, op, len, th) => {
+    const c = COLORS.pencil;
+    if (op === '=') {
+      rect(cx - len / 2, cy - th - 4, len, th, c);
+      rect(cx - len / 2, cy + 4, len, th, c);
     } else {
-      const cx = it.x + it.w / 2;
-      const len = 46;
-      const th = 9;
-      const c = COLORS.op;
-      if (it.op === '=') {
-        rect(cx - len / 2, L.mid - 8 - th, len, th, c);
-        rect(cx - len / 2, L.mid + 8, len, th, c);
+      rect(cx - len / 2, cy - th / 2, len, th, c);
+      if (op === '+') rect(cx - th / 2, cy - len / 2, th, len, c);
+    }
+  };
+  const pie = (cx, cy, R, n, k, color) => {
+    const step = (Math.PI * 2) / n;
+    for (let y = Math.floor(cy - R - 4); y <= Math.ceil(cy + R + 4); y++)
+      for (let x = Math.floor(cx - R - 4); x <= Math.ceil(cx + R + 4); x++) {
+        const dx = x + 0.5 - cx;
+        const dy = y + 0.5 - cy;
+        const d = Math.hypot(dx, dy);
+        if (d > R + 4) continue;
+        if (d > R - 0.5) {
+          blend(x, y, CRUST, Math.max(0, Math.min(1, R + 3.5 - d)) * 255);
+          continue;
+        }
+        let ang = Math.atan2(dy, dx) + Math.PI / 2;
+        if (ang < 0) ang += Math.PI * 2;
+        const idx = Math.min(n - 1, Math.floor(ang / step));
+        blend(x, y, idx < k ? color : SLICE_EMPTY, 255);
+        const off = Math.min(ang - idx * step, (idx + 1) * step - ang) * d; // bo'laklar orasidagi chiziq
+        if (off < 1.4) blend(x, y, SEPARATOR, ((1.4 - off) / 1.4) * 255);
+      }
+  };
+  const face = (cx, cy, s, moodRaw) => {
+    const m = Math.max(-2, Math.min(3, Math.round(moodRaw || 0)));
+    const ink = COLORS.ink;
+    const P = (x, y) => [cx + (x - 23) * s, cy + (y - 25) * s];
+    disc(cx, cy, 19 * s, ink);
+    disc(cx, cy, 17.3 * s, SKIN);
+    stroke([P(20, 7), P(22, 3), P(26, 3), P(27, 6), P(24, 7), P(23, 9)], 2 * s, ink); // soch jingalagi
+    flush();
+    disc(...P(11, 29), 2.6 * s, CHEEK);
+    disc(...P(35, 29), 2.6 * s, CHEEK);
+    if (m <= -1) {
+      stroke([P(12, 15), P(19, 17)], 2 * s, ink);
+      stroke([P(34, 15), P(27, 17)], 2 * s, ink);
+    } else if (m === 0) {
+      stroke(curve(P(12, 16), P(16, 13), P(20, 16)), 2 * s, ink);
+      stroke(curve(P(26, 14), P(30, 11), P(34, 15)), 2 * s, ink);
+    } else {
+      stroke(curve(P(12, 15), P(16, 12), P(20, 15)), 2 * s, ink);
+      stroke(curve(P(26, 15), P(30, 12), P(34, 15)), 2 * s, ink);
+    }
+    flush();
+    const er = (m >= 3 ? 3.2 : 2.4) * s;
+    disc(...P(16, 21), er, ink);
+    disc(...P(30, 21), er, ink);
+    if (m >= 3) {
+      disc(...P(17, 20), 1 * s, [255, 255, 255]);
+      disc(...P(31, 20), 1 * s, [255, 255, 255]);
+    }
+    const mouths = {
+      '-2': [P(17, 36), P(23, 30), P(29, 36)],
+      '-1': [P(17, 34), P(23, 31), P(29, 34)],
+      0: [P(18, 33), P(22, 32.5), P(27, 32)],
+      1: [P(17, 32), P(23, 37), P(29, 32)],
+      2: [P(16, 31), P(23, 40), P(30, 31)],
+      3: [P(15, 30), P(23, 42), P(31, 30)],
+    };
+    const [a, b, c] = mouths[m];
+    if (m >= 2) {
+      // ochiq tabassum: ichi to'ldiriladi
+      for (let i = 0; i <= 30; i++) {
+        const t = i / 30;
+        const qx = (1 - t) ** 2 * a[0] + 2 * (1 - t) * t * b[0] + t * t * c[0];
+        const qy = (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * b[1] + t * t * c[1];
+        const yTop = a[1] + (c[1] - a[1]) * t;
+        for (let yy = yTop; yy <= qy; yy += 0.8) stamp(qx, yy, 1.2 * s, ink);
+      }
+      stroke([a, c], 2.2 * s, ink);
+    } else {
+      stroke(curve(a, b, c), 2.2 * s, ink);
+    }
+    flush();
+    if (m <= -2) disc(...P(31, 27), 1.8 * s, SLICE_A); // ko'z yoshi
+    if (m === 0) {
+      disc(...P(41, 8), 1.6 * s, COLORS.pencil);
+      disc(...P(44, 3), 2.2 * s, COLORS.pencil);
+    }
+  };
+
+  // --- sarlavha va Bilmasvoy yuzi
+  if (spec.label) text(LABEL, spec.label, LEFT, 24, COLORS.pencil);
+  if (spec.mood !== undefined) face(width - 70, 44, 1.6, spec.mood);
+
+  // --- misol
+  if (spec.eq) {
+    const top = topH;
+    const barTop = top + H + GAP;
+    const mid = eq.h === H ? top + H / 2 : barTop + BAR / 2;
+    let x = LEFT;
+    for (const t of spec.eq) {
+      const color = COLORS[t.color] || COLORS.ink;
+      if (t.frac && t.frac[1] !== 1) {
+        const num = String(t.frac[0]);
+        const den = String(t.frac[1]);
+        const w = Math.max(textWidth(HAND, num), textWidth(HAND, den)) + OVER * 2;
+        text(HAND, num, Math.round(x + (w - textWidth(HAND, num)) / 2), top, color);
+        rect(x + 2, barTop, w - 4, BAR, color);
+        text(HAND, den, Math.round(x + (w - textWidth(HAND, den)) / 2), barTop + BAR + GAP, color);
+        x += w;
+      } else if (t.frac || t.q) {
+        const s = t.q ? '?' : String(t.frac[0]);
+        text(HAND, s, Math.round(x + 4), Math.round(mid - H / 2), t.q ? COLORS.question : color);
+        x += textWidth(HAND, s) + 8;
       } else {
-        rect(cx - len / 2, L.mid - th / 2, len, th, c);
-        if (it.op === '+') rect(cx - th / 2, L.mid - len / 2, th, len, c);
+        opSign(x + OP_W / 2, mid, t.op, 38, 7);
+        x += OP_W;
       }
     }
   }
+
+  // --- pitsalar
+  if (pieCount) {
+    const p = spec.pies;
+    const cy = topH + eqH + PIE_R + 8;
+    let x = LEFT + PIE_R + 4;
+    const res = p.op === '+' ? p.a + p.b : p.a - p.b;
+    const items = [[p.a, SLICE_A], [p.op === '+' ? '+' : '−'], [p.b, SLICE_B]];
+    if (p.result) items.push(['='], [res, COLORS.right]);
+    for (const it of items) {
+      if (it.length === 2) {
+        pie(x, cy, PIE_R, p.n, it[0], it[1]);
+        x += PIE_R + 8;
+      } else {
+        x += 28;
+        opSign(x, cy, it[0], 24, 6);
+        x += 28 + PIE_R;
+      }
+    }
+  }
+
   return { width, height, stride, px };
 }
 
 /** Misolni PNG fayl (Uint8Array) qilib qaytaradi. */
-export async function renderPng(tokens) {
-  const { width, height, px } = draw(tokens);
+export async function renderPng(spec) {
+  const { width, height, stride, px } = draw(spec);
+  // PNG "Up" filtri: har qatordan yuqoridagi qatorni ayiramiz. Katakli fon qatorlari bir xil bo'lgani
+  // uchun natija asosan nollardan iborat bo'ladi — siqish ancha tez va fayl kichik chiqadi.
+  for (let y = height - 1; y > 0; y--) {
+    const row = y * stride;
+    const prev = row - stride;
+    px[row] = 2;
+    for (let i = 1; i < stride; i++) px[row + i] = (px[row + i] - px[prev + i]) & 255;
+  }
+  px[0] = 0;
   const idat = await deflate(px);
   const ihdr = new Uint8Array(13);
   const dv = new DataView(ihdr.buffer);

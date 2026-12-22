@@ -609,6 +609,7 @@ function report(s) {
     '',
     `Misollar qiyinligi: ${adaptive.params(s).label}`,
     `Bilmasvoy: ${persona.face(s.mood)} ${LEVELS[s.level].title} · ⭐ ${s.xp}`,
+    progressLine(s),
     s.days >= 2 ? `🔥 ${s.days} kun ketma-ket` : null,
   ].filter((x) => x !== null);
   if (st.trustTrap) {
@@ -620,6 +621,15 @@ function report(s) {
     if (m) lines.push('', `💡 Diqqat qiling: ba'zan siz ham "${m.where.toLowerCase()}" xatosini qilyapsiz.`);
   }
   return lines.join('\n');
+}
+
+/** Keyingi darajagacha qolgan yo'l: ▰▰▰▱▱▱ */
+function progressLine(s) {
+  const cur = LEVELS[s.level];
+  const next = LEVELS[s.level + 1];
+  if (!next) return 'Eng yuqori daraja: 🏆';
+  const done = Math.max(0, Math.min(10, Math.round(((s.xp - cur.xp) / (next.xp - cur.xp)) * 10)));
+  return `Keyingi darajagacha: ${'▰'.repeat(done)}${'▱'.repeat(10 - done)}`;
 }
 
 function help() {

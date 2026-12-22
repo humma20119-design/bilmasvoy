@@ -5,6 +5,7 @@
 import { handle, newState } from './engine.js';
 import { renderPng } from './render.js';
 import { stack } from './fraction.js';
+import { decorate, reactionFor } from './decorate.js';
 
 export default {
   async fetch(request, env) {
@@ -40,7 +41,7 @@ export async function processUpdate(update, env, deps = {}) {
   const tg = deps.telegram || telegram(env.TELEGRAM_BOT_TOKEN);
   const db = deps.store || store(env.DB);
 
-  let chatId, event, callbackId, sourceMessageId, chosenText;
+  let chatId, event, callbackId, sourceMessageId, chosenText, userMessageId;
   if (update.callback_query) {
     const cq = update.callback_query;
     if (!cq.message || cq.message.chat.type !== 'private') return;
@@ -59,6 +60,7 @@ export async function processUpdate(update, env, deps = {}) {
     const msg = update.message;
     if (msg.chat.type !== 'private') return;
     chatId = msg.chat.id;
+    userMessageId = msg.message_id;
     const text = (msg.text || '').trim();
     const cmd = text.match(/^\/(\w+)/);
     if (cmd) {
@@ -78,8 +80,16 @@ export async function processUpdate(update, env, deps = {}) {
   // Ism faqat shu javob uchun ishlatiladi; holatga (bazaga) yozilmaydi.
   event.now = Date.now();
   const prev = await db.load(chatId);
-  const { state, messages } = handle(prev || newState(), event);
+  const result = handle(prev || newState(), event);
+  const state = result.state;
   await db.save(chatId, state);
+  const messages = decorate(result.messages, state);
+
+  // Bilmasvoy o'quvchi yozgan javobga munosabat bildiradi (👏 / 🤓 / 🤔).
+  const reaction = reactionFor(prev, state, event);
+  if (reaction && userMessageId) {
+    await tg('setMessageReaction', { chat_id: chatId, message_id: userMessageId, reaction: [{ type: 'emoji', emoji: reaction }] }).catch(() => {});
+  }
 
   if (callbackId) {
     await tg('answerCallbackQuery', { callback_query_id: callbackId });
@@ -101,7 +111,9 @@ export async function processUpdate(update, env, deps = {}) {
       await tg('sendChatAction', { chat_id: chatId, action: m.image ? 'upload_photo' : 'typing' }).catch(() => {});
       await sleep(ms);
     }
-    const rows = m.buttons ? m.buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) : [];
+    const rows = m.buttons
+      ? m.buttons.map((row) => row.map((b) => (b.style ? { text: b.text, callback_data: b.data, style: b.style } : { text: b.text, callback_data: b.data })))
+      : [];
     if (m.appButton) rows.unshift([{ text: m.appButton.text, web_app: { url: m.appButton.url } }]);
     const markup = rows.length ? { inline_keyboard: rows } : undefined;
     if (m.image) {
@@ -112,10 +124,28 @@ export async function processUpdate(update, env, deps = {}) {
         console.error('rasm yuborilmadi, matn bilan yuboramiz', err && err.message);
       }
     }
-    const text = m.image ? `${textEquation(m.image)}\n${m.text}` : m.text;
+    const plain = m.fallbackText || m.text;
+    const text = m.image && m.image.eq ? `${textEquation(m.image.eq)}\n${plain}` : plain;
     const body = { chat_id: chatId, text, parse_mode: 'HTML' };
     if (markup) body.reply_markup = markup;
-    await tg('sendMessage', body);
+    if (m.effect) body.message_effect_id = m.effect;
+    await withoutEffectOnError(tg, 'sendMessage', body);
+  }
+}
+
+/** Effekt yoki rangli tugma qo'llab-quvvatlanmasa — xabar baribir yetib borsin. */
+async function withoutEffectOnError(tg, method, body) {
+  try {
+    return await tg(method, body);
+  } catch (err) {
+    if (body instanceof FormData) {
+      if (!body.has('message_effect_id')) throw err;
+      body.delete('message_effect_id');
+      return tg(method, body);
+    }
+    if (!body.message_effect_id) throw err;
+    const { message_effect_id, ...rest } = body;
+    return tg(method, rest);
   }
 }
 
@@ -129,8 +159,9 @@ async function sendEquation(tg, db, chatId, m, markup) {
   if (cached) {
     const body = { chat_id: chatId, photo: cached, caption: m.text, parse_mode: 'HTML' };
     if (markup) body.reply_markup = markup;
+    if (m.effect) body.message_effect_id = m.effect;
     try {
-      await tg('sendPhoto', body);
+      await withoutEffectOnError(tg, 'sendPhoto', body);
       return;
     } catch {
       // file_id eskirgan bo'lishi mumkin — rasmni qaytadan chizamiz.
@@ -143,7 +174,8 @@ async function sendEquation(tg, db, chatId, m, markup) {
   form.set('parse_mode', 'HTML');
   if (markup) form.set('reply_markup', JSON.stringify(markup));
   form.set('photo', new Blob([png], { type: 'image/png' }), 'misol.png');
-  const result = await tg('sendPhoto', form);
+  if (m.effect) form.set('message_effect_id', m.effect);
+  const result = await withoutEffectOnError(tg, 'sendPhoto', form);
   const sizes = (result && result.photo) || [];
   const fileId = sizes.length ? sizes[sizes.length - 1].file_id : null;
   if (fileId && db.saveImage) await db.saveImage(key, fileId);

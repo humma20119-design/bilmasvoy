@@ -113,6 +113,7 @@ jobs:
               {"command": "natija", "description": "Natijalarim"},
               {"command": "yordam", "description": "Yordam"}
             ]}' | jq -e '.ok == true'
+          curl -sS "$api/setMyShortDescription" --data-urlencode "short_description=Bilmasvoyni o'rgating: kasrlardagi xatolarini toping va tushuntiring 🤔 (SVU)" | jq -e '.ok == true'
           curl -sS "$api/setMyDescription" --data-urlencode "description=Bilmasvoy hech narsani bilmaydi — uni siz o'rgatasiz! 🤔 Misollarni tekshiring, xatolarini toping va tushuntiring. (SVU)" | jq -e '.ok == true'
           # Menyu tugmasi oddiy buyruqlar ro'yxatini ko'rsatadi (Mini App hozircha o'chirilgan).
           curl -sS "$api/setChatMenuButton" -H 'content-type: application/json' \

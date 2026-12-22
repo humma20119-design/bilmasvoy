@@ -3,11 +3,11 @@
 Bot misol rasmlarini Cloudflare Worker ichida chizadi. Buning uchun har bir raqam
 oldindan silliq (anti-aliased) qilib chizilib, shaffoflik qiymatlari saqlanadi.
 
-Ishga tushirish:
-    npm install --prefix /tmp/fontwork @fontsource/nunito@5
-    python3 tools/build_glyphs.py /tmp/fontwork/node_modules/@fontsource/nunito/files/nunito-latin-900-normal.woff
+Ishga tushirish (npm install'dan keyin):
+    python3 tools/build_glyphs.py node_modules/@fontsource/kalam/files/kalam-latin-700-normal.woff2
 
-Shrift: Nunito (SIL Open Font License 1.1), https://github.com/googlefonts/nunito
+Shrift: Kalam Bold (SIL Open Font License 1.1) — Mini App bilan bir xil qo'lyozma.
+Ikki to'plam yaratiladi: HAND — misoldagi katta raqamlar, LABEL — "3-misol" kabi kichik yozuvlar.
 """
 
 import base64
@@ -17,12 +17,12 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-SIZE = 104
-CHARS = "0123456789?"
+SETS = {"HAND": (96, "0123456789?"), "LABEL": (36, "0123456789-misol")}
 
 
-def main(font_path: str) -> None:
-    font = ImageFont.truetype(font_path, SIZE)
+def build(font_path: str, size: int, chars: str):
+    font = ImageFont.truetype(font_path, size)
+    CHARS = chars
     # Raqamlarning umumiy balandligi (barcha raqamlar bir xil chiziqda turadi).
     tops, bottoms = [], []
     for ch in CHARS:
@@ -43,14 +43,20 @@ def main(font_path: str) -> None:
             "a": base64.b64encode(img.tobytes()).decode("ascii"),
         }
 
+    return height, glyphs
+
+
+def main(font_path: str) -> None:
+    lines = [
+        "// Avtomatik yaratilgan: tools/build_glyphs.py. Qo'lda o'zgartirmang.",
+        "// Shrift: Kalam Bold (SIL Open Font License 1.1).",
+    ]
+    for name, (size, chars) in SETS.items():
+        height, glyphs = build(font_path, size, chars)
+        lines.append(f"export const {name} = {{ height: {height}, glyphs: {json.dumps(glyphs)} }};")
     out = Path(__file__).resolve().parent.parent / "src" / "glyphs.js"
-    out.write_text(
-        "// Avtomatik yaratilgan: tools/build_glyphs.py. Qo'lda o'zgartirmang.\n"
-        "// Shrift: Nunito Black (SIL Open Font License 1.1).\n"
-        f"export const GLYPH_HEIGHT = {height};\n"
-        f"export const GLYPHS = {json.dumps(glyphs)};\n"
-    )
-    print(f"{out}: {len(glyphs)} ta belgi, balandlik {height}px, {out.stat().st_size // 1024} KB")
+    out.write_text("\n".join(lines) + "\n")
+    print(f"{out}: {out.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":
