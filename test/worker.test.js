@@ -47,6 +47,27 @@ test('tugma bosilganda javob beriladi va eski tugmalar olib tashlanadi', async (
   assert.deepEqual(f.calls.map((c) => c.method), ['answerCallbackQuery', 'editMessageReplyMarkup', 'sendMessage']);
 });
 
+test('bosilgan tugma o\'rnida tanlangan javob qoladi, u qayta bosilmaydi', async () => {
+  const f = fakes();
+  await processUpdate(msg('/start'), {}, f.deps);
+  const keyboard = f.calls[0].body.reply_markup.inline_keyboard;
+  const data = keyboard[0][0].callback_data;
+  f.calls.length = 0;
+  await processUpdate(
+    { callback_query: { id: 'q1', data, message: { message_id: 10, chat: { id: 7, type: 'private' }, reply_markup: { inline_keyboard: keyboard } } } },
+    {},
+    f.deps,
+  );
+  const edit = f.calls.find((c) => c.method === 'editMessageReplyMarkup');
+  assert.equal(edit.body.reply_markup.inline_keyboard[0][0].text, "👉 🎒 Men o'quvchiman");
+  assert.equal(edit.body.reply_markup.inline_keyboard[0][0].callback_data, 'noop');
+  const before = JSON.stringify([...f.db.entries()]);
+  f.calls.length = 0;
+  await processUpdate({ callback_query: { id: 'q2', data: 'noop', message: { message_id: 10, chat: { id: 7, type: 'private' } } } }, {}, f.deps);
+  assert.deepEqual(f.calls.map((c) => c.method), ['answerCallbackQuery']);
+  assert.equal(JSON.stringify([...f.db.entries()]), before);
+});
+
 test('guruh chatlariga javob bermaydi', async () => {
   const f = fakes();
   await processUpdate(msg('/start', 'group'), {}, f.deps);

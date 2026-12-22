@@ -35,13 +35,20 @@ export async function processUpdate(update, env, deps = {}) {
   const tg = deps.telegram || telegram(env.TELEGRAM_BOT_TOKEN);
   const db = deps.store || store(env.DB);
 
-  let chatId, event, callbackId, sourceMessageId;
+  let chatId, event, callbackId, sourceMessageId, chosenText;
   if (update.callback_query) {
     const cq = update.callback_query;
     if (!cq.message || cq.message.chat.type !== 'private') return;
+    if (cq.data === 'noop') {
+      await tg('answerCallbackQuery', { callback_query_id: cq.id });
+      return;
+    }
     chatId = cq.message.chat.id;
     callbackId = cq.id;
     sourceMessageId = cq.message.message_id;
+    const rows = (cq.message.reply_markup && cq.message.reply_markup.inline_keyboard) || [];
+    const chosen = rows.flat().find((b) => b.callback_data === cq.data);
+    chosenText = chosen ? chosen.text : null;
     event = { type: 'button', data: cq.data || '' };
   } else if (update.message) {
     const msg = update.message;
@@ -69,8 +76,10 @@ export async function processUpdate(update, env, deps = {}) {
 
   if (callbackId) {
     await tg('answerCallbackQuery', { callback_query_id: callbackId });
-    // Bosilgan xabardagi tugmalarni olib tashlaymiz — ikki marta bosilmasin.
-    await tg('editMessageReplyMarkup', { chat_id: chatId, message_id: sourceMessageId, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+    // Tugmalar o'rnida faqat tanlangan javob qoladi — chatda nima tanlangani ko'rinib turadi
+    // va tugmani ikkinchi marta bosib bo'lmaydi.
+    const keyboard = chosenText ? [[{ text: `👉 ${chosenText}`.slice(0, 64), callback_data: 'noop' }]] : [];
+    await tg('editMessageReplyMarkup', { chat_id: chatId, message_id: sourceMessageId, reply_markup: { inline_keyboard: keyboard } }).catch(() => {});
   }
   for (const m of messages) {
     const body = { chat_id: chatId, text: m.text, parse_mode: 'HTML' };
