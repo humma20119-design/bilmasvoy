@@ -457,7 +457,7 @@ function picture(spec) {
 function paint(c, spec) {
   c._spec = spec;
   const base = Array.isArray(spec) ? { eq: spec } : spec;
-  const img = draw({ ...base, theme: currentTheme() });
+  const img = draw({ ...base, theme: currentTheme(), margin: false });
   c.width = img.width;
   c.height = img.height;
   const ctx = c.getContext('2d');

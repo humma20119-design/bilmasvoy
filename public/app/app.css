@@ -78,16 +78,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .view { display: flex; flex-direction: column; height: 100dvh; }
 
-/* Katakli varaq: chap tomonda qizil hoshiya */
+/* Katakli varaq */
 .sheet-page {
   flex: 1;
   overflow-y: auto;
   background-color: var(--paper);
   background-image:
-    linear-gradient(90deg, transparent 43px, var(--margin) 43px, var(--margin) 45px, transparent 45px),
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 100% 100%, var(--cell) var(--cell), var(--cell) var(--cell);
+  background-size: var(--cell) var(--cell), var(--cell) var(--cell);
   background-attachment: local;
   transition: background-color .4s ease;
 }
@@ -96,10 +95,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background-image:
     radial-gradient(ellipse 60% 40% at 20% 15%, rgba(255, 255, 255, .045), transparent 70%),
     radial-gradient(ellipse 50% 35% at 85% 70%, rgba(255, 255, 255, .035), transparent 70%),
-    linear-gradient(90deg, transparent 43px, var(--margin) 43px, var(--margin) 45px, transparent 45px),
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, var(--cell) var(--cell), var(--cell) var(--cell);
+  background-size: 100% 100%, 100% 100%, var(--cell) var(--cell), var(--cell) var(--cell);
 }
 
 /* ---------- panellar ---------- */
@@ -153,8 +151,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-theme='chalk'] .bv { filter: drop-shadow(0 0 1px rgba(255, 255, 255, .35)); }
 
 /* ---------- Mundarija ---------- */
-.home-page { padding: 18px 16px 40px 58px; }
-.hero { display: flex; align-items: flex-end; gap: 6px; margin: 0 0 14px -10px; }
+.home-page { padding: 18px 16px 40px 50px; }
+.hero { display: flex; align-items: flex-end; gap: 6px; margin: 0 0 14px -30px; }
 .hero-bv { width: 118px; height: 150px; flex: none; }
 .hero-text { padding-bottom: 14px; min-width: 0; }
 .hand-title {
@@ -249,7 +247,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stamps-empty { font-family: var(--hand); color: var(--pencil); font-size: 18px; margin: 0; }
 
 /* ---------- dars varag'i ---------- */
-.page { padding: 18px 16px 28px 58px; scroll-behavior: smooth; }
+.page { padding: 18px 16px 28px 20px; scroll-behavior: smooth; }
 .entry { margin: 0 0 22px; max-width: 520px; }
 .entry.appear { animation: write .3s ease-out; }
 
@@ -458,5 +456,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 @media (min-width: 640px) {
-  .home-page, .page { padding-left: 64px; }
+  .home-page { padding-left: 64px; }
+  .page { padding-left: 32px; }
 }

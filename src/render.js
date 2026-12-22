@@ -6,6 +6,7 @@
 //   tape — son va uning qismi: { n, a, total, part, cells? } (total/part: son yoki '?', cells — har katakdagi qiymat)
 //   numline — sonli nur: { U, n, k, label, segs?, majors? } (U butungacha, har butun n bo'lakka bo'lingan, nuqta k/n da;
 //     segs va majors berilsa — jami bo'laklar soni va yozuvli katta chiziqchalar [{ i, text }])
+//   margin — false bo'lsa, qizil hoshiya chizig'i chizilmaydi (ilova)
 //   theme — 'paper' (daftar, odatiy) yoki 'chalk' (maktab doskasi, tungi rejim)
 //   piles — aralash sonlar uchun pitsalar: { terms: [{ w, a, n, color: 'a'|'b'|'r', hidden? }], ops: ['+', '='] }
 //     har bir had: w ta butun pitsa va a/n bo'lakli pitsa; hidden — noma'lum (pitsa o'rniga "?").
@@ -175,7 +176,7 @@ export function draw(input) {
   const lined = new Uint8Array(stride);
   for (let x = 0; x < width; x++) {
     const onV = x % CELL === 0;
-    const onM = x >= MARGIN_X && x < MARGIN_X + 3;
+    const onM = spec.margin !== false && x >= MARGIN_X && x < MARGIN_X + 3;
     plain.set(onM ? MARGIN : onV ? GRID : PAPER, 1 + x * 3);
     lined.set(onM ? MARGIN : GRID, 1 + x * 3);
   }
