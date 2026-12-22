@@ -30,6 +30,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -118,3 +119,30 @@ jobs:
             -d "{\"menu_button\": {\"type\": \"web_app\", \"text\": \"📓 Daftar\", \"web_app\": {\"url\": \"${URL}/app/\"}}}" | jq -e '.ok == true'
           echo "✅ Bilmasvoy ishga tushdi: $URL"
           echo "📓 Mini App: $URL/app/"
+
+      - name: Mini App'ni Vercel'ga joylash (QUIC muammosi bor tarmoqlar uchun)
+        if: steps.check.outputs.ready == 'true' && env.VERCEL_TOKEN != ''
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf vercel-dist && mkdir vercel-dist
+          cp -r public/app vercel-dist/app
+          cp -r vercel/api vercel/vercel.json vercel-dist/
+          sed -i "s#__WORKER_URL__#${URL}#" vercel-dist/api/event.js
+          cd vercel-dist
+          npx --yes vercel@latest link --yes --project bilmasvoy --token "$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN" | tee ../vercel.log
+          project_id="$(jq -r '.projectId' .vercel/project.json)"
+          team="$(jq -r '.orgId' .vercel/project.json)"
+          domain="$(curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/${project_id}/domains?teamId=${team}" | jq -r '.domains[0].name')"
+          test -n "$domain" && test "$domain" != null
+          app="https://${domain}/app/"
+          echo "📓 Mini App (Vercel): $app"
+          cd ..
+          printf %s "$app" | npx wrangler secret put APP_URL
+          api="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
+          curl -sS "$api/setChatMenuButton" -H 'content-type: application/json' \
+            -d "{\"menu_button\": {\"type\": \"web_app\", \"text\": \"📓 Daftar\", \"web_app\": {\"url\": \"${app}\"}}}" | jq -e '.ok == true'
