@@ -182,3 +182,29 @@ test('2000 qadamlik tasodifiy o\'quvchi: xatosiz, Telegram cheklovlariga mos', (
     assert.ok(!s.state.lesson || pr(s.state).stats.rounds >= 0);
   }
 });
+
+test("ilova mundarijasidan darsni to'g'ridan-to'g'ri ochish", () => {
+  let r = handle(newState(), { type: 'command', name: 'dars', lesson: '4.10.3', now: 1 });
+  assert.equal(r.state.lesson, '4.10.3');
+  assert.equal(r.state.step, 'ready');
+  assert.equal(r.state.role, 'student');
+  assert.match(r.messages.at(-1).text, /Kasrlarni taqqoslash/);
+  const go = r.messages.at(-1).buttons.flat().find((b) => b.data.endsWith(':go'));
+  r = handle(r.state, { type: 'button', data: go.data, now: 2 });
+  assert.equal(r.state.step, 'judge');
+  // Noma'lum dars — sinflar ro'yxati
+  r = handle(newState(), { type: 'command', name: 'dars', lesson: '9.9.9', now: 1 });
+  assert.equal(r.state.step, 'grade');
+});
+
+test("doska mavzusida ham rasm chiziladi va ranglar farq qiladi", async () => {
+  const { draw } = await import('../src/render.js');
+  const paper = draw({ eq: [{ frac: [1, 2] }], label: '1-misol' });
+  const chalk = draw({ eq: [{ frac: [1, 2] }], label: '1-misol', theme: 'chalk' });
+  assert.equal(paper.width, chalk.width);
+  // Fon rangi (katak ichidagi nuqta): daftar oq, doska qorong'i
+  const at = (img) => img.px[5 * img.stride + 1 + 5 * 3];
+  assert.ok(at(paper) > 240 && at(chalk) < 60, `${at(paper)} / ${at(chalk)}`);
+  // Keyingi chizish yana odatiy mavzuda
+  assert.ok(at(draw({ eq: [{ frac: [1, 2] }], label: '1-misol' })) > 240);
+});

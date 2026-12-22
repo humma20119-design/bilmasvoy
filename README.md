@@ -6,7 +6,7 @@ Boshqani o'rgatish — eng chuqur o'rganish usuli (protege effekti).
 
 Muallif: **SVU**
 
-## Mini App (0.7.0)
+## Mini App (0.8.0) — "Jonli daftar"
 
 Telegram ichida ochiladigan ilova — `public/app/`. Bot bilan bir xil darslar va bir xil rasmlar (`render.js`),
 lekin hammasi telefonning o'zida ishlaydi: serverga murojaat yo'q, natijalar Telegram bulutida (CloudStorage)
@@ -18,6 +18,17 @@ Shundan keyin har bir push'da ilova yangilanadi va botning menyu tugmasi ("📓 
 Pages yoqilmagan bo'lsa, bot oddiy buyruqlar menyusi bilan ishlayveradi.
 
 Ilovadagi natijalar chatdagi natijalardan alohida saqlanadi.
+
+Dizayn:
+- **Mundarija** — bosh sahifa: sinflar (4–11), bo'limlar va darslar, har bir dars uchun yulduzlar (daraja),
+  "Davom etamiz" stikeri va **Muhrlarim** — har bir darsda erishilgan daraja uchun o'qituvchi muhri.
+- **Jonli Bilmasvoy** (`public/app/character.js`) — ko'z qisadi, nafas oladi, o'ylaganda qalamini chertadi,
+  xursand bo'lsa sakraydi, xafa bo'lsa boshini egadi; yozuviga va o'quvchi belgisiga qaraydi.
+- Matn so'zma-so'z "yoziladi", misol rasmi varaqqa skotch bilan yopishtiriladi, o'quvchi javobi ostidan qizil ruchka bilan chiziladi.
+- **Yangi daraja** — misol tugagach bayram: Bilmasvoy sakraydi, muhr bosiladi, konfetti.
+- **Tungi rejim** — Telegram tungi rejimida ilova maktab doskasiga aylanadi (bo'r ranglari); rasmlar ham
+  doskaga moslab chiziladi (`draw({ theme: 'chalk' })`). Menyu yoki ☾ tugmasi bilan qo'lda almashtirsa ham bo'ladi.
+- Ochilganda Mundarija; darsni to'g'ridan-to'g'ri ochish uchun engine buyrug'i `{ type: 'command', name: 'dars', lesson }`.
 
 ## Hozirgi holat (0.6.0)
 

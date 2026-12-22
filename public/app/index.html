@@ -1,49 +1,95 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="uz" data-theme="paper">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#FCFDFF">
+  <meta name="theme-color" content="#FFFFFF">
   <title>Bilmasvoy</title>
   <link rel="preload" href="fonts/kalam-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="app.css">
 </head>
-<body>
-  <header class="top">
-    <div class="who">
-      <div class="avatar" id="avatar" aria-hidden="true"></div>
-      <div class="who-text">
-        <div class="name">Bilmasvoy</div>
-        <div class="title" id="title">Bilmasvoy</div>
+<body data-view="home">
+  <!-- Mundarija — daftarning birinchi varag'i -->
+  <section class="view home" id="home" aria-label="Mundarija">
+    <header class="bar">
+      <div class="bar-title">Bilmasvoy daftari</div>
+      <div class="bar-tools">
+        <span class="streak" id="homeStreak" hidden></span>
+        <button class="icon-btn" id="themeBtn" aria-label="Kunduzgi yoki tungi rejim"></button>
+        <button class="icon-btn" id="homeMenuBtn" aria-label="Menyu" aria-haspopup="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
       </div>
+    </header>
+    <div class="sheet-page home-page" id="homePage">
+      <div class="hero">
+        <div class="hero-bv" id="heroBv"></div>
+        <div class="hero-text">
+          <h1 class="hand-title">Mundarija</h1>
+          <p class="speech" id="heroSpeech"></p>
+        </div>
+      </div>
+      <div id="continue"></div>
+      <nav class="grade-tabs" id="gradeTabs" aria-label="Sinflar"></nav>
+      <ol class="toc" id="toc"></ol>
+      <section class="stamps-wrap" aria-labelledby="stampsTitle">
+        <h2 class="hand-sub" id="stampsTitle">Muhrlarim</h2>
+        <div class="stamps" id="stamps"></div>
+      </section>
     </div>
-    <div class="score">
-      <span class="xp" id="xp" aria-label="Ballar">⭐ 0</span>
-      <span class="streak" id="streak" hidden></span>
-      <button class="menu-btn" id="menuBtn" aria-label="Menyu" aria-haspopup="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+  </section>
+
+  <!-- Dars — daftar varag'i, Bilmasvoy yozadi, o'quvchi qizil ruchka bilan tekshiradi -->
+  <section class="view lesson" id="lesson" hidden aria-label="Dars">
+    <header class="top">
+      <button class="icon-btn back" id="backBtn" aria-label="Mundarijaga qaytish">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg>
       </button>
-    </div>
-    <div class="progress" aria-hidden="true"><i id="progress"></i></div>
-  </header>
+      <div class="who">
+        <div class="avatar" id="avatar" aria-hidden="true"></div>
+        <div class="who-text">
+          <div class="name" id="lessonName">Bilmasvoy</div>
+          <div class="title" id="title"></div>
+        </div>
+      </div>
+      <div class="score">
+        <span class="xp" id="xp" aria-label="Ballar"></span>
+        <button class="icon-btn" id="menuBtn" aria-label="Menyu" aria-haspopup="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+    </header>
+    <main class="sheet-page page" id="page" aria-live="polite"></main>
+    <footer class="dock" id="dock"></footer>
+  </section>
 
-  <main class="page" id="page" aria-live="polite"></main>
-
-  <footer class="dock" id="dock"></footer>
+  <div class="menu" id="menu" hidden role="menu">
+    <button role="menuitem" data-cmd="home">📚 Mundarija</button>
+    <button role="menuitem" data-cmd="natija">📊 Natijalarim</button>
+    <button role="menuitem" data-cmd="yangi">➕ Yangi misol</button>
+    <button role="menuitem" data-cmd="theme" id="themeItem">🌙 Tungi rejim</button>
+  </div>
 
   <div class="sheet" id="sheet" hidden>
-    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-card" role="dialog" aria-modal="true">
       <div class="sheet-body" id="sheetBody"></div>
       <button class="btn primary" id="sheetClose">Yopish</button>
     </div>
   </div>
 
-  <div class="menu" id="menu" hidden role="menu">
-    <button role="menuitem" data-cmd="mavzu">📚 Mavzular</button>
-    <button role="menuitem" data-cmd="natija">📊 Natijalarim</button>
-    <button role="menuitem" data-cmd="yangi">➕ Yangi misol</button>
-    <button role="menuitem" data-cmd="start">🏠 Boshidan boshlash</button>
+  <div class="levelup" id="levelup" hidden role="dialog" aria-modal="true" aria-labelledby="luTitle">
+    <div class="lu-card">
+      <div class="lu-bv" id="luBv"></div>
+      <div class="lu-stamp" id="luStamp"></div>
+      <h2 class="lu-title" id="luTitle">Yangi daraja!</h2>
+      <p class="lu-name" id="luName"></p>
+      <p class="lu-text" id="luText"></p>
+      <button class="btn primary" id="luClose">Davom etamiz</button>
+    </div>
   </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script type="module" src="app.js"></script>

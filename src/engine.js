@@ -4,6 +4,7 @@
 //
 // Hodisalar (barchasida ixtiyoriy: firstName — ism, faqat shu xabar uchun; now — vaqt, ms):
 //   { type: 'command', name: 'start' | 'yangi' | 'mavzu' | 'natija' | 'yordam' }
+//   { type: 'command', name: 'dars', lesson: '4.10.1' } — darsni to'g'ridan-to'g'ri ochish (ilova mundarijasi)
 //   { type: 'button', data: '<raund>:<qadam>:<qiymat>' }
 //   { type: 'text', text }
 //
@@ -129,6 +130,11 @@ export function handle(prev, event, rng = Math.random) {
       if (s.role !== 'student') return start(s, say, ctx);
       if (!lessonOf(s)) return showGrades(s, say);
       return nextRound(s, say, ctx);
+    }
+    if (event.name === 'dars') {
+      if (!getLesson(event.lesson)) return showGrades(s, say);
+      s.role = s.role || 'student';
+      return onLessonPick(s, say, `l${event.lesson}`);
     }
     if (event.name === 'mavzu') {
       if (s.role !== 'student') return start(s, say, ctx);

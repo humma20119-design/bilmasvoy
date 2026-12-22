@@ -1,18 +1,22 @@
-// Bilmasvoy Mini App. Bot bilan bir xil "miya" (engine) va bir xil rasm chizuvchi ishlatiladi;
+// Bilmasvoy Mini App — "Jonli daftar". Bot bilan bir xil "miya" (engine) va bir xil rasm chizuvchi;
 // hammasi telefonning o'zida ishlaydi — serverga murojaat yo'q (ba'zi mobil tarmoqlarda Cloudflare
 // manzillariga QUIC/HTTP3 ulanishi uziladi, ilova esa GitHub Pages'da joylashgan).
 // Natijalar Telegram bulutida (CloudStorage) saqlanadi, Telegram'dan tashqarida — qurilmaning o'zida.
 
-import { handle, newState, LEVELS, levelFor, currentProgress } from './lib/engine.js';
+import { handle, newState, upgrade, LEVELS, levelFor, levelTitle, currentProgress } from './lib/engine.js';
 import * as adaptive from './lib/adaptive.js';
 import { decorate } from './lib/decorate.js';
 import { draw } from './lib/render.js';
 import { getLesson } from './lib/lessons/index.js';
+import { GRADES } from './lib/curriculum.js';
+import { bilmasvoy, stamp } from './character.js';
 
 const tg = window.Telegram && window.Telegram.WebApp;
 const firstName = tg?.initDataUnsafe?.user?.first_name || null;
 const LOCAL_KEY = 'bilmasvoy-v3';
+const THEME_KEY = 'bilmasvoy-theme';
 const CHUNK = 4000; // CloudStorage: bitta qiymat 4096 belgigacha
+const ACTIVE_STEPS = ['judge', 'recheck', 'where', 'why', 'explain', 'probe', 'fix', 'ready'];
 
 const $ = (id) => document.getElementById(id);
 const page = $('page');
@@ -20,6 +24,11 @@ const dock = $('dock');
 
 let state = null;
 let busy = false;
+let pageLesson = null; // dars varag'ida qaysi darsning yozuvlari turibdi
+let lastLabel = null;
+let shownGrade = null;
+let pendingLevel = null;
+const MID_ROUND = ['recheck', 'where', 'why', 'explain', 'probe', 'fix'];
 
 // ------------------------------------------------------------------ saqlash
 
@@ -88,22 +97,273 @@ function save() {
   });
 }
 
+// ------------------------------------------------------------------ kunduz / tun
+
+function themePref() {
+  try {
+    return localStorage.getItem(THEME_KEY) || 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+function currentTheme() {
+  const pref = themePref();
+  if (pref !== 'auto') return pref;
+  if (tg?.colorScheme) return tg.colorScheme === 'dark' ? 'chalk' : 'paper';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'chalk' : 'paper';
+}
+
+function applyTheme() {
+  const theme = currentTheme();
+  const changed = document.documentElement.dataset.theme !== theme;
+  document.documentElement.dataset.theme = theme;
+  const chrome = theme === 'chalk' ? '#16221D' : '#FFFFFF';
+  document.querySelector('meta[name="theme-color"]').content = chrome;
+  try {
+    tg?.setHeaderColor?.(chrome);
+    tg?.setBackgroundColor?.(theme === 'chalk' ? '#1F2E28' : '#FBFCFF');
+    tg?.setBottomBarColor?.(chrome);
+  } catch {
+    /* eski Telegram */
+  }
+  $('themeBtn').innerHTML =
+    theme === 'chalk'
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--pencil)"><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>';
+  $('themeItem').textContent = theme === 'chalk' ? '☀️ Kunduzgi daftar' : '🌙 Tungi rejim (doska)';
+  if (changed) for (const c of document.querySelectorAll('canvas.figure')) paint(c, c._spec);
+}
+
+function toggleTheme() {
+  const next = currentTheme() === 'chalk' ? 'paper' : 'chalk';
+  // Telegram mavzusiga mos kelsa — "avto"ga qaytamiz.
+  const auto = tg?.colorScheme ? (tg.colorScheme === 'dark' ? 'chalk' : 'paper') : null;
+  try {
+    localStorage.setItem(THEME_KEY, next === auto ? 'auto' : next);
+  } catch {
+    /* saqlab bo'lmadi — faqat shu safar */
+  }
+  haptic('light');
+  applyTheme();
+}
+
+// ------------------------------------------------------------------ ko'rinishlar
+
+function setView(view) {
+  document.body.dataset.view = view;
+  $('home').hidden = view !== 'home';
+  $('lesson').hidden = view !== 'lesson';
+  try {
+    if (view === 'lesson') tg?.BackButton?.show();
+    else tg?.BackButton?.hide();
+  } catch {
+    /* eski Telegram */
+  }
+}
+
+function progressOf(id) {
+  return state?.lessons?.[id] || null;
+}
+
+function starsHtml(n, total = 5) {
+  let out = '';
+  for (let i = 1; i <= total; i++) {
+    out += `<svg viewBox="0 0 24 24" class="${i <= n ? 'on' : 'off'}" aria-hidden="true"><path stroke-width="2" stroke-linejoin="round" d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg>`;
+  }
+  return `<span class="stars" role="img" aria-label="${n} ta yulduz">${out}</span>`;
+}
+
+function showHome() {
+  setView('home');
+  renderHome();
+  $('homePage').scrollTop = 0;
+}
+
+function renderHome() {
+  const name = firstName ? `, ${escapeHtml(firstName)}` : '';
+  const cur = state?.lesson ? getLesson(state.lesson) : null;
+  const mood = cur ? Math.max(1, state.mood || 1) : 1;
+  $('heroBv').innerHTML = bilmasvoy({ mood });
+  $('heroSpeech').innerHTML = cur
+    ? `Salom${name}! Men kecha yana ozgina o'ylab ko'rdim… Tekshirib berasizmi?`
+    : `Salom${name}! Men Bilmasvoyman. Misollarni yechaman, siz esa xatolarimni topib, menga o'rgatasiz.`;
+
+  const streak = $('homeStreak');
+  streak.hidden = !(state?.days >= 2);
+  streak.textContent = `🔥 ${state?.days || 0}`;
+
+  // Davom etish stikeri
+  const cont = $('continue');
+  cont.replaceChildren();
+  if (cur) {
+    const pr = progressOf(cur.id);
+    const lvl = levelFor(pr?.xp || 0);
+    const midRound = state.round && ACTIVE_STEPS.includes(state.step);
+    const b = document.createElement('button');
+    b.className = 'sticky';
+    b.innerHTML =
+      `<small>${cur.grade}-sinf · ${escapeHtml(cur.short)}</small>` +
+      `<strong>${escapeHtml(cur.title)}</strong>` +
+      `<span class="go">${midRound ? 'Misolni davom ettirish' : 'Davom etamiz'} <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span> ` +
+      starsHtml(lvl);
+    b.onclick = () => openLesson(cur.id);
+    cont.append(b);
+  }
+
+  // Sinflar
+  const grade = shownGrade || cur?.grade || 4;
+  shownGrade = grade;
+  const tabs = $('gradeTabs');
+  tabs.replaceChildren();
+  tabs.setAttribute('role', 'tablist');
+  for (const g of GRADES) {
+    const ready = g.modules.some((m) => m.lessons.length);
+    const t = document.createElement('button');
+    t.className = `gtab${ready ? ' ready' : ''}`;
+    t.setAttribute('role', 'tab');
+    t.setAttribute('aria-selected', String(g.grade === grade));
+    t.setAttribute('aria-label', `${g.grade}-sinf`);
+    t.innerHTML = `${g.grade}<small>-sinf</small>${ready ? '<span class="dot" aria-hidden="true"></span>' : ''}`;
+    t.onclick = () => {
+      haptic('soft');
+      shownGrade = g.grade;
+      renderHome();
+    };
+    tabs.append(t);
+    if (g.grade === grade) requestAnimationFrame(() => t.scrollIntoView({ inline: 'center', block: 'nearest' }));
+  }
+
+  // Mundarija
+  const toc = $('toc');
+  toc.replaceChildren();
+  const G = GRADES.find((g) => g.grade === grade);
+  if (!G.modules.some((m) => m.lessons.length)) {
+    const p = document.createElement('li');
+    p.className = 'empty-grade';
+    p.textContent = `${grade}-sinf darslarini hozir tayyorlayapmiz. Mavzular ro'yxati — pastda.`;
+    toc.append(p);
+  }
+  G.modules.forEach((m, i) => {
+    const li = document.createElement('li');
+    const ready = m.lessons.length > 0;
+    li.className = `mod${ready ? '' : ' soon'}`;
+    const done = m.lessons.filter((id) => (progressOf(id)?.xp || 0) > 0).length;
+    li.innerHTML =
+      `<div class="mod-head"><span class="no">${i + 1}.</span><span class="t">${escapeHtml(m.title)}</span>` +
+      `<span class="lead" aria-hidden="true"></span><span class="meta">${ready ? `${done}/${m.lessons.length} dars` : 'tez orada'}</span></div>`;
+    if (ready) {
+      const ul = document.createElement('ul');
+      ul.className = 'lessons';
+      m.lessons.forEach((id, j) => {
+        const L = getLesson(id);
+        if (!L) return;
+        const pr = progressOf(id);
+        const xp = pr?.xp || 0;
+        const lvl = levelFor(xp);
+        const rounds = pr?.stats?.rounds || 0;
+        const row = document.createElement('li');
+        const b = document.createElement('button');
+        b.className = `les${state?.lesson === id ? ' current' : ''}`;
+        b.innerHTML =
+          `<span class="n">${i + 1}.${j + 1}</span>` +
+          `<span class="body"><span class="name">${escapeHtml(L.title)}</span>` +
+          `<span class="sub">${rounds ? `${rounds} ta misol · ⭐ ${xp}` : 'Hali boshlanmagan'}</span></span>` +
+          starsHtml(lvl);
+        b.onclick = () => openLesson(id);
+        row.append(b);
+        ul.append(row);
+      });
+      li.append(ul);
+    }
+    toc.append(li);
+  });
+
+  // Muhrlar — har bir dars uchun erishilgan eng yuqori daraja
+  const box = $('stamps');
+  box.replaceChildren();
+  const earned = Object.entries(state?.lessons || {})
+    .map(([id, pr]) => ({ L: getLesson(id), lvl: levelFor(pr?.xp || 0) }))
+    .filter((x) => x.L && x.lvl > 0);
+  if (!earned.length) {
+    const p = document.createElement('p');
+    p.className = 'stamps-empty';
+    p.textContent = "Bilmasvoy yangi darajaga chiqqanda, shu yerga o'qituvchi muhri bosiladi.";
+    box.append(p);
+  }
+  for (const { L, lvl } of earned) {
+    const d = document.createElement('div');
+    d.className = 'stamp-item';
+    d.innerHTML = `${stamp(levelTitle(L, lvl), `${lvl}-daraja`)}<span>${escapeHtml(L.short)}</span>`;
+    box.append(d);
+  }
+}
+
+function openLesson(id) {
+  haptic('light');
+  setView('lesson');
+  if (state?.lesson === id && pageLesson === id && page.childElementCount) {
+    // Varaq o'z joyida — faqat davom etamiz.
+    renderTop();
+    requestAnimationFrame(scrollDown);
+    return;
+  }
+  page.replaceChildren();
+  dock.replaceChildren();
+  lastLabel = null;
+  pageLesson = id;
+  if (state?.lesson === id && state.role === 'student') send({ type: 'button', data: `${state.roundNo}:${state.step}:go` });
+  else send({ type: 'command', name: 'dars', lesson: id });
+}
+
 // ------------------------------------------------------------------ suhbat
 
 async function send(event) {
   if (busy) return;
   busy = true;
   dock.replaceChildren();
-  const prevMood = state?.mood ?? 0;
+  const before = snapshot();
   const result = handle(state || newState(), { ...event, firstName, now: Date.now() });
   state = result.state;
+  pageLesson = state.lesson || pageLesson;
   save();
   const messages = decorate(result.messages, state);
+  // Engine mavzu tanlashga qaytsa — ilovada bu Mundarija.
+  const picker = messages.some((m) => m.buttons?.flat().some((b) => /:(g\d+|m[\d.]+|home|student|teacher)$/.test(b.data)));
+  if (picker && !messages.some((m) => m.text.startsWith('📊'))) {
+    busy = false;
+    renderTop();
+    return showHome();
+  }
   await play(messages);
-  renderTop(prevMood);
+  renderTop(before.mood);
   renderDock(messages);
   requestAnimationFrame(scrollDown);
   busy = false;
+  afterRound(before);
+}
+
+function snapshot() {
+  const pr = state?.lesson ? progressOf(state.lesson) : null;
+  return { lesson: state?.lesson, mood: state?.mood ?? 0, level: levelFor(pr?.xp || 0), adapt: pr?.adapt?.level ?? null };
+}
+
+/** Daraja oshgan bo'lsa — bayram; misollar qiyinlashsa yoki yengillashsa — kichik xabar. */
+function afterRound(before) {
+  const now = snapshot();
+  if (!now.lesson || now.lesson !== before.lesson) return;
+  const L = getLesson(now.lesson);
+  if (now.level > before.level) pendingLevel = { L, level: now.level };
+  // Bayram misol tugagach — o'quvchini javob yozish o'rtasida to'xtatmaymiz.
+  if (pendingLevel && !MID_ROUND.includes(state.step)) {
+    const p = pendingLevel;
+    pendingLevel = null;
+    return levelUp(p.L, p.level);
+  }
+  if (before.adapt != null && now.adapt != null && now.adapt !== before.adapt) {
+    const label = adaptive.params(progressOf(now.lesson), L).label;
+    toast(now.adapt > before.adapt ? `Misollar qiyinlashdi: ${label} 💪` : `Biroz yengilroq misollar: ${label}`);
+  }
 }
 
 async function play(messages) {
@@ -119,11 +379,21 @@ async function play(messages) {
       const t = typing();
       await wait(ms);
       t.remove();
+      setThinking(false);
+    }
+    const label = m.image && !Array.isArray(m.image) ? m.image.label : null;
+    if (label && label !== lastLabel) {
+      lastLabel = label;
+      const sep = document.createElement('div');
+      sep.className = 'exercise';
+      sep.textContent = label;
+      page.append(sep);
     }
     page.append(note(m));
-    if (m.effect) celebrate();
+    look('down');
+    if (m.effect) confetti(18);
     scrollDown();
-    await wait(reduced() ? 0 : 160);
+    await wait(reduced() ? 0 : 180);
   }
 }
 
@@ -132,23 +402,64 @@ function note(m) {
   el.className = 'entry appear';
   const box = document.createElement('div');
   box.className = 'note';
-  if (m.image) box.append(picture(m.image));
+  if (m.image) {
+    const wrap = document.createElement('div');
+    wrap.className = 'paste reveal';
+    wrap.append(picture(m.image));
+    box.append(wrap);
+  }
   const p = document.createElement('div');
   p.innerHTML = formatText(m.text);
+  inkIn(p);
   box.append(p);
   el.append(box);
   return el;
 }
 
-/** Bot bilan bir xil rasm: render.js chizgan piksellar canvas'ga ko'chiriladi. */
+/** Matn so'zma-so'z "yoziladi": har bir so'z ketma-ket paydo bo'ladi (jami ≤ 0,9 s). */
+function inkIn(root) {
+  if (reduced()) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  let i = 0;
+  for (const t of nodes) {
+    const parts = t.textContent.split(/(\s+)/);
+    if (parts.length < 2 && !t.textContent.trim()) continue;
+    const frag = document.createDocumentFragment();
+    for (const part of parts) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) frag.append(part);
+      else {
+        const s = document.createElement('span');
+        s.className = 'w';
+        s.style.setProperty('--i', i++);
+        s.textContent = part;
+        frag.append(s);
+      }
+    }
+    t.replaceWith(frag);
+  }
+  root.classList.add('ink');
+  root.style.setProperty('--step', `${Math.max(8, Math.min(34, Math.round(900 / Math.max(1, i))))}ms`);
+}
+
+/** Bot bilan bir xil rasm: render.js chizgan piksellar canvas'ga ko'chiriladi (doska rejimida — bo'r ranglari). */
 function picture(spec) {
-  const img = draw(spec);
   const c = document.createElement('canvas');
-  c.width = img.width;
-  c.height = img.height;
   c.className = 'figure';
   c.setAttribute('role', 'img');
   c.setAttribute('aria-label', describe(spec));
+  paint(c, spec);
+  return c;
+}
+
+function paint(c, spec) {
+  c._spec = spec;
+  const base = Array.isArray(spec) ? { eq: spec } : spec;
+  const img = draw({ ...base, theme: currentTheme() });
+  c.width = img.width;
+  c.height = img.height;
   const ctx = c.getContext('2d');
   const data = ctx.createImageData(img.width, img.height);
   const out = data.data;
@@ -164,7 +475,6 @@ function picture(spec) {
     }
   }
   ctx.putImageData(data, 0, 0);
-  return c;
 }
 
 /** Ekran o'quvchi dasturlar uchun rasm tavsifi. */
@@ -197,20 +507,24 @@ function formatText(text) {
 function typing() {
   const el = document.createElement('div');
   el.className = 'entry typing';
-  el.innerHTML = '<span class="pen" aria-hidden="true">✏️</span> Bilmasvoy yozmoqda…';
+  el.innerHTML =
+    '<svg class="pen" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 18 q3 -8 6 0 t6 0 t6 0 t4 -2"/></svg> Bilmasvoy yozmoqda…';
   page.append(el);
+  setThinking(true);
   scrollDown();
   return el;
 }
 
-/** O'quvchining javobi — qizil ruchka bilan. */
+/** O'quvchining javobi — qizil ruchka bilan, ostidan chiziladi. */
 function mark(content, kind) {
   const el = document.createElement('section');
   el.className = 'entry appear mark';
   if (kind === 'yes' || kind === 'no') el.append(strokeIcon(kind));
   if (content instanceof Node) el.append(content);
   else el.append(document.createTextNode(content));
+  el.insertAdjacentHTML('beforeend', '<svg class="scrawl" viewBox="0 0 220 8" preserveAspectRatio="none" aria-hidden="true"><path d="M3 5 Q40 1 80 4 T160 4 T217 3"/></svg>');
   page.append(el);
+  look('right');
   scrollDown();
 }
 
@@ -241,20 +555,54 @@ function strokeIcon(kind) {
   return wrap.firstChild;
 }
 
-function celebrate() {
+function confetti(n) {
   notify('success');
+  if (reduced()) return;
   const el = document.createElement('div');
   el.className = 'confetti';
   el.setAttribute('aria-hidden', 'true');
-  for (let i = 0; i < 18; i++) {
+  const colors = ['#4C7DF0', '#F2A33A', '#1F9D55', '#D7263D', '#FFE36E'];
+  for (let i = 0; i < n; i++) {
     const s = document.createElement('i');
-    s.style.left = `${5 + Math.random() * 90}%`;
-    s.style.animationDelay = `${Math.random() * 0.3}s`;
-    s.style.background = ['#4C7DF0', '#F2A33A', '#1F9D55', '#D7263D'][i % 4];
+    if (i % 3 === 0) s.className = 'star';
+    s.style.left = `${3 + Math.random() * 94}%`;
+    s.style.animationDelay = `${Math.random() * 0.4}s`;
+    s.style.animationDuration = `${1.3 + Math.random() * 0.9}s`;
+    s.style.background = colors[i % colors.length];
     el.append(s);
   }
   document.body.append(el);
-  setTimeout(() => el.remove(), 1600);
+  setTimeout(() => el.remove(), 2600);
+}
+
+// ------------------------------------------------------------------ yangi daraja
+
+function levelUp(L, level) {
+  $('luBv').innerHTML = bilmasvoy({ mood: 3 });
+  $('luStamp').innerHTML = stamp('Yangi daraja', `${level}-daraja`);
+  $('luName').textContent = levelTitle(L, level);
+  const next = LEVELS[level + 1];
+  const xp = progressOf(L.id)?.xp || 0;
+  $('luText').textContent = next
+    ? `Siz o'rgatgan Bilmasvoy "${L.short}" mavzusini yaxshiroq tushunyapti. Keyingi daraja: yana ${next.xp - xp} ball.`
+    : `"${L.short}" mavzusi bo'yicha Bilmasvoy endi hammasini biladi. Siz zo'r o'qituvchisiz!`;
+  $('levelup').hidden = false;
+  confetti(36);
+  setTimeout(() => $('luClose').focus(), 300);
+}
+$('luClose').onclick = () => {
+  $('levelup').hidden = true;
+  haptic('light');
+};
+
+function toast(text) {
+  const t = $('toast');
+  t.hidden = true;
+  void t.offsetWidth;
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.hidden = true), 2900);
 }
 
 // ------------------------------------------------------------------ pastki panel
@@ -290,20 +638,6 @@ function renderDock(messages) {
     }
     return dock.append(grid);
   }
-
-  // Sinflar — ikki ustunda, modullar ro'yxati uzun bo'lsa — aylantiriladi.
-  if (values.every((v) => /^g\d+$/.test(v))) {
-    const grid = document.createElement('div');
-    grid.className = 'grades';
-    for (const b of buttons) {
-      const el = document.createElement('button');
-      el.className = 'btn option';
-      el.textContent = b.text;
-      el.onclick = () => choose(b, b.text, b.data.split(':')[2]);
-      grid.append(el);
-    }
-    return dock.append(grid);
-  }
   if (buttons.length > 5) dock.classList.add('long');
 
   buttons.forEach((b, i) => {
@@ -312,8 +646,12 @@ function renderDock(messages) {
     const primary = ['next', 'go', 'student'].includes(v) || buttons.length === 1;
     const ghost = ['stats', 'teacher', 'home', 'back', 'topics'].includes(v);
     el.className = `btn ${primary ? 'primary' : ghost ? 'ghost' : 'option'}`;
-    el.textContent = b.text;
-    el.onclick = () => (['stats', 'topics', 'back'].includes(v) ? send({ type: 'button', data: b.data }) : choose(b, b.text, v));
+    el.textContent = v === 'topics' ? '📚 Mundarijaga qaytish' : b.text;
+    el.onclick = () => {
+      if (v === 'topics' || v === 'home') return showHome();
+      if (['stats', 'back'].includes(v)) return send({ type: 'button', data: b.data });
+      choose(b, b.text, v);
+    };
     dock.append(el);
     if (i === 0 && primary) el.focus({ preventScroll: true });
   });
@@ -459,69 +797,39 @@ function writeBox() {
 
 // ------------------------------------------------------------------ yuqori panel
 
-function renderTop(prevMood = 0) {
+function renderTop(prevMood) {
   if (!state) return;
   const mood = state.mood || 0;
   const av = $('avatar');
-  av.innerHTML = avatar(mood);
-  av.classList.remove('bounce', 'shake');
-  void av.offsetWidth;
-  if (mood > prevMood) {
-    av.classList.add('bounce');
-    notify('success');
+  av.innerHTML = bilmasvoy({ mood, head: true });
+  if (prevMood != null && mood !== prevMood) {
+    av.classList.remove('hop', 'droop');
+    void av.offsetWidth;
+    av.classList.add(mood > prevMood ? 'hop' : 'droop');
+    notify(mood > prevMood ? 'success' : 'warning');
   }
-  if (mood < prevMood) {
-    av.classList.add('shake');
-    notify('warning');
-  }
-  // Yutuqlar har bir dars uchun alohida; dars tanlanmagan bo'lsa — nol.
   const L = state.lesson ? getLesson(state.lesson) : null;
   const pr = currentProgress(state) || { xp: 0, adapt: { level: 1, recent: [] } };
   const lvl = levelFor(pr.xp);
-  $('title').textContent = L ? `${L.grade}-sinf · ${L.short} · ${adaptive.params(pr, L).label}` : 'Mavzu tanlanmagan';
+  $('lessonName').textContent = L ? L.title : 'Bilmasvoy';
+  $('title').textContent = L ? `${levelTitle(L, lvl)} · ${adaptive.params(pr, L).label}` : '';
   $('xp').textContent = `⭐ ${pr.xp}`;
-  const streak = $('streak');
-  streak.hidden = !(state.days >= 2);
-  streak.textContent = `🔥 ${state.days}`;
   const cur = LEVELS[lvl].xp;
   const next = LEVELS[lvl + 1]?.xp;
   $('progress').style.width = next ? `${Math.round(((pr.xp - cur) / (next - cur)) * 100)}%` : '100%';
 }
 
-/** Bilmasvoy qahramoni — kayfiyatiga qarab yuz ifodasi o'zgaradi. */
-function avatar(mood) {
-  const mouths = {
-    '-2': 'M17 36 Q23 30 29 36',
-    '-1': 'M17 34 Q23 31 29 34',
-    0: 'M18 33 L27 32',
-    1: 'M17 32 Q23 37 29 32',
-    2: 'M16 31 Q23 40 30 31 Z',
-    3: 'M15 30 Q23 42 31 30 Z',
-  };
-  const m = Math.max(-2, Math.min(3, Math.round(mood)));
-  const eyes =
-    m >= 3
-      ? '<path d="M14 21 l2 -4 l2 4 l-4 -2.5 h4 z M27 21 l2 -4 l2 4 l-4 -2.5 h4 z" fill="#F2A33A"/>'
-      : '<circle cx="16" cy="21" r="2.4" fill="#2340A8"/><circle cx="30" cy="21" r="2.4" fill="#2340A8"/>';
-  const brows =
-    m <= -1
-      ? '<path d="M12 15 L19 17 M34 15 L27 17" stroke="#2340A8" stroke-width="2" stroke-linecap="round"/>'
-      : m === 0
-        ? '<path d="M12 16 Q16 13 20 16 M26 14 Q30 12 34 15" stroke="#2340A8" stroke-width="2" fill="none" stroke-linecap="round"/>'
-        : '<path d="M12 15 Q16 12 20 15 M26 15 Q30 12 34 15" stroke="#2340A8" stroke-width="2" fill="none" stroke-linecap="round"/>';
-  const fill = m >= 2 ? '#2340A8' : 'none';
-  const tear = m <= -2 ? '<path d="M31 25 q1.5 3 0 4 q-1.5 -1 0 -4" fill="#4C7DF0"/>' : '';
-  const thought = m === 0 ? '<circle cx="40" cy="8" r="1.6" fill="#7C8498"/><circle cx="43" cy="4" r="2.2" fill="#7C8498"/>' : '';
-  return (
-    `<svg viewBox="0 0 46 46">` +
-    `<circle cx="23" cy="25" r="18" fill="#FFE3B3" stroke="#2340A8" stroke-width="2"/>` +
-    `<path d="M20 7 q3 -6 7 -1 q-4 -1 -4 3" fill="none" stroke="#2340A8" stroke-width="2" stroke-linecap="round"/>` +
-    `<circle cx="11" cy="29" r="2.6" fill="#F6A6A6" opacity=".7"/><circle cx="35" cy="29" r="2.6" fill="#F6A6A6" opacity=".7"/>` +
-    brows + eyes +
-    `<path d="${mouths[m]}" stroke="#2340A8" stroke-width="2.2" fill="${fill}" stroke-linecap="round" stroke-linejoin="round"/>` +
-    tear + thought +
-    `</svg>`
-  );
+/** Bilmasvoy qayerga qarayapti: o'z yozuviga (pastga) yoki o'quvchi belgisiga (o'ngga). */
+function look(where) {
+  const av = $('avatar');
+  av.classList.remove('look-down', 'look-right');
+  av.classList.add(`look-${where}`);
+  clearTimeout(look.timer);
+  look.timer = setTimeout(() => av.classList.remove('look-down', 'look-right'), 1600);
+}
+
+function setThinking(on) {
+  $('avatar').classList.toggle('thinking', on);
 }
 
 // ------------------------------------------------------------------ natijalar oynasi va menyu
@@ -556,19 +864,30 @@ $('sheetClose').onclick = () => ($('sheet').hidden = true);
 $('sheet').onclick = (e) => {
   if (e.target === $('sheet')) $('sheet').hidden = true;
 };
-$('menuBtn').onclick = (e) => {
-  e.stopPropagation();
-  $('menu').hidden = !$('menu').hidden;
-};
+for (const id of ['menuBtn', 'homeMenuBtn']) {
+  $(id).onclick = (e) => {
+    e.stopPropagation();
+    $('menu').hidden = !$('menu').hidden;
+  };
+}
 document.addEventListener('click', () => ($('menu').hidden = true));
 $('menu').querySelectorAll('button').forEach((b) => {
   b.onclick = () => {
     $('menu').hidden = true;
     const cmd = b.dataset.cmd;
-    if (cmd === 'start') page.replaceChildren();
+    if (cmd === 'theme') return toggleTheme();
+    if (cmd === 'home') return showHome();
+    if (!state?.lesson) {
+      $('sheetBody').innerHTML = "<h2>Hali dars boshlanmagan</h2><p>Mundarijadan mavzu tanlang — Bilmasvoy birinchi misolni yechib beradi.</p>";
+      $('sheet').hidden = false;
+      return;
+    }
+    if (cmd === 'yangi' && document.body.dataset.view !== 'lesson') return openLesson(state.lesson);
     send({ type: 'command', name: cmd });
   };
 });
+$('themeBtn').onclick = toggleTheme;
+$('backBtn').onclick = showHome;
 
 // ------------------------------------------------------------------ yordamchilar
 
@@ -577,6 +896,9 @@ function span(cls, text) {
   s.className = cls;
   s.textContent = text;
   return s;
+}
+function escapeHtml(t) {
+  return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 function wait(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -607,13 +929,18 @@ function haptic(kind) {
 if (tg) {
   tg.ready();
   tg.expand();
-  tg.setHeaderColor?.('#FFFFFF');
-  tg.setBackgroundColor?.('#FCFDFF');
+  try {
+    tg.onEvent('themeChanged', applyTheme);
+    tg.BackButton?.onClick(showHome);
+  } catch {
+    /* eski Telegram */
+  }
 }
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+applyTheme();
 
 (async () => {
-  state = await load();
-  renderTop();
-  if (state && state.role) send({ type: 'button', data: `${state.roundNo}:${state.step}:go` });
-  else send({ type: 'command', name: 'start' });
+  const loaded = await load();
+  state = loaded ? upgrade(structuredClone(loaded)) : null;
+  showHome();
 })();

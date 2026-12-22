@@ -6,6 +6,7 @@
 //   tape — son va uning qismi: { n, a, total, part, cells? } (total/part: son yoki '?', cells — har katakdagi qiymat)
 //   numline — sonli nur: { U, n, k, label, segs?, majors? } (U butungacha, har butun n bo'lakka bo'lingan, nuqta k/n da;
 //     segs va majors berilsa — jami bo'laklar soni va yozuvli katta chiziqchalar [{ i, text }])
+//   theme — 'paper' (daftar, odatiy) yoki 'chalk' (maktab doskasi, tungi rejim)
 //   piles — aralash sonlar uchun pitsalar: { terms: [{ w, a, n, color: 'a'|'b'|'r', hidden? }], ops: ['+', '='] }
 //     har bir had: w ta butun pitsa va a/n bo'lakli pitsa; hidden — noma'lum (pitsa o'rniga "?").
 //   (eski format: faqat tokens massivi — { eq: tokens } deb qabul qilinadi)
@@ -26,16 +27,43 @@ export const COLORS = {
   right: [31, 157, 85], // to'g'ri javob — yashil
   question: [242, 140, 40], // so'roq — to'q sariq
 };
-const PAPER = [252, 253, 255];
-const GRID = [220, 232, 247];
-const MARGIN = [240, 138, 138];
-const SLICE_A = [76, 125, 240];
-const SLICE_B = [242, 163, 58];
-const SLICE_EMPTY = [255, 247, 230];
-const CRUST = [233, 184, 114];
-const SEPARATOR = [226, 185, 121];
+let PAPER = [252, 253, 255];
+let GRID = [220, 232, 247];
+let MARGIN = [240, 138, 138];
+let SLICE_A = [76, 125, 240];
+let SLICE_B = [242, 163, 58];
+let SLICE_EMPTY = [255, 247, 230];
+let CRUST = [233, 184, 114];
+let SEPARATOR = [226, 185, 121];
 const SKIN = [255, 227, 179];
 const CHEEK = [246, 166, 166];
+
+// Mavzular: 'paper' — daftar varag'i (bot va ilovaning kunduzgi ko'rinishi), 'chalk' — maktab doskasi (tungi).
+const THEMES = {
+  paper: {
+    colors: { ink: [35, 64, 168], pencil: [124, 132, 152], bilmasvoy: [35, 64, 168], student: [215, 38, 61], right: [31, 157, 85], question: [242, 140, 40] },
+    paper: [252, 253, 255], grid: [220, 232, 247], margin: [240, 138, 138],
+    a: [76, 125, 240], b: [242, 163, 58], empty: [255, 247, 230], crust: [233, 184, 114], separator: [226, 185, 121],
+  },
+  chalk: {
+    colors: { ink: [236, 240, 230], pencil: [150, 170, 160], bilmasvoy: [236, 240, 230], student: [255, 128, 146], right: [132, 226, 156], question: [255, 204, 102] },
+    paper: [30, 45, 39], grid: [38, 55, 48], margin: [52, 74, 64],
+    a: [112, 162, 255], b: [255, 184, 96], empty: [44, 64, 56], crust: [128, 150, 140], separator: [96, 118, 108],
+  },
+};
+
+function applyTheme(name) {
+  const t = THEMES[name] || THEMES.paper;
+  Object.assign(COLORS, t.colors);
+  PAPER = t.paper;
+  GRID = t.grid;
+  MARGIN = t.margin;
+  SLICE_A = t.a;
+  SLICE_B = t.b;
+  SLICE_EMPTY = t.empty;
+  CRUST = t.crust;
+  SEPARATOR = t.separator;
+}
 
 const CELL = 28; // katak o'lchami
 const MARGIN_X = 58; // qizil hoshiya chizig'i
@@ -125,6 +153,7 @@ function normalize(spec) {
 
 export function draw(input) {
   const spec = normalize(input);
+  applyTheme(spec.theme);
   const eq = spec.eq ? measureEq(spec.eq) : { w: 0, h: 0 };
   const pieCount = spec.pies ? (spec.pies.result ? 3 : 2) : 0;
   const piles = layoutPiles(spec.piles);
