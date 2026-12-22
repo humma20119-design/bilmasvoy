@@ -1,0 +1,108 @@
+name: Test va deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Testlar
+        run: npm test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Secrets borligini tekshirish
+        id: check
+        run: |
+          missing=""
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID TELEGRAM_BOT_TOKEN; do
+            if [ -z "${!v}" ]; then missing="$missing $v"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Secrets yetishmaydi:$missing — deploy o'tkazib yuborildi."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wrangler o'rnatish
+        if: steps.check.outputs.ready == 'true'
+        run: npm install --no-audit --no-fund
+
+      - name: D1 bazasi (yo'q bo'lsa yaratiladi)
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          find_id() {
+            npx wrangler d1 list --json | jq -r '.[] | select(.name=="bilmasvoy") | (.uuid // .id // .database_id)' | head -n1
+          }
+          id="$(find_id)"
+          if [ -z "$id" ]; then
+            npx wrangler d1 create bilmasvoy
+            id="$(find_id)"
+          fi
+          test -n "$id"
+          sed -i "s/__D1_DATABASE_ID__/$id/" wrangler.toml
+          npx wrangler d1 execute bilmasvoy --remote --file schema.sql
+
+      - name: Cloudflare'ga joylash
+        id: deploy
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          npx wrangler deploy 2>&1 | tee deploy.log
+          url="$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -n1 || true)"
+          if [ -z "$url" ]; then
+            echo "::error::workers.dev manzili topilmadi. Cloudflare'da 'Workers & Pages' bo'limini bir marta oching va workers.dev subdomenini tasdiqlang."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          printf %s "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN
+
+      - name: Telegram webhook va buyruqlar
+        if: steps.check.outputs.ready == 'true'
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          secret="$(printf %s "$TELEGRAM_BOT_TOKEN" | sha256sum | cut -c1-32)"
+          api="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
+          curl -sS "$api/setWebhook" \
+            --data-urlencode "url=${URL}/webhook" \
+            --data-urlencode "secret_token=${secret}" \
+            --data-urlencode 'allowed_updates=["message","callback_query"]' > webhook.json
+          jq -e '.ok == true' webhook.json || { cat webhook.json; exit 1; }
+          curl -sS "$api/setMyCommands" -H 'content-type: application/json' -d '{
+            "commands": [
+              {"command": "start", "description": "Boshidan boshlash"},
+              {"command": "yangi", "description": "Yangi misol"},
+              {"command": "natija", "description": "Natijalarim"},
+              {"command": "yordam", "description": "Yordam"}
+            ]}' | jq -e '.ok == true'
+          curl -sS "$api/setMyDescription" --data-urlencode "description=Bilmasvoy hech narsani bilmaydi — uni siz o'rgatasiz! 🤔 Misollarni tekshiring, xatolarini toping va tushuntiring. (SVU)" | jq -e '.ok == true'
+          echo "✅ Bilmasvoy ishga tushdi: $URL"

@@ -1,0 +1,43 @@
+# Bilmasvoy 🤔
+
+O'quvchi o'rgatadigan Telegram bot. Bilmasvoy misollarni yechadi va ba'zan xato qiladi —
+o'quvchi xatoni topib, to'g'ri javobni yozib, **nega** shunday ekanini tushuntiradi.
+Boshqani o'rgatish — eng chuqur o'rganish usuli (protege effekti).
+
+Muallif: **SVU**
+
+## Hozirgi holat (0.1.0)
+
+- Mavzu: maxrajlari bir xil kasrlarni qo'shish va ayirish (4-sinf).
+- Bilmasvoyning 5 xil xato tasavvuri; o'quvchining o'z xatosi ham avtomatik aniqlanadi.
+- Daraja va ballar, natijalar (/natija).
+- O'qituvchilar bo'limi (pedagogik simulyator) — keyingi bosqichda.
+- AI ishlatilmaydi: hammasi kod orqali, bepul va 100% aniq.
+
+## Maxfiylik
+
+Faqat Telegram chat ID va o'yin holati saqlanadi. Ism, telefon raqami va boshqa
+shaxsiy ma'lumotlar saqlanmaydi. Bot faqat shaxsiy chatlarda ishlaydi.
+
+## Tuzilishi
+
+| Fayl | Vazifasi |
+|---|---|
+| `src/topics/kasrlar.js` | Mavzu: masalalar, xato tasavvurlar, tushuntirishlar |
+| `src/engine.js` | Suhbat mantig'i (Telegram'ga bog'liq emas) |
+| `src/worker.js` | Cloudflare Worker: Telegram webhook va D1 bazasi |
+| `test/` | Avtomatik testlar (`npm test`) |
+| `tools/simulate.js` | Telegram'siz sinash: `node tools/simulate.js 1 30` |
+
+Yangi mavzu qo'shish uchun `src/topics/kasrlar.js` tuzilishini nusxalang.
+
+## Joylash (deploy)
+
+`main` ga har bir push'da GitHub Actions testlarni o'tkazadi va botni Cloudflare'ga joylaydi.
+Kerakli GitHub Secrets:
+
+- `TELEGRAM_BOT_TOKEN` — BotFather bergan token
+- `CLOUDFLARE_API_TOKEN` — "Edit Cloudflare Workers" + D1 Edit ruxsatli token
+- `CLOUDFLARE_ACCOUNT_ID` — Cloudflare akkaunt ID
+
+D1 bazasi, webhook va bot buyruqlari avtomatik sozlanadi.

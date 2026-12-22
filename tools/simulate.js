@@ -1,0 +1,54 @@
+// Telegram'siz sinash: node tools/simulate.js [seed] [qadamlar]
+// Tasodifiy "o'quvchi" tugmalarni bosadi va javob yozadi, suhbat ekranga chiqadi.
+
+import { handle } from '../src/engine.js';
+import * as topic from '../src/topics/kasrlar.js';
+import { format } from '../src/fraction.js';
+
+function mulberry32(a) {
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const seed = Number(process.argv[2] || 1);
+const steps = Number(process.argv[3] || 30);
+const rng = mulberry32(seed);
+const student = mulberry32(seed * 7919);
+
+let state = null;
+let last = [];
+const show = (msgs) => {
+  for (const m of msgs) {
+    console.log('🤖 ' + m.text.replace(/<\/?b>/g, '').split('\n').join('\n   '));
+    if (m.buttons) console.log('   ' + m.buttons.map((row) => row.map((b) => `[${b.text}]`).join(' ')).join(' '));
+  }
+};
+const send = (event) => {
+  const r = handle(state, event, rng);
+  state = r.state;
+  last = r.messages;
+  show(r.messages);
+};
+
+send({ type: 'command', name: 'start', firstName: 'Ali' });
+for (let i = 0; i < steps; i++) {
+  const withButtons = [...last].reverse().find((m) => m.buttons);
+  if (state.step === 'fix') {
+    const p = state.round;
+    const good = topic.correct(p);
+    const answer = student() < 0.6 ? format(good) : `${p.a + p.b}/${p.n * 2}`;
+    console.log(`\n👦 ${answer}`);
+    send({ type: 'text', text: answer });
+  } else if (withButtons) {
+    const all = withButtons.buttons.flat();
+    const b = all[Math.floor(student() * all.length)];
+    console.log(`\n👦 [${b.text}]`);
+    send({ type: 'button', data: b.data });
+  } else break;
+}
+console.log('\n--- holat:', JSON.stringify({ xp: state.xp, level: state.level, stats: state.stats }));

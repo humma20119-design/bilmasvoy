@@ -1,0 +1,159 @@
+// Mavzu: maxrajlari bir xil kasrlarni qo'shish va ayirish (4-sinf).
+// Yangi mavzu qo'shish uchun shu fayl tuzilishini nusxalang.
+
+import { bar, equal } from '../fraction.js';
+
+export const id = 'kasrlar';
+export const title = "Maxrajlari bir xil kasrlarni qo'shish va ayirish";
+
+/**
+ * Bilmasvoyning xato tasavvurlari (o'quvchilar eng ko'p qiladigan xatolar).
+ * result(p) — shu xato qoidaga ko'ra chiqadigan javob.
+ * where — "Qayerda adashdim?" savolidagi to'g'ri tanlov matni.
+ * hint(p) — o'quvchiga yordam beradigan tushuntirish.
+ */
+export const misconceptions = [
+  {
+    id: 'add_both',
+    op: '+',
+    result: (p) => [p.a + p.b, p.n + p.n],
+    where: "Maxrajlarni ham qo'shib yubordim",
+    hint: (p) =>
+      `Bir butunni ${p.n} ta teng bo'lakka bo'ldik. ${p.a} bo'lak + ${p.b} bo'lak = ${p.a + p.b} bo'lak. ` +
+      `Bo'laklarning kattaligi o'zgarmadi — ular hali ham ${p.n} tadan biri. Shuning uchun maxraj ${p.n} bo'lib qoladi.`,
+  },
+  {
+    id: 'mul_den',
+    op: '+',
+    when: (p) => p.n * p.n <= 144,
+    result: (p) => [p.a + p.b, p.n * p.n],
+    where: "Maxrajlarni ko'paytirib yubordim",
+    hint: (p) =>
+      `Maxraj — bir butun nechta bo'lakka bo'linganini bildiradi. Biz bo'laklarni qo'shdik, lekin butunni qaytadan bo'lmadik. ` +
+      `Demak, maxraj ${p.n} ligicha qoladi.`,
+  },
+  {
+    id: 'mul_num',
+    op: '+',
+    // a=1 yoki b=1 bo'lsa bu xato boshqa xatolar bilan adashib ketadi, a=b=2 da esa javob to'g'ri chiqib qoladi.
+    when: (p) => p.a > 1 && p.b > 1 && p.a * p.b !== p.a + p.b,
+    result: (p) => [p.a * p.b, p.n],
+    where: "Suratlarni qo'shish o'rniga ko'paytirdim",
+    hint: (p) =>
+      `"Qo'shish" — bo'laklarni bir joyga yig'ish: ${p.a} ta bo'lakning yoniga yana ${p.b} ta bo'lak qo'yamiz. ` +
+      `Jami ${p.a + p.b} ta bo'lak bo'ladi.`,
+  },
+  {
+    id: 'sub_both',
+    op: '-',
+    result: (p) => [p.a - p.b, 0],
+    where: "Maxrajlarni ham ayirib yubordim",
+    hint: (p) =>
+      `Maxrajni ayirsak, 0 chiqadi — bir butunni 0 ta bo'lakka bo'lib bo'lmaydi-ku! ` +
+      `Bo'laklar kattaligi o'zgarmaydi: ${p.a} bo'lakdan ${p.b} bo'lakni olsak, ${p.a - p.b} bo'lak qoladi, maxraj esa ${p.n}.`,
+  },
+  {
+    id: 'add_instead',
+    op: '-',
+    when: (p) => p.a + p.b <= 2 * p.n,
+    result: (p) => [p.a + p.b, p.n],
+    where: "Ayirish o'rniga qo'shib yubordim",
+    hint: (p) =>
+      `Ayirish — bo'laklarni olib tashlash. ${p.a} ta bo'lak bor edi, ${p.b} tasini olib qo'ydik — ${p.a - p.b} ta qoldi.`,
+  },
+];
+
+export function correct(p) {
+  return p.op === '+' ? [p.a + p.b, p.n] : [p.a - p.b, p.n];
+}
+
+/** Tasodifiy masala yaratadi. Bilmasvoy taxminan har 4-masalani to'g'ri yechadi. */
+export function generate(rng = Math.random) {
+  const int = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+  const op = rng() < 0.6 ? '+' : '-';
+  const n = int(3, 12);
+  let a, b;
+  if (op === '+') {
+    a = int(1, n - 2);
+    b = int(1, n - 1 - a); // a + b < n — javob to'g'ri kasr bo'lsin
+  } else {
+    a = int(2, n - 1);
+    b = int(1, a - 1);
+  }
+  const p = { op, a, b, n };
+  const candidates = misconceptions.filter((m) => m.op === op && (!m.when || m.when(p)));
+  const showCorrect = rng() < 0.25 || candidates.length === 0;
+  if (showCorrect) return { ...p, mis: null, shown: correct(p) };
+  const m = candidates[int(0, candidates.length - 1)];
+  return { ...p, mis: m.id, shown: m.result(p) };
+}
+
+export function findMisconception(misId) {
+  return misconceptions.find((m) => m.id === misId) || null;
+}
+
+/** O'quvchining javobi qaysi xato qoidaga mos kelishini topadi (bo'lmasa null). */
+export function diagnose(p, answer) {
+  for (const m of misconceptions) {
+    if (m.op !== p.op || (m.when && !m.when(p))) continue;
+    const r = m.result(p);
+    const same = r[1] === 0 ? r[0] === answer[0] && answer[1] === 0 : equal(r, answer);
+    if (same) return m;
+  }
+  return null;
+}
+
+/** "Qayerda adashdim?" uchun tanlovlar: bitta to'g'ri, qolganlari chalg'ituvchi. */
+export function whereOptions(p, rng = Math.random) {
+  const right = findMisconception(p.mis);
+  const others = misconceptions.filter((m) => m.op === p.op && m.id !== p.mis).map((m) => m.where);
+  const extra = p.op === '+' ? "Suratlarni noto'g'ri qo'shdim" : "Suratlarni noto'g'ri ayirdim";
+  const pool = [...others, extra].slice(0, 2);
+  const options = [
+    { id: 'right', text: right.where },
+    ...pool.map((text, i) => ({ id: `w${i}`, text })),
+  ];
+  return shuffle(options, rng);
+}
+
+/** "Nega maxraj o'zgarmaydi?" savoli uchun tanlovlar. */
+export function whyOptions(p, rng = Math.random) {
+  const verb = p.op === '+' ? "qo'shamiz" : 'ayiramiz';
+  return shuffle(
+    [
+      { id: 'deep', text: `Bo'laklar o'lchami o'zgarmaydi, faqat sonini ${verb}` },
+      { id: 'rule', text: 'Qoida shunaqa: maxraj doim o\'zgarmaydi' },
+      { id: 'bad1', text: `Maxrajni ${p.op === '+' ? "qo'shish" : 'ayirish'} qiyin bo'lgani uchun` },
+      { id: 'bad2', text: 'Katta son har doim yutadi' },
+    ],
+    rng,
+  );
+}
+
+/** Masalani rasm bilan ko'rsatadi. */
+export function picture(p) {
+  const lines = [];
+  const A = bar([p.a, p.n], '🟦');
+  const B = bar([p.b, p.n], '🟧');
+  if (A && B) {
+    lines.push(`${A}  ${p.a}/${p.n}`);
+    lines.push(`${B}  ${p.b}/${p.n}`);
+  }
+  const r = correct(p);
+  const R = bar(r, '🟩');
+  if (R) lines.push(`${R}  ${p.op === '+' ? 'jami' : 'qoldi'}: ${r[0]}/${r[1]}`);
+  return lines.join('\n');
+}
+
+export function expression(p) {
+  return `${p.a}/${p.n} ${p.op === '+' ? '+' : '−'} ${p.b}/${p.n}`;
+}
+
+function shuffle(arr, rng) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}

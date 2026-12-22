@@ -1,0 +1,168 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handle, newState, levelFor } from '../src/engine.js';
+import * as topic from '../src/topics/kasrlar.js';
+import { format } from '../src/fraction.js';
+
+function rngFrom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a * 1664525 + 1013904223) % 4294967296;
+    return a / 4294967296;
+  };
+}
+
+function session(seed = 1) {
+  const rng = rngFrom(seed);
+  let state = newState();
+  let last = [];
+  const send = (event) => {
+    const r = handle(state, event, rng);
+    state = r.state;
+    last = r.messages;
+    return r.messages;
+  };
+  const buttons = () => [...last].reverse().find((m) => m.buttons)?.buttons.flat() || [];
+  const click = (match) => {
+    const b = buttons().find((x) => (typeof match === 'string' ? x.data.endsWith(':' + match) : match(x)));
+    assert.ok(b, `tugma topilmadi: ${match}; bor: ${buttons().map((x) => x.data).join(', ')}`);
+    return send({ type: 'button', data: b.data });
+  };
+  return { send, click, buttons, get state() { return state; }, get last() { return last; } };
+}
+
+function toStudentRound(s) {
+  s.send({ type: 'command', name: 'start', firstName: 'Ali' });
+  s.click('student');
+  s.click('go');
+  assert.equal(s.state.step, 'judge');
+}
+
+test("o'quvchi to'liq raundni to'g'ri o'tadi", () => {
+  // Bilmasvoy xato qilgan raund topilguncha urinib ko'ramiz.
+  for (let seed = 1; seed < 50; seed++) {
+    const s = session(seed);
+    toStudentRound(s);
+    const r = s.state.round;
+    if (r.mis === null) continue;
+    s.click('no');
+    assert.equal(s.state.step, 'where');
+    s.click('right');
+    assert.equal(s.state.step, 'fix');
+    s.send({ type: 'text', text: format(topic.correct(r)) });
+    assert.equal(s.state.step, 'why');
+    s.click('deep');
+    assert.equal(s.state.step, 'done');
+    assert.equal(s.state.stats.rounds, 1);
+    assert.equal(s.state.stats.spotted, 1);
+    assert.equal(s.state.stats.fixedFirst, 1);
+    assert.equal(s.state.stats.why.deep, 1);
+    assert.equal(s.state.xp, 30);
+    return;
+  }
+  assert.fail('xato raund topilmadi');
+});
+
+test("o'quvchi Bilmasvoyning xatosiga qo'shilsa, bu qayd etiladi va yumshoq tuzatiladi", () => {
+  for (let seed = 1; seed < 50; seed++) {
+    const s = session(seed);
+    toStudentRound(s);
+    const r = s.state.round;
+    if (r.mis === null) continue;
+    s.click('yes');
+    assert.equal(s.state.step, 'recheck');
+    assert.equal(s.state.stats.missed, 1);
+    assert.equal(s.state.stats.own[r.mis], 1);
+    s.click('yes');
+    assert.equal(s.state.step, 'fix');
+    // O'quvchi ham xuddi shu xatoni yozadi — diagnoz qilinadi.
+    const msgs = s.send({ type: 'text', text: `${r.shown[0]}/${r.shown[1]}` });
+    assert.match(msgs[0].text, /siz ham men kabi/);
+    assert.equal(s.state.stats.own[r.mis], 2);
+    return;
+  }
+  assert.fail('xato raund topilmadi');
+});
+
+test("to'g'ri yechimni xato deyish va 3 ta noto'g'ri urinishdan keyin yordam", () => {
+  for (let seed = 1; seed < 80; seed++) {
+    const s = session(seed);
+    toStudentRound(s);
+    if (s.state.round.mis !== null) continue;
+    s.click('no');
+    assert.equal(s.state.stats.falseAlarm, 1);
+    assert.equal(s.state.step, 'fix');
+    s.send({ type: 'text', text: 'bilmadim' });
+    assert.equal(s.state.step, 'fix', "tushunarsiz matn urinish hisoblanmaydi");
+    s.send({ type: 'text', text: '99/98' });
+    s.send({ type: 'text', text: '97/98' });
+    const msgs = s.send({ type: 'text', text: '96/98' });
+    assert.match(msgs[0].text, /birga hisoblaymiz/);
+    assert.equal(s.state.step, 'why');
+    return;
+  }
+  assert.fail("to'g'ri raund topilmadi");
+});
+
+test('eskirgan tugma hech narsani buzmaydi', () => {
+  const s = session(3);
+  toStudentRound(s);
+  const old = s.buttons()[0].data;
+  s.click('no'); // yoki 'yes' — qadam o'zgaradi
+  const before = JSON.stringify(s.state);
+  const msgs = s.send({ type: 'button', data: old });
+  assert.match(msgs[0].text, /eskirib qolgan/);
+  assert.equal(JSON.stringify(s.state), before);
+});
+
+test('/natija buyrug\'i va "Davom etamiz" joriy savolni qaytaradi', () => {
+  const s = session(5);
+  toStudentRound(s);
+  const msgs = s.send({ type: 'command', name: 'natija' });
+  assert.match(msgs[0].text, /natijalaringiz/);
+  s.click('go');
+  assert.equal(s.state.step, 'judge');
+  assert.ok(s.buttons().some((b) => b.data.endsWith(':yes')));
+});
+
+test("ismdagi HTML belgilar xavfsiz ko'rsatiladi", () => {
+  const s = session(1);
+  const msgs = s.send({ type: 'command', name: 'start', firstName: '<b>Ali & Vali</b>' });
+  assert.match(msgs[0].text, /&lt;b&gt;Ali &amp; Vali/);
+});
+
+test('darajalar', () => {
+  assert.equal(levelFor(0), 0);
+  assert.equal(levelFor(29), 0);
+  assert.equal(levelFor(30), 1);
+  assert.equal(levelFor(10000), 5);
+});
+
+test('2000 qadamlik tasodifiy o\'quvchi: xatosiz, Telegram cheklovlariga mos', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = session(seed);
+    const pickRng = rngFrom(seed * 31);
+    s.send({ type: 'command', name: 'start' });
+    for (let i = 0; i < 100; i++) {
+      for (const m of s.last) {
+        assert.ok(m.text.length > 0 && m.text.length < 4096);
+        assert.ok(!/undefined|NaN|\[object/.test(m.text), m.text);
+        for (const b of (m.buttons || []).flat()) {
+          assert.ok(new TextEncoder().encode(b.data).length <= 64, 'callback_data <= 64 bayt');
+          assert.ok(b.text.length > 0 && b.text.length <= 60, b.text);
+        }
+      }
+      if (s.state.step === 'fix') {
+        const r = s.state.round;
+        const opts = [format(topic.correct(r)), `${r.shown[0]}/${r.shown[1]}`, '5/7', 'salom'];
+        s.send({ type: 'text', text: opts[Math.floor(pickRng() * opts.length)] });
+        continue;
+      }
+      const bs = s.buttons();
+      assert.ok(bs.length > 0, `qadam ${s.state.step}da tugma yo'q`);
+      const b = bs[Math.floor(pickRng() * bs.length)];
+      s.send({ type: 'button', data: b.data });
+    }
+    assert.ok(s.state.stats.rounds >= 0);
+  }
+});

@@ -1,0 +1,10 @@
+name = "bilmasvoy"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# database_id GitHub Actions tomonidan avtomatik qo'yiladi (deploy.yml).
+[[d1_databases]]
+binding = "DB"
+database_name = "bilmasvoy"
+database_id = "__D1_DATABASE_ID__"
