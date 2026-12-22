@@ -69,7 +69,8 @@ export const misconceptions = [
     id: 'br_ten',
     kinds: BASIC,
     when: (p) => p.n !== 10,
-    result: (p) => M.add([p.w1 - p.w2 - 1, 1], [10 + p.a - p.b, p.n]),
+    // Kasr qism maxrajdan katta bo'lib qolishi mumkin — aynan shunday ko'rsatamiz (xatoning sababi ko'rinsin).
+    result: (p) => M.shaped(p.w1 - p.w2 - 1, 10 + p.a - p.b, p.n),
     where: "Butunni 10 ta bo'lak deb oldim",
     think: (p) => [`Ustun bo'yicha ayirishdagidek 10 ni qarz olaman: ${10 + p.a} − ${p.b} = ${10 + p.a - p.b}`, `Butunlar: ${p.w1} − 1 − ${p.w2} = ${p.w1 - p.w2 - 1}`],
     hint: (p) =>

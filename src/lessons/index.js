@@ -20,6 +20,10 @@ import * as aralash from './aralash.js';
 import * as butundan from './butundan.js';
 import * as otib from './otib.js';
 import * as kopaytirish from './kopaytirish.js';
+import * as qism from './qism.js';
+import * as aylantirish from './aylantirish.js';
+import * as taqqoslash from './taqqoslash.js';
+import * as sonliNur from './sonli_nur.js';
 
 export const LESSONS = {
   [kasrlar.id]: kasrlar,
@@ -27,6 +31,10 @@ export const LESSONS = {
   [butundan.id]: butundan,
   [otib.id]: otib,
   [kopaytirish.id]: kopaytirish,
+  [qism.id]: qism,
+  [aylantirish.id]: aylantirish,
+  [taqqoslash.id]: taqqoslash,
+  [sonliNur.id]: sonliNur,
 };
 
 export const DEFAULT_LESSON = kasrlar.id;

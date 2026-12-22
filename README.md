@@ -6,7 +6,7 @@ Boshqani o'rgatish — eng chuqur o'rganish usuli (protege effekti).
 
 Muallif: **SVU**
 
-## Hozirgi holat (0.5.0)
+## Hozirgi holat (0.6.0)
 
 - **O'quv rejasi** (`src/curriculum.js`): 4–11-sinf matematikasi, 85 ta modul — rasmiy darsliklar mundarijasi bo'yicha.
   O'quvchi /mavzu orqali sinf → modul → darsni tanlaydi; ✅ — tayyor, ⏳ — tayyorlanmoqda.
@@ -14,6 +14,11 @@ Muallif: **SVU**
   Har bir darsdagi yutuqlar (ball, daraja, xatolar, takrorlash) alohida saqlanadi.
 - **8 bandli standart** (`test/standard.test.js`): maqsad, "nega?" bosqichi, xatolar bazasi, 3 daraja masala,
   o'z so'zi bilan tushuntirish, ko'rgazma, takrorlash va avtomatik testlar. Standartdan o'tmagan dars botga qo'shilmaydi.
+- Tayyor modul: 4-sinf, 10-modul "Kasr tushunchasi" — 4 ta dars (darslik 72–87-darslar):
+  1. ulush va sonning qismini topish (kattaliklarning qismlari, qismi bo'yicha sonni topish);
+  2. noto'g'ri kasr va aralash son (javobning yozilish shakli ham tekshiriladi);
+  3. kasrlarni taqqoslash (bir xil maxraj, bir xil surat, 1 bilan, ½ orqali);
+  4. kasrlarning sonli nurda tasvirlanishi (1 belgilanmagan nur — topishmoq).
 - Tayyor modul: 4-sinf, 11-modul "Kasrlar bilan amallar" — 5 ta dars (darslik 88–100-darslar):
   1. maxraji bir xil kasrlarni qo'shish va ayirish;
   2. aralash kasrlarni qo'shish va ayirish;
@@ -23,6 +28,8 @@ Muallif: **SVU**
 
   Har bir darsda oddiy misol, matnli masala va noma'lum hadni topish bor; o'quvchining o'z xatosi avtomatik aniqlanadi.
   Bir masalada ikki xato bir xil javob bersa, bunday xato shu masalada ishlatilmaydi (`src/lessons/lib/base.js`).
+- Rasm turlari: kasrlar, aralash sonlar, pitsalar, bo'laklarga bo'lingan chiziq (son va uning qismi), sonli nur,
+  taqqoslash belgilari.
 - Misollar "Bilmasvoyning daftari" rasmi bo'lib chiqadi: katakli varaq, qo'lyozma kasrlar, pitsalar, "N-misol" va kayfiyatdagi yuz (`src/render.js`, `src/decorate.js`).
 - Chat bezaklari: rangli tugmalar, 🎉/🔥 effektlar, o'quvchi javobiga 👏/🤓/🤔 reaksiya, o'ylash iqtibos blokida.
 - **Hissiyot va xarakter** (`src/persona.js`): kayfiyat, turli iboralar, vaqtga qarab salom, qaytganda kutib olish, kunlik seriya, qiyinchilikda dalda.

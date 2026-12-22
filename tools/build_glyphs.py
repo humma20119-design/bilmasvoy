@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-SETS = {"HAND": (96, "0123456789?"), "LABEL": (36, "0123456789-misol")}
+SETS = {"HAND": (96, "0123456789?AB"), "LABEL": (36, "0123456789-misolngAB?")}
 
 
 def build(font_path: str, size: int, chars: str):

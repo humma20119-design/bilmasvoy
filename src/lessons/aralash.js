@@ -61,7 +61,7 @@ export const misconceptions = [
     id: 'mx_whole_in_num',
     kinds: BASIC,
     op: '+',
-    result: (p) => [p.w1 + p.w2 + p.a + p.b, p.n],
+    result: (p) => M.shaped(0, p.w1 + p.w2 + p.a + p.b, p.n), // Bilmasvoy oddiy kasr hisoblagan
     where: "Butunlarni suratga qo'shdim",
     think: (p) => [`Hamma sonlarni qo'shaman: ${p.w1} + ${p.a} + ${p.w2} + ${p.b} = ${p.w1 + p.w2 + p.a + p.b}`, `Maxraj: ${p.n}`],
     hint: (p) =>
@@ -72,7 +72,7 @@ export const misconceptions = [
     id: 'mx_drop_whole',
     kinds: BASIC,
     op: '+',
-    result: (p) => [p.a + p.b, p.n],
+    result: (p) => M.shaped(0, p.a + p.b, p.n),
     where: 'Butun qismlarni tushirib qoldirdim',
     think: (p) => [`Kasrlarni qo'shaman: ${p.a} + ${p.b} = ${p.a + p.b}`, `Maxraj: ${p.n}`],
     hint: (p) => `Kasr qismlarni to'g'ri qo'shdingiz, lekin ${p.w1} va ${p.w2} butun pitsa ham bor edi-ku! Ularni ham qo'shamiz: ${p.w1} + ${p.w2} = ${p.w1 + p.w2}.`,

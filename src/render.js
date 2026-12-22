@@ -3,12 +3,17 @@
 //
 // spec:
 //   { eq?: tokens, pies?: { a, b, n, op, result: bool, hideB?: bool }, piles?: piles, label?: '3-misol', mood?: -2..3 }
+//   tape — son va uning qismi: { n, a, total, part, cells? } (total/part: son yoki '?', cells — har katakdagi qiymat)
+//   numline — sonli nur: { U, n, k, label, segs?, majors? } (U butungacha, har butun n bo'lakka bo'lingan, nuqta k/n da;
+//     segs va majors berilsa — jami bo'laklar soni va yozuvli katta chiziqchalar [{ i, text }])
 //   piles — aralash sonlar uchun pitsalar: { terms: [{ w, a, n, color: 'a'|'b'|'r', hidden? }], ops: ['+', '='] }
 //     har bir had: w ta butun pitsa va a/n bo'lakli pitsa; hidden — noma'lum (pitsa o'rniga "?").
 //   (eski format: faqat tokens massivi — { eq: tokens } deb qabul qilinadi)
 // tokens:
 //   { frac: [surat, maxraj], color?, whole? } — kasr (maxraj 1 bo'lsa butun son; whole — aralash sonning butun qismi)
-//   { op: '+' | '−' | '×' | '=' }      — amal belgisi
+//   { op: '+' | '−' | '×' | ':' | '=' } — amal belgisi
+//   { cmp: '<' | '>' | '=', color? }    — taqqoslash belgisi (javob sifatida rangli)
+//   { word: 'ning', big? }              — so'z (kichik qalam yozuvi; big — katta harf, masalan 'A')
 //   { q: true }                        — so'roq belgisi
 
 import { HAND, LABEL } from './glyphs.js';
@@ -72,6 +77,7 @@ function measureEq(tokens) {
     if (t.frac && t.frac[1] !== 1) w += Math.max(textWidth(HAND, String(t.frac[0])), textWidth(HAND, String(t.frac[1]))) + OVER * 2;
     else if (t.frac) w += textWidth(HAND, String(t.frac[0])) + 8;
     else if (t.q) w += textWidth(HAND, '?') + 8;
+    else if (t.word) w += textWidth(t.big ? HAND : LABEL, t.word) + 20;
     else w += OP_W;
   }
   return { w, h: hasFrac ? H * 2 + GAP * 2 + BAR : H };
@@ -95,6 +101,22 @@ function layoutPiles(piles) {
   return { items, w, h: PILE_R * 2 + 24 };
 }
 
+const TAPE_H = 46;
+/** Bo'laklarga bo'lingan to'g'ri to'rtburchak (son va uning qismi). */
+function layoutTape(t) {
+  if (!t) return null;
+  const cellW = Math.max(40, Math.min(90, Math.floor(620 / t.n)));
+  return { cellW, w: cellW * t.n, h: 44 + TAPE_H + 50 };
+}
+
+/** Sonli nur. */
+function layoutLine(l) {
+  if (!l) return null;
+  const segs = l.segs || l.U * l.n;
+  const seg = Math.max(26, Math.min(64, Math.floor(640 / segs)));
+  return { seg, segs, w: seg * segs + 40, h: 150 };
+}
+
 function normalize(spec) {
   return Array.isArray(spec) ? { eq: spec } : spec || {};
 }
@@ -111,8 +133,10 @@ export function draw(input) {
   const topH = hasTop ? 84 : 26;
   const eqH = eq.h ? eq.h + 22 : 0;
   const piesH = pieCount ? PIE_R * 2 + 30 : piles ? piles.h : 0;
-  const width = Math.max(560, LEFT + Math.max(eq.w, piesW) + 110);
-  const height = topH + eqH + piesH + 18;
+  const tape = layoutTape(spec.tape);
+  const line = layoutLine(spec.numline);
+  const width = Math.max(560, LEFT + Math.max(eq.w, piesW, tape ? tape.w + 20 : 0, line ? line.w : 0) + 110);
+  const height = topH + eqH + piesH + (tape ? tape.h : 0) + (line ? line.h : 0) + 18;
 
   const stride = width * 3 + 1;
   const px = new Uint8Array(stride * height);
@@ -234,8 +258,21 @@ export function draw(input) {
         blend(x, y, c, Math.max(0, Math.min(1, r - d + 0.5)) * 255);
       }
   };
-  const opSign = (cx, cy, op, len, th) => {
-    const c = COLORS.pencil;
+  const opSign = (cx, cy, op, len, th, color) => {
+    const c = color || COLORS.pencil;
+    if (op === '') return;
+    if (op === '<' || op === '>') {
+      const h = len * 0.42;
+      const dir = op === '<' ? 1 : -1;
+      seg(cx + dir * h, cy - h, cx - dir * h, cy, th, color || c);
+      seg(cx - dir * h, cy, cx + dir * h, cy + h, th, color || c);
+      return;
+    }
+    if (op === ':') {
+      disc(cx, cy - len * 0.28, th * 0.75, c);
+      disc(cx, cy + len * 0.28, th * 0.75, c);
+      return;
+    }
     if (op === '×') {
       const h = len * 0.36;
       seg(cx - h, cy - h, cx + h, cy + h, th, c);
@@ -355,6 +392,13 @@ export function draw(input) {
         const s = t.q ? '?' : String(t.frac[0]);
         text(HAND, s, Math.round(x + 4), Math.round(mid - H / 2), t.q ? COLORS.question : color);
         x += textWidth(HAND, s) + 8;
+      } else if (t.word) {
+        const set = t.big ? HAND : LABEL;
+        text(set, t.word, Math.round(x + 10), Math.round(mid - set.height / 2), t.big ? color : COLORS.pencil);
+        x += textWidth(set, t.word) + 20;
+      } else if (t.cmp) {
+        opSign(x + OP_W / 2, mid, t.cmp, 46, 8, COLORS[t.color] || COLORS.ink);
+        x += OP_W;
       } else {
         opSign(x + OP_W / 2, mid, t.op, 38, 7);
         x += OP_W;
@@ -400,6 +444,62 @@ export function draw(input) {
         x += PILE_R * 2 + 6;
       }
     }
+  }
+
+  // --- son va uning qismi (bo'laklarga bo'lingan chiziq)
+  const label = (v, cx, top, c) => {
+    const str = String(v);
+    text(LABEL, str, Math.round(cx - textWidth(LABEL, str) / 2), Math.round(top), c);
+  };
+  const bracket = (x0, x1, y, up) => {
+    const c = COLORS.pencil;
+    seg(x0, y, x1, y, 3, c);
+    seg(x0, y, x0, y + (up ? 10 : -10), 3, c);
+    seg(x1, y, x1, y + (up ? 10 : -10), 3, c);
+  };
+  let y0 = topH + eqH + piesH;
+  if (tape) {
+    const t = spec.tape;
+    const x0 = LEFT + 10;
+    const barTop = y0 + 44;
+    if (t.total !== null && t.total !== undefined) {
+      bracket(x0, x0 + tape.w, barTop - 8, true);
+      label(t.total, x0 + tape.w / 2, barTop - 8 - 40, t.total === '?' ? COLORS.question : COLORS.ink);
+    }
+    for (let i = 0; i < t.n; i++) {
+      const cx = x0 + i * tape.cellW;
+      rect(cx, barTop, tape.cellW, TAPE_H, CRUST, 1);
+      rect(cx + 2, barTop + 2, tape.cellW - 4, TAPE_H - 4, i < t.a ? SLICE_A : SLICE_EMPTY, 1);
+      if (t.cells !== null && t.cells !== undefined) label(t.cells, cx + tape.cellW / 2, barTop + (TAPE_H - LABEL.height) / 2, i < t.a ? PAPER : COLORS.pencil);
+    }
+    if (t.part !== null && t.part !== undefined && t.a > 0) {
+      const x1 = x0 + t.a * tape.cellW;
+      bracket(x0, x1, barTop + TAPE_H + 8, false);
+      const c = t.part === '?' ? COLORS.question : COLORS[t.partColor] || COLORS.ink;
+      label(t.part, (x0 + x1) / 2, barTop + TAPE_H + 12, c);
+    }
+    y0 += tape.h;
+  }
+
+  // --- sonli nur
+  if (line) {
+    const l = spec.numline;
+    const x0 = LEFT + 10;
+    const ly = y0 + 70;
+    const end = x0 + line.seg * line.segs;
+    const majors = l.majors || Array.from({ length: l.U + 1 }, (_, j) => ({ i: j * l.n, text: String(j) }));
+    seg(x0, ly, end + 26, ly, 4, COLORS.ink);
+    seg(end + 26, ly, end + 14, ly - 9, 4, COLORS.ink); // nur yo'nalishi
+    seg(end + 26, ly, end + 14, ly + 9, 4, COLORS.ink);
+    for (let i = 0; i <= line.segs; i++) {
+      const x = x0 + i * line.seg;
+      const major = majors.find((m) => m.i === i);
+      seg(x, ly - (major ? 14 : 8), x, ly + (major ? 14 : 8), major ? 4 : 3, COLORS.ink);
+      if (major) label(major.text, x, ly + 20, COLORS.ink);
+    }
+    const px0 = x0 + l.k * line.seg;
+    disc(px0, ly, 7, COLORS.student);
+    if (l.label) label(l.label, px0, ly - 62, COLORS.student);
   }
 
   return { width, height, stride, px };

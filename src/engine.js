@@ -201,6 +201,18 @@ function lessonOf(s) {
   return s.lesson ? getLesson(s.lesson) : null;
 }
 
+/** Dars sozlamasi qiymat yoki masalaga bog'liq funksiya bo'lishi mumkin. */
+function opt(v, r) {
+  return typeof v === 'function' ? v(r) : v;
+}
+
+/** Rasmga qo'shimcha tokenlar (masalan, qisqartirilgan javob) qo'shadi; rasm tavsif obyekti ham bo'lishi mumkin. */
+function withExtra(img, extra) {
+  if (!extra?.length) return img;
+  if (Array.isArray(img)) return [...img, ...extra];
+  return img?.eq ? { ...img, eq: [...img.eq, ...extra] } : img;
+}
+
 // ---------------------------------------------------------------- menyu
 
 function start(s, say, ctx) {
@@ -338,13 +350,13 @@ function resume(s, say, ctx) {
       askWhy(s, say, ctx);
       break;
     case 'explain':
-      say(L.why.askShort);
+      say(opt(L.why.askShort, r));
       break;
     case 'probe':
       askProbe(s, say);
       break;
     case 'fix':
-      say(`To'g'ri javobni yozib yuboring (masalan: <b>${L.answer.example}</b>).`, null, L.tokens(r, null));
+      say(`To'g'ri javobni yozib yuboring (masalan: <b>${opt(L.answer.example, r)}</b>).`, null, L.tokens(r, null));
       break;
     default:
       if (s.role === 'student') return nextRound(s, say, ctx);
@@ -438,7 +450,7 @@ function onJudge(s, say, value, ctx) {
   pr.stats.falseAlarm++;
   r.firstTry = false;
   s.step = 'fix';
-  say(`Rostdanmi? 😮 Men rasm chizib tekshirgandim:\n\n${L.picture(r)}\n\nUnda to'g'ri javob nima? ${L.answer.prompt}`);
+  say(`Rostdanmi? 😮 Men rasm chizib tekshirgandim:\n\n${L.picture(r)}\n\nUnda to'g'ri javob nima? ${opt(L.answer.prompt, r)}`);
   return done(s, say);
 }
 
@@ -456,7 +468,7 @@ function onRecheck(s, say, value, ctx) {
   s.step = 'fix';
   say(
     `Men o'ylab ko'rdim va o'zim tushundim shekilli 🤔\n\n${m.hint(r)}\n\n` +
-      `Demak men xato qilganman. Endi siz to'g'ri javobni yozib bering — men solishtiraman. (Masalan: <b>${L.answer.example}</b>)`,
+      `Demak men xato qilganman. Endi siz to'g'ri javobni yozib bering — men solishtiraman. (Masalan: <b>${opt(L.answer.example, r)}</b>)`,
     null,
     null,
     1500,
@@ -476,7 +488,7 @@ function onWhere(s, say, value, ctx) {
     addXp(currentProgress(s), 5);
     s.step = 'fix';
     s.tries = 0;
-    say(`Aha, endi tushundim qayerda adashganimni! 💡\n\nUnda to'g'ri javob nima chiqadi? Yozib yuboring (masalan: <b>${L.answer.example}</b>).`);
+    say(`Aha, endi tushundim qayerda adashganimni! 💡\n\nUnda to'g'ri javob nima chiqadi? Yozib yuboring (masalan: <b>${opt(L.answer.example, r)}</b>).`);
     return done(s, say);
   }
   s.tries++;
@@ -489,7 +501,7 @@ function onWhere(s, say, value, ctx) {
   const m = L.findMisconception(r.mis);
   s.step = 'fix';
   s.tries = 0;
-  say(`Men o'zim topdim: <b>${m.where.toLowerCase()}</b> 😅\n\n${m.hint(r)}\n\nEndi to'g'ri javobni yozib bering (masalan: <b>${L.answer.example}</b>).`, null, null, 1200);
+  say(`Men o'zim topdim: <b>${m.where.toLowerCase()}</b> 😅\n\n${m.hint(r)}\n\nEndi to'g'ri javobni yozib bering (masalan: <b>${opt(L.answer.example, r)}</b>).`, null, null, 1200);
   return done(s, say);
 }
 
@@ -502,10 +514,16 @@ function onFix(s, say, text, ctx) {
   const r = s.round;
   const ans = L.answer.parse(text);
   if (!ans) {
-    say(L.answer.invalid);
+    say(opt(L.answer.invalid, r));
     return done(s, say);
   }
   const right = L.correct(r);
+  // Qiymati to'g'ri, lekin so'ralgan shaklda emas (masalan, aralash son o'rniga noto'g'ri kasr) — xato hisoblanmaydi.
+  const formNote = L.answer.checkForm?.(ans, right, r);
+  if (formNote) {
+    say(formNote);
+    return done(s, say);
+  }
   if (L.answer.equal(ans, right)) {
     if (s.tries === 0) pr.stats.fixedFirst++;
     else pr.stats.fixedLater++;
@@ -515,7 +533,7 @@ function onFix(s, say, text, ctx) {
     say(
       `${persona.phrase(s, 'learned', rng)}${note}\n\nRasm chizib tekshirib ko'rdim — haqiqatan ham shunday chiqdi:\n\n${L.picture(r)}`,
       null,
-      [...L.tokens(r, ans, 'right'), ...extra],
+      withExtra(L.tokens(r, ans, 'right'), extra),
       700,
     );
     askWhy(s, say, ctx);
@@ -563,7 +581,7 @@ function askWhy(s, say, ctx) {
   s.step = 'why';
   s.tries = 0;
   const opts = L.why.options(s.round, ctx.rng);
-  say(L.why.ask, [...opts.map((o) => [btn(o.text, s, o.id)]), [btn("✍️ O'zim tushuntiraman", s, 'explain')]]);
+  say(opt(L.why.ask, s.round), [...opts.map((o) => [btn(o.text, s, o.id)]), [btn("✍️ O'zim tushuntiraman", s, 'explain')]]);
 }
 
 function onWhy(s, say, value, ctx) {
@@ -572,7 +590,7 @@ function onWhy(s, say, value, ctx) {
   const r = s.round;
   if (value === 'explain') {
     s.step = 'explain';
-    say(L.why.explainPrompt);
+    say(opt(L.why.explainPrompt, r));
     return done(s, say);
   }
   if (value === 'deep') {
@@ -585,7 +603,7 @@ function onWhy(s, say, value, ctx) {
     if (s.tries === 0) pr.stats.why.rule++;
     s.tries++;
     r.firstTry = false;
-    say(L.why.rule, [
+    say(opt(L.why.rule, r), [
       ...L.why.options(r, ctx.rng).filter((o) => o.id !== 'rule').map((o) => [btn(o.text, s, o.id)]),
       [btn("✍️ O'zim tushuntiraman", s, 'explain')],
     ]);
@@ -598,7 +616,7 @@ function onWhy(s, say, value, ctx) {
     say(L.why.explainMyself(r));
     return finishRound(s, say, ctx);
   }
-  say(`${L.why.bad}\n\n${L.picture(r)}`, L.why.options(r, ctx.rng).map((o) => [btn(o.text, s, o.id)]));
+  say(`${opt(L.why.bad, r)}\n\n${L.picture(r)}`, L.why.options(r, ctx.rng).map((o) => [btn(o.text, s, o.id)]));
   return done(s, say);
 }
 
@@ -620,7 +638,7 @@ function onExplain(s, say, text, ctx) {
   r.firstTry = false;
   if (verdict === 'partial') {
     s.step = 'probe';
-    say(L.why.partial, null, null, 800);
+    say(opt(L.why.partial, r), null, null, 800);
     askProbe(s, say);
     return done(s, say);
   }
@@ -631,12 +649,12 @@ function onExplain(s, say, text, ctx) {
   s.step = 'explain';
   if (verdict === 'rule') {
     if (s.tries === 1) pr.stats.why.rule++;
-    say(L.why.ruleText);
+    say(opt(L.why.ruleText, r));
   } else if (verdict === 'wrong') {
     if (s.tries === 1) pr.stats.why.bad++;
-    say(`${L.why.bad}\n\n${L.picture(r)}\n\nBoshqacha tushuntirib ko'rasizmi?`);
+    say(`${opt(L.why.bad, r)}\n\n${L.picture(r)}\n\nBoshqacha tushuntirib ko'rasizmi?`);
   } else {
-    say(L.why.unknown);
+    say(opt(L.why.unknown, r));
   }
   return done(s, say);
 }
@@ -653,10 +671,10 @@ function onProbe(s, say, value, ctx) {
   if (value === L.why.probeRight) {
     pr.stats.explained++;
     addXp(pr, 10);
-    say(L.why.probeOk);
+    say(opt(L.why.probeOk, r));
     return finishRound(s, say, ctx);
   }
-  say(`${L.why.probeBad.replace('{picture}', L.picture(r))} ${L.why.explainMyself(r)}`, null, null, 900);
+  say(`${opt(L.why.probeBad, r).replace('{picture}', L.picture(r))} ${L.why.explainMyself(r)}`, null, null, 900);
   return finishRound(s, say, ctx);
 }
 

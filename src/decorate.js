@@ -21,7 +21,7 @@ export function decorate(messages, state) {
   for (const original of messages) {
     const m = { ...original };
     const bars = (m.text.match(BAR_LINE) || []).length;
-    let spec = m.image ? { eq: m.image } : null;
+    let spec = m.image ? (Array.isArray(m.image) ? { eq: m.image } : { ...m.image }) : null;
     if (bars && state.round) {
       // Rasm tepada turadi — matndagi ":" o'rniga yuqoriga ishora.
       m.fallbackText = m.text;

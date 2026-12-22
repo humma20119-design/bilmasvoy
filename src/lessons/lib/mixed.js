@@ -1,8 +1,15 @@
 // Aralash sonlar bilan ishlash: qiymat har doim [surat, maxraj] (noto'g'ri kasr ham bo'lishi mumkin).
 // Maxraji 0 bo'lgan "qiymat" — xato javob (masalan, maxrajlarni ayirib yuborish): [surat, 0, butun?].
+// Yozilish shakli ham kerak bo'lsa: [surat, maxraj, butun, kasr qism surati] — masalan, 3 2/5 → [17, 5, 3, 2],
+// 17/5 → [17, 5, 0, 17]. Qiymat birinchi ikki son bo'yicha solishtiriladi.
 
 import { equal, gcd, pretty, bar } from '../../fraction.js';
 import { normalize } from '../../explain.js';
+
+/** Aynan shu shaklda ko'rsatiladigan son: w a/n (w = 0 bo'lsa oddiy kasr, a = 0 bo'lsa butun). */
+export function shaped(w, a, n) {
+  return [w * n + a, n, w, a];
+}
 
 /** w butun a/n → [w·n + a, n] */
 export function mix(w, a, n) {
@@ -28,6 +35,11 @@ export function split(v) {
 export function token(v, color) {
   const t = color ? { color } : {};
   if (v[1] === 0) return { ...t, ...(v[2] ? { whole: v[2] } : {}), frac: [v[0], 0] };
+  if (v.length === 4) {
+    // Aynan yozilgan shaklda ko'rsatamiz.
+    if (v[3] === 0) return { ...t, frac: [v[2], 1] };
+    return v[2] ? { ...t, whole: v[2], frac: [v[3], v[1]] } : { ...t, frac: [v[3], v[1]] };
+  }
   const { w, a, n } = split(v);
   if (a === 0) return { ...t, frac: [w, 1] };
   if (w === 0) return { ...t, frac: [a, n] };
@@ -44,6 +56,10 @@ export function prettyMixed(v) {
 
 /** Javob sifatida yozish: "3 2/5", "2/5" yoki "3". */
 export function format(v) {
+  if (v.length === 4 && v[1] !== 0) {
+    if (v[3] === 0) return String(v[2]);
+    return v[2] ? `${v[2]} ${v[3]}/${v[1]}` : `${v[3]}/${v[1]}`;
+  }
   const { w, a, n } = split(v);
   if (a === 0) return String(w);
   if (w === 0) return `${a}/${n}`;
@@ -67,12 +83,10 @@ export function parse(text) {
   if (m) {
     const [w, a, n] = [Number(m[1]), Number(m[2]), Number(m[3])];
     if (n === 0) return [a, 0, w];
-    const v = [w * n + a, n];
-    v.mixed = true; // o'quvchi aralash son ko'rinishida yozgan
-    return v;
+    return [w * n + a, n, w, a]; // aralash son ko'rinishida yozilgan
   }
   m = t.match(/^(\d{1,4})\/(\d{1,4})$/);
-  if (m) return [Number(m[1]), Number(m[2])];
+  if (m) return [Number(m[1]), Number(m[2]), 0, Number(m[1])];
   m = t.match(/^(\d{1,4})$/);
   if (m) return [Number(m[1]), 1];
   return null;
@@ -91,7 +105,7 @@ export function sameAnswer(r, ans) {
 export function onCorrect(_p, ans) {
   const { w, a, n } = split(ans);
   const g = gcd(a, n);
-  const improper = ans[1] !== 1 && ans[0] >= ans[1] && !ans.mixed;
+  const improper = ans[1] !== 1 && ans[0] >= ans[1] && !(ans[2] > 0);
   const reducible = a > 0 && g > 1;
   if (!improper && !reducible) return { note: '', extra: [] };
   const nicer = reducible ? [w * (n / g) + a / g, n / g] : ans;

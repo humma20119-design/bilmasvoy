@@ -58,8 +58,12 @@ for (const L of Object.values(LESSONS)) {
     assert.ok(ids.filter((x) => x.startsWith('bad')).length >= 1);
     for (const o of L.why.options(p, rngFrom(3))) assert.ok(o.text.length <= 34, o.text);
     assert.ok(L.why.probeOptions.some((o) => o.id === L.why.probeRight));
-    for (const k of ['ask', 'askShort', 'explainPrompt', 'rule', 'bad', 'partial', 'ruleText', 'unknown', 'probeOk', 'probeBad'])
-      assert.equal(typeof L.why[k], 'string', `why.${k}`);
+    // Matnlar satr yoki masalaga bog'liq funksiya bo'lishi mumkin.
+    for (const k of ['ask', 'askShort', 'explainPrompt', 'rule', 'bad', 'partial', 'ruleText', 'unknown', 'probeOk', 'probeBad']) {
+      const v = typeof L.why[k] === 'function' ? L.why[k](p) : L.why[k];
+      assert.equal(typeof v, 'string', `why.${k}`);
+      assert.ok(!/undefined|NaN/.test(v), `why.${k}: ${v}`);
+    }
     for (const k of ['deep', 'echo', 'probe', 'explainMyself', 'analyze']) assert.equal(typeof L.why[k], 'function', `why.${k}`);
   });
 
@@ -133,7 +137,8 @@ for (const L of Object.values(LESSONS)) {
         if (k === 'mashq') assert.equal(st, null);
         else {
           assert.ok(st && st.length < 600 && !/undefined|NaN/.test(st), st);
-          texts.add(st);
+          // Masala — matn va rasm birga (ba'zi darslarda sonlar faqat rasmda, masalan, sonli nurda).
+          texts.add(st + JSON.stringify(L.tokens(p, null)));
         }
       }
       // Masalalar har safar yangidan yaratiladi.
@@ -156,10 +161,11 @@ for (const L of Object.values(LESSONS)) {
     for (let i = 0; i < 300; i++) {
       const p = L.generate(rng, { kinds: ALL });
       for (const value of [p.shown, L.correct(p), null]) {
-        const tokens = L.tokens(p, value, 'bilmasvoy');
-        assert.ok(tokens.some((t) => t.op === '='));
-        assert.equal(tokens.filter((t) => t.q).length, value ? 0 : 1);
-        const img = draw({ eq: tokens, ...L.visual(p, 3), label: '1-misol', mood: 1 });
+        // Rasm — tokenlar ro'yxati yoki to'liq tavsif ({ eq, numline, ... }).
+        const img0 = L.tokens(p, value, 'bilmasvoy');
+        const spec = Array.isArray(img0) ? { eq: img0 } : img0;
+        assert.equal(spec.eq.filter((t) => t.q).length, value ? 0 : 1, "javob o'rni bitta bo'lishi kerak");
+        const img = draw({ ...spec, ...(L.visual?.(p, 3) || {}), label: '1-misol', mood: 1 });
         assert.ok(img.width > 0 && img.height > 0);
       }
       assert.ok(L.picture(p).length > 0);
@@ -167,8 +173,9 @@ for (const L of Object.values(LESSONS)) {
       const hint = L.pictureHint(p);
       if (p.kind === 'nostandart') {
         assert.ok(!hint.includes('olamiz') && !hint.includes("qo'shamiz") && !hint.includes('marta'), hint);
-        const v2 = L.visual(p, 2);
-        assert.ok(v2.pies?.hideB || v2.piles?.terms.some((t) => t.hidden), 'noma\'lum yashirilmagan');
+        // Yordamchi rasm pitsa/chiziqqa aylansa, unda noma'lum yashirilgan bo'lishi kerak.
+        const bars = (hint.match(/^[🟦🟧🟩⬜].*$/gmu) || []).length;
+        if (bars) assert.match(JSON.stringify(L.visual(p, bars)), /hideB|hidden|"\?"/, "noma'lum yashirilmagan");
       }
     }
   });

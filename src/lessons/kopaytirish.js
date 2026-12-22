@@ -68,7 +68,7 @@ export const misconceptions = [
     id: 'ml_add',
     kinds: BASIC,
     when: (p) => p.a + p.k !== p.a * p.k,
-    result: (p) => [p.a + p.k, p.n],
+    result: (p) => M.shaped(0, p.a + p.k, p.n),
     where: "Ko'paytirish o'rniga qo'shdim",
     think: (p) => [`Suratga ${p.k} ni qo'shaman: ${p.a} + ${p.k} = ${p.a + p.k}`, `Maxraj: ${p.n}`],
     hint: (p) =>
@@ -97,7 +97,7 @@ export const misconceptions = [
   {
     id: 'nk_frac',
     kinds: NS,
-    result: (p) => [p.a * p.k, p.n],
+    result: (p) => M.shaped(0, p.a * p.k, p.n),
     where: 'Javobni kasr qilib yozdim',
     think: (p) => [`Noma'lum — bu ${p.a * p.k}/${p.n} bo'lsa kerak`],
     hint: (p) =>
