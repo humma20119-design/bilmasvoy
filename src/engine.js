@@ -599,7 +599,7 @@ function report(s) {
   const lines = [
     '📊 <b>Sizning natijalaringiz</b>',
     '',
-    `Bilmasvoyga o'tgan darslar: ${st.rounds}`,
+    `Oxirigacha o'tilgan darslar: ${st.rounds}`,
     judged ? `Xatoni darhol topdingiz: ${st.spotted}/${judged}` : null,
     st.missed ? `Xatoga qo'shilib ketdingiz: ${st.missed} marta` : null,
     `To'g'ri javobni birinchi urinishda yozdingiz: ${st.fixedFirst}`,
@@ -628,8 +628,9 @@ function progressLine(s) {
   const cur = LEVELS[s.level];
   const next = LEVELS[s.level + 1];
   if (!next) return 'Eng yuqori daraja: 🏆';
-  const done = Math.max(0, Math.min(10, Math.round(((s.xp - cur.xp) / (next.xp - cur.xp)) * 10)));
-  return `Keyingi darajagacha: ${'▰'.repeat(done)}${'▱'.repeat(10 - done)}`;
+  const part = Math.max(0, Math.min(1, (s.xp - cur.xp) / (next.xp - cur.xp)));
+  const done = Math.round(part * 8);
+  return `Keyingi darajagacha: ${'🟩'.repeat(done)}${'⬜'.repeat(8 - done)} ${Math.round(part * 100)}%`;
 }
 
 function help() {
