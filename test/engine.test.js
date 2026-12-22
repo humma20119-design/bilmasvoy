@@ -208,3 +208,21 @@ test("doska mavzusida ham rasm chiziladi va ranglar farq qiladi", async () => {
   // Keyingi chizish yana odatiy mavzuda
   assert.ok(at(draw({ eq: [{ frac: [1, 2] }], label: '1-misol' })) > 240);
 });
+
+test("chatda kasrlar ustma-ust ko'rinishda: 3/4 → ³⁄₄, buyruqlar va nisbatlarga tegmaydi", async () => {
+  const { prettyText } = await import('../src/fraction.js');
+  assert.equal(prettyText('2 3/4 va 12/5'), '2 ³⁄₄ va ¹²⁄₅');
+  assert.equal(prettyText('/mavzu — 3:4'), '/mavzu — 3:4');
+  assert.equal(prettyText('1 = 5/5.'), '1 = ⁵⁄₅.');
+});
+
+test("4-sinf o'quvchisiga tushunarsiz so'zlar matnlarda yo'q", async () => {
+  const { LESSONS, getLesson } = await import('../src/lessons/index.js');
+  const bad = /qisqartir|sobiq|ligicha|maxrajcha|birlik kesma|natural|modeli|\bhad\b|%|±/i;
+  for (const id of Object.keys(LESSONS)) {
+    const L = getLesson(id);
+    for (const t of [L.title, L.short, ...L.goals, ...L.titles, ...Object.values(L.kinds), ...L.misconceptions.map((m) => m.where)]) {
+      assert.ok(!bad.test(t), `${id}: ${t}`);
+    }
+  }
+});

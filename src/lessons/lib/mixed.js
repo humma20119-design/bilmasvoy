@@ -99,20 +99,17 @@ export function sameAnswer(r, ans) {
 }
 
 /**
- * To'g'ri javob qabul qilinganda: noto'g'ri kasr yoki qisqaradigan kasr qism bo'lsa — eslatma va
- * yashil rangdagi qulayroq ko'rinish.
+ * To'g'ri javob qabul qilinganda: noto'g'ri kasr bo'lsa — aralash son ko'rinishi (yashil rangda).
  */
 export function onCorrect(_p, ans) {
-  const { w, a, n } = split(ans);
-  const g = gcd(a, n);
+  // 4-sinfda kasr qisqartirish hali o'tilmagan — faqat noto'g'ri kasrdan butun ajratishni eslatamiz.
   const improper = ans[1] !== 1 && ans[0] >= ans[1] && !(ans[2] > 0);
-  const reducible = a > 0 && g > 1;
-  if (!improper && !reducible) return { note: '', extra: [] };
-  const nicer = reducible ? [w * (n / g) + a / g, n / g] : ans;
-  const note = improper
-    ? ` Buni aralash son ko'rinishida <b>${format(nicer)}</b> deb yozish qulayroq.`
-    : " Kasr qismini qisqartirsa ham bo'lar ekan.";
-  return { note, extra: [{ op: '=' }, token(nicer, 'right')] };
+  if (!improper) return { note: '', extra: [] };
+  const nicer = [ans[0], ans[1]];
+  return {
+    note: ` Buni aralash son qilib <b>${format(nicer)}</b> deb yozsa ham bo'ladi.`,
+    extra: [{ op: '=' }, token(nicer, 'right')],
+  };
 }
 
 /** Kvadratchalar qatori (chatda pitsalarga aylanadi). Qator emoji bilan boshlanadi. */

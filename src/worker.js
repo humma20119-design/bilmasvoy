@@ -4,7 +4,7 @@
 
 import { handle, newState } from './engine.js';
 import { renderPng } from './render.js';
-import { stack } from './fraction.js';
+import { stack, prettyText } from './fraction.js';
 import { decorate, reactionFor } from './decorate.js';
 
 export default {
@@ -105,7 +105,14 @@ export async function processUpdate(update, env, deps = {}) {
   if (deps.appUrl && event.type === 'command' && event.name === 'start' && messages[0] && messages[0].buttons) {
     messages[0] = { ...messages[0], appButton: { text: '📓 Daftarni ochish', url: deps.appUrl } };
   }
-  for (const m of messages) {
+  for (const raw of messages) {
+    // Chatda kasrlar "3/4" emas, ustma-ust ko'rinishda (³⁄₄) chiqsin.
+    const m = {
+      ...raw,
+      text: prettyText(raw.text),
+      fallbackText: raw.fallbackText && prettyText(raw.fallbackText),
+      buttons: raw.buttons && raw.buttons.map((row) => row.map((b) => ({ ...b, text: prettyText(b.text) }))),
+    };
     if (m.think && thinkBudget > 0) {
       const ms = Math.min(m.think, thinkBudget);
       thinkBudget -= ms;

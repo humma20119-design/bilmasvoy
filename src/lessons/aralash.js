@@ -9,26 +9,26 @@ import * as M from './lib/mixed.js';
 export const id = '4.11.2';
 export const grade = 4;
 export const module = '4.11';
-export const title = "Aralash kasrlarni qo'shish va ayirish";
-export const short = "Aralash kasrlar ±";
+export const title = "Aralash sonlarni qo'shish va ayirish";
+export const short = "Aralash sonlar: + va −";
 
 export const goals = [
-  "Maxraji bir xil aralash kasrlarni qo'shadi va ayiradi: butun qismlar alohida, kasr qismlar alohida hisoblanadi.",
-  "Kasr qismlar yig'indisi bir butundan oshsa, undan butun ajratib, butun qismga qo'shadi.",
-  "Nega butunlar va bo'laklar alohida hisoblanishini pitsalar modeli orqali tushuntiradi.",
-  "Matnli masalada amalni tanlaydi va noma'lum hadni topadi.",
+  "Maxraji bir xil aralash sonlarni qo'shasiz va ayirasiz: butunlarni alohida, kasr qismlarini alohida hisoblaysiz.",
+  "Bo'laklar ko'payib, ulardan bitta butun yig'ilsa — uni butunlarga qo'shasiz.",
+  "Nega butunlar va bo'laklar alohida hisoblanishini pitsa rasmida tushuntirasiz.",
+  "Masalada qo'shish kerakmi yoki ayirish — aniqlaysiz va noma'lum sonni topasiz.",
 ];
 
 export const titles = [
   'Bilmasvoy',
   'Ozgina biladigan Bilmasvoy',
-  'Aralash kasrchi Bilmasvoy',
-  'Aralash kasr bilimdoni Bilmasvoy',
-  'Aralash kasr ustasi Bilmasvoy',
-  'Bilarmon (sobiq Bilmasvoy)',
+  "Qo'shib-ayiradigan Bilmasvoy",
+  'Aralash son bilimdoni Bilmasvoy',
+  'Aralash son ustasi Bilmasvoy',
+  "Bilarmon (avval Bilmasvoy edi)",
 ];
 
-export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: "Noma'lum hadni topish" };
+export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: "Noma'lum sonni topish" };
 
 export const levels = {
   1: { minN: 3, maxN: 6, maxW: 3, carry: 0, pCorrect: 0.2, kinds: { mashq: 1 } },
@@ -108,7 +108,7 @@ export const misconceptions = [
     result: (p) => [p.a - p.b, 0, p.w1 - p.w2],
     where: 'Maxrajlarni ham ayirib yubordim',
     think: (p) => [`Butunlar: ${p.w1} − ${p.w2} = ${p.w1 - p.w2}`, `Suratlar: ${p.a} − ${p.b} = ${p.a - p.b}, maxrajlar: ${p.n} − ${p.n} = 0`],
-    hint: (p) => `Maxraj 0 bo'lib qoldi — pitsani 0 ta bo'lakka bo'lib bo'lmaydi-ku! Bo'laklar kattaligi o'zgarmaydi, maxraj ${p.n} ligicha qoladi.`,
+    hint: (p) => `Maxraj 0 bo'lib qoldi — pitsani 0 ta bo'lakka bo'lib bo'lmaydi-ku! Bo'laklar kattaligi o'zgarmaydi, maxraj o'zgarmaydi, ${p.n} bo'lib qoladi.`,
   },
   {
     id: 'mx_add_wholes',
@@ -332,7 +332,7 @@ export const why = {
   ]),
   deep: (p) =>
     `💡 Tushundim! Butun pitsa bilan bitta bo'lak — har xil narsalar: butun pitsalarni butunlar bilan, bo'laklarni bo'laklar bilan sanaymiz. ` +
-    (p.op === '+' ? `Agar bo'laklar ${p.n} taga yetsa — ulardan yana bitta butun pitsa yig'iladi!` : `Bo'laklar kattaligi esa o'zgarmaydi — maxraj ${p.n} ligicha qoladi.`),
+    (p.op === '+' ? `Agar bo'laklar ${p.n} taga yetsa — ulardan yana bitta butun pitsa yig'iladi!` : `Bo'laklar kattaligi esa o'zgarmaydi — maxraj ${p.n} bo'lib qoladi.`),
   rule: "Qoidani men ham yodlab oldim 😅 Lekin <b>nega</b> shunday? Qoidani unutib qo'ysam, qanday eslayman?\n\nButun pitsalar va bo'laklarni o'ylab ko'ring 🍕",
   bad: "Hmm, bunga ishonmayman 🤨 Rasmga qarang — butun pitsalar va bo'laklar bir xil narsami?",
   analyze,

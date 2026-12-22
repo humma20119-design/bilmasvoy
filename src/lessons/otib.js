@@ -9,23 +9,23 @@ import * as M from './lib/mixed.js';
 export const id = '4.11.4';
 export const grade = 4;
 export const module = '4.11';
-export const title = "Kasrlarni birlikdan o'tib ayirish";
-export const short = "Birlikdan o'tib ayirish";
+export const title = "Bo'laklar yetmaganda kasrlarni ayirish";
+export const short = "Bo'laklar yetmaganda ayirish";
 
 export const goals = [
-  "Kamayuvchining kasr qismi ayriluvchinikidan kichik bo'lsa, bitta butunni kasrga aylantirib ayiradi.",
-  "Butundan olingan birlikni n/n ko'rinishida kasr qismga qo'shadi va butunlarni bittaga kamaytiradi.",
-  "Nega birlikdan o'tish kerakligini pitsalar modeli orqali o'z so'zi bilan tushuntiradi.",
-  "Matnli masalani yechadi va noma'lum ayriluvchini topadi.",
+  "Kasr qismida bo'laklar yetmasa, bitta butunni bo'laklarga maydalab ayirasiz.",
+  "Maydalangan bo'laklarni kasr qismiga qo'shasiz (masalan, 1 = 8/8) va butunlarni bittaga kamaytirasiz.",
+  "Nega butunni maydalash kerakligini pitsa rasmida o'z so'zingiz bilan tushuntirasiz.",
+  "Masalalarni yechasiz va noma'lum ayriluvchini topasiz.",
 ];
 
 export const titles = [
   'Bilmasvoy',
   'Ozgina biladigan Bilmasvoy',
-  "Birlikdan o'tadigan Bilmasvoy",
+  'Butunni maydalaydigan Bilmasvoy',
   'Ayirish bilimdoni Bilmasvoy',
   'Ayirish ustasi Bilmasvoy',
-  'Bilarmon (sobiq Bilmasvoy)',
+  "Bilarmon (avval Bilmasvoy edi)",
 ];
 
 export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: "Noma'lum ayriluvchini topish" };

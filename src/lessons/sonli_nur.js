@@ -11,23 +11,23 @@ import { pretty } from '../fraction.js';
 export const id = '4.10.4';
 export const grade = 4;
 export const module = '4.10';
-export const title = 'Kasrlarning sonli nurda tasvirlanishi';
+export const title = 'Kasrlarni sonli nurda belgilash';
 export const short = 'Kasrlar sonli nurda';
 
 export const goals = [
-  "Sonli nurda birlik kesma nechta teng bo'lakka bo'linganini aniqlaydi va nuqtaga mos kasrni yozadi.",
-  "Chiziqchalarni emas, bo'laklarni (oraliqlarni) sanash kerakligini tushunadi va tushuntiradi.",
-  "1 dan katta kasrlar va aralash sonlarni nurda topadi.",
-  "Nurda 1 belgilanmagan bo'lsa ham, berilgan sonlar orqali bitta bo'lakning qiymatini topadi.",
+  "Sonli nurda 0 dan 1 gacha bo'lgan kesma nechta teng bo'lakka bo'linganini topasiz va nuqtaga mos kasrni yozasiz.",
+  "Chiziqchalarni emas, bo'laklarni sanash kerakligini tushunasiz va tushuntirasiz.",
+  "1 dan katta kasrlar va aralash sonlarni nurda topasiz.",
+  "Nurda 1 yozilmagan bo'lsa ham, boshqa sonlar yordamida bitta bo'lak nechaga tengligini topasiz.",
 ];
 
 export const titles = [
   'Bilmasvoy',
   'Ozgina biladigan Bilmasvoy',
-  'Nurda yuradigan Bilmasvoy',
+  'Sonli nurda yuradigan Bilmasvoy',
   'Sonli nur bilimdoni Bilmasvoy',
   'Sonli nur ustasi Bilmasvoy',
-  'Bilarmon (sobiq Bilmasvoy)',
+  "Bilarmon (avval Bilmasvoy edi)",
 ];
 
 export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: "1 belgilanmagan nur" };
@@ -70,7 +70,7 @@ export const misconceptions = [
     op: 'line',
     when: (p) => p.U >= 2,
     result: (p) => raw(p.k, p.U * p.n),
-    where: 'Butun nurni bitta butun deb oldim',
+    where: "Butun nurni 1 deb oldim",
     think: (p) => [`Nurda jami ${p.U * p.n} ta bo'lak`, `A gacha ${p.k} ta — ${p.k}/${p.U * p.n}`],
     hint: (p) => `Maxraj — <b>bitta butun</b> (0 dan 1 gacha) nechta bo'lakka bo'linganini bildiradi: ${p.n} ta. Butun nur esa ${p.U} ta butundan iborat.`,
   },
@@ -80,9 +80,9 @@ export const misconceptions = [
     op: 'line',
     when: (p) => p.n >= 3,
     result: (p) => raw(p.k, p.n - 1),
-    where: 'Faqat ichki chiziqchalarni sanadim',
+    where: "0 va 1 dagi chiziqchani sanamadim",
     think: (p) => [`0 va 1 orasidagi chiziqchalar: ${p.n - 1} ta`, `Maxraj: ${p.n - 1}`],
-    hint: (p) => `${p.n - 1} ta ichki chiziqcha birlik kesmani ${p.n} ta bo'lakka bo'ladi. Maxraj — bo'laklar soni: ${p.n}.`,
+    hint: (p) => `0 va 1 orasidagi ${p.n - 1} ta chiziqcha 0 dan 1 gacha bo'lgan kesmani ${p.n} ta bo'lakka bo'ladi. Maxraj — bo'laklar soni: ${p.n}.`,
   },
   {
     id: 'nl_last',
@@ -103,7 +103,7 @@ export const misconceptions = [
     where: 'Oxiridagi sonni 1 deb oldim',
     think: (p) => [`0 dan oxirigacha ${p.t} ta bo'lak`, `A gacha ${p.k} ta — ${p.k}/${p.t}`],
     hint: (p) =>
-      `Nurning oxirida 1 emas, ${p.S} turibdi! ${p.t} ta bo'lak — bu ${p.S} birlik, demak bitta bo'lak = ${p.S}/${p.t}. ` +
+      `Nurning oxirida 1 emas, ${p.S} turibdi! ${p.t} ta bo'lak — bu ${p.S} butun, demak bitta bo'lak = ${p.S}/${p.t}. ` +
       `A gacha ${p.k} ta bo'lak: ${p.k} × ${p.S}/${p.t} = ${p.k * p.S}/${p.t}.`,
   },
   {
@@ -131,10 +131,10 @@ export function correct(p) {
 }
 
 const STORIES = [
-  () => `Chumoli 0 dan yo'lga chiqib, A nuqtagacha emaklab bordi. Nurdagi har bir birlik — 1 metr. Chumoli necha metr yo'l bosdi?`,
-  () => `Salyangoz 0 dan A nuqtagacha sudralib bordi. Nurdagi har bir birlik — 1 metr. Salyangoz necha metr yo'l bosdi?`,
-  () => `Ali uydan (0) chiqib, A nuqtadagi do'kongacha bordi. Nurdagi har bir birlik — 1 km. Ali necha km yurdi?`,
-  () => `Chelakka suv quyildi. Nurdagi har bir birlik — 1 litr, A nuqta quyilgan suvni ko'rsatadi. Necha litr suv quyildi?`,
+  () => `Chumoli 0 dan yo'lga chiqib, A nuqtagacha emaklab bordi. Nurda 0 dan 1 gacha — 1 metr. Chumoli necha metr yo'l bosdi?`,
+  () => `Salyangoz 0 dan A nuqtagacha sudralib bordi. Nurda 0 dan 1 gacha — 1 metr. Salyangoz necha metr yo'l bosdi?`,
+  () => `Ali uydan (0) chiqib, A nuqtadagi do'kongacha bordi. Nurda 0 dan 1 gacha — 1 km. Ali necha km yurdi?`,
+  () => `Chelakka suv quyildi. Nurda 0 dan 1 gacha — 1 litr, A nuqta quyilgan suvni ko'rsatadi. Necha litr suv quyildi?`,
 ];
 
 function makeProblem(kind, int, opts) {
@@ -207,8 +207,8 @@ export function picture(p) {
 }
 
 export function pictureHint(p) {
-  if (p.op === 'scale') return `0 dan ${p.S} gacha nechta teng <b>bo'lak</b> bor (chiziqchalarni emas, oraliqlarni sanang)? Unda bitta bo'lak nechaga teng?`;
-  return `0 dan 1 gacha nechta teng <b>bo'lak</b> bor (chiziqchalarni emas, oraliqlarni sanang)? 0 dan A gacha-chi?`;
+  if (p.op === 'scale') return `0 dan ${p.S} gacha nechta teng <b>bo'lak</b> bor (chiziqchalarni emas, ular orasidagi bo'laklarni sanang)? Unda bitta bo'lak nechaga teng?`;
+  return `0 dan 1 gacha nechta teng <b>bo'lak</b> bor (chiziqchalarni emas, ular orasidagi bo'laklarni sanang)? 0 dan A gacha-chi?`;
 }
 
 export const whereRetry = "Hmm, unaqa emas shekilli 🤔 Nurga yana bir qarang 👆 Chiziqchalarni emas, bo'laklarni sanang.";
@@ -216,7 +216,7 @@ export const whereRetry = "Hmm, unaqa emas shekilli 🤔 Nurga yana bir qarang �
 export function genericHint(p) {
   return p.op === 'scale'
     ? "Avval bitta bo'lak nechaga tengligini topamiz (oxirgi sonni bo'laklar soniga bo'lamiz), keyin A gacha nechta bo'lak borligini sanaymiz."
-    : "Maxraj — birlik kesmadagi bo'laklar soni, surat — 0 dan A gacha bo'lgan bo'laklar soni.";
+    : "Maxraj — 0 dan 1 gacha bo'lgan bo'laklar soni, surat — 0 dan A gacha bo'lgan bo'laklar soni.";
 }
 
 // ------------------------------------------------------------------ "Nega?" bosqichi

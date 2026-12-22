@@ -419,11 +419,25 @@ function note(m) {
 /** Matn so'zma-so'z "yoziladi": har bir so'z ketma-ket paydo bo'ladi (jami ≤ 0,9 s). */
 function inkIn(root) {
   if (reduced()) return;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  // Matn bo'laklari va kasrlar (kasr — bitta "so'z" bo'lib, butunligicha paydo bo'ladi) hujjat tartibida.
   const nodes = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode);
+  const walk = (el) => {
+    for (const child of [...el.childNodes]) {
+      if (child.nodeType === Node.TEXT_NODE) nodes.push(child);
+      else if (child.nodeType === Node.ELEMENT_NODE) {
+        if (child.matches('.ifr, .imix')) nodes.push(child);
+        else walk(child);
+      }
+    }
+  };
+  walk(root);
   let i = 0;
   for (const t of nodes) {
+    if (t.nodeType === Node.ELEMENT_NODE) {
+      t.classList.add('w');
+      t.style.setProperty('--i', i++);
+      continue;
+    }
     const parts = t.textContent.split(/(\s+)/);
     if (parts.length < 2 && !t.textContent.trim()) continue;
     const frag = document.createDocumentFragment();
@@ -491,9 +505,48 @@ function describe(spec) {
     .join(' ');
 }
 
+// ------------------------------------------------------------------ ustma-ust kasrlar
+
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const SUB = '₀₁₂₃₄₅₆₇₈₉';
+const VULGAR = { '½': [1, 2], '⅓': [1, 3], '⅔': [2, 3], '¼': [1, 4], '¾': [3, 4], '⅕': [1, 5], '⅛': [1, 8] };
+const fromScript = (t, set) => [...t].map((c) => set.indexOf(c)).join('');
+
+function stackedFrac(num, den, whole) {
+  const fr = `<span class="ifr" role="img" aria-label="${den} dan ${num}"><span class="ifr-n">${num}</span><span class="ifr-d">${den}</span></span>`;
+  return whole ? `<span class="imix" aria-label="${whole} butun">${whole}\u2009${fr}</span>` : fr;
+}
+
+/**
+ * HTML matndagi barcha kasrlarni ustma-ust ko'rinishga o'tkazadi: "3/4", "2 3/4", "³⁄₄", "2 ³⁄₄", "½",
+ * shuningdek "?/8" (noma'lum surat). Teglar ichiga tegmaydi (faqat matn qismlari almashtiriladi).
+ */
+export function stackFractions(html) {
+  return String(html)
+    .split(/(<[^>]*>)/)
+    .map((part) => {
+      if (part.startsWith('<')) return part;
+      let t = part;
+      t = t.replace(/(\d{1,4})\s+([⁰¹²³⁴⁵⁶⁷⁸⁹]+)⁄([₀₁₂₃₄₅₆₇₈₉]+)/g, (_, w, a, b) => stackedFrac(fromScript(a, SUP), fromScript(b, SUB), w));
+      t = t.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)⁄([₀₁₂₃₄₅₆₇₈₉]+)/g, (_, a, b) => stackedFrac(fromScript(a, SUP), fromScript(b, SUB)));
+      t = t.replace(/(^|[^\d/])(\d{1,4})[ \u00a0](\d{1,4})\/(\d{1,4})(?![\d/])/g, (_, pre, w, a, b) => pre + stackedFrac(a, b, w));
+      t = t.replace(/(^|[^\d/])(\d{1,4})\/(\d{1,4})(?![\d/])/g, (_, pre, a, b) => pre + stackedFrac(a, b));
+      t = t.replace(/\?\/(\d{1,4})/g, (_, b) => stackedFrac('?', b));
+      t = t.replace(/[½⅓⅔¼¾⅕⅛]/g, (c) => stackedFrac(...VULGAR[c]));
+      return t;
+    })
+    .join('')
+    .replace(/<b>\?<\/b>\/(\d{1,4})/g, (_, b) => `<b>${stackedFrac('?', b)}</b>`);
+}
+
+/** Oddiy matnni (tugma yozuvi va h.k.) xavfsiz HTML'ga aylantirib, kasrlarni ustma-ust qiladi. */
+function richText(text) {
+  return stackFractions(escapeHtml(text));
+}
+
 /** Bot matnini daftarga moslaydi: o'ylash qatorlari qalamda, javob namunalari olib tashlanadi (pastda klaviatura bor). */
 function formatText(text) {
-  return text
+  const html = text
     .replace(/\s*\((M|m)asalan:[^)]*\)/g, '')
     .replace(/(Javobni|Kasrni|To'g'ri belgini|Noto'g'ri kasr ko'rinishida|Aralash son ko'rinishida|Noma'lum sonni|Faqat belgini)[^.]*?(yozib yuboring|yozing)[^.]*\./g, 'Javobni pastda yozing.')
     .replace(/<blockquote>💭 ([\s\S]*?)<\/blockquote>/g, (_, t) => `<div class="think">💭 ${t.replace(/\n/g, '<br>')}</div>`)
@@ -502,6 +555,7 @@ function formatText(text) {
     .split(/\n\n/)
     .map((para) => (para.startsWith('<div') ? para : `<p>${para.replace(/\n/g, '<br>')}</p>`))
     .join('');
+  return stackFractions(html);
 }
 
 function typing() {
@@ -521,7 +575,7 @@ function mark(content, kind) {
   el.className = 'entry appear mark';
   if (kind === 'yes' || kind === 'no') el.append(strokeIcon(kind));
   if (content instanceof Node) el.append(content);
-  else el.append(document.createTextNode(content));
+  else el.insertAdjacentHTML('beforeend', `<span>${richText(content)}</span>`);
   el.insertAdjacentHTML('beforeend', '<svg class="scrawl" viewBox="0 0 220 8" preserveAspectRatio="none" aria-hidden="true"><path d="M3 5 Q40 1 80 4 T160 4 T217 3"/></svg>');
   page.append(el);
   look('right');
@@ -584,7 +638,7 @@ function levelUp(L, level) {
   const next = LEVELS[level + 1];
   const xp = progressOf(L.id)?.xp || 0;
   $('luText').textContent = next
-    ? `Siz o'rgatgan Bilmasvoy "${L.short}" mavzusini yaxshiroq tushunyapti. Keyingi daraja: yana ${next.xp - xp} ball.`
+    ? `Siz o'rgatgan Bilmasvoy "${L.short}" mavzusini yaxshiroq tushunyapti. Keyingi darajaga yana ${next.xp - xp} ⭐ kerak.`
     : `"${L.short}" mavzusi bo'yicha Bilmasvoy endi hammasini biladi. Siz zo'r o'qituvchisiz!`;
   $('levelup').hidden = false;
   confetti(36);
@@ -632,7 +686,7 @@ function renderDock(messages) {
       const el = document.createElement('button');
       el.className = `verdict ${v}`;
       el.append(strokeIcon(v === 'yes' ? 'yes' : 'no'));
-      el.append(document.createTextNode(label));
+      el.insertAdjacentHTML('beforeend', `<span>${richText(label)}</span>`);
       el.onclick = () => choose(b, label, v);
       grid.append(el);
     }
@@ -646,7 +700,7 @@ function renderDock(messages) {
     const primary = ['next', 'go', 'student'].includes(v) || buttons.length === 1;
     const ghost = ['stats', 'teacher', 'home', 'back', 'topics'].includes(v);
     el.className = `btn ${primary ? 'primary' : ghost ? 'ghost' : 'option'}`;
-    el.textContent = v === 'topics' ? '📚 Mundarijaga qaytish' : b.text;
+    el.innerHTML = v === 'topics' ? '📚 Mundarijaga qaytish' : richText(b.text);
     el.onclick = () => {
       if (v === 'topics' || v === 'home') return showHome();
       if (['stats', 'back'].includes(v)) return send({ type: 'button', data: b.data });
@@ -844,15 +898,15 @@ function openReport(text) {
     const div = document.createElement('div');
     if (/^(💡|🧠)/u.test(clean)) {
       div.className = 'tip';
-      div.textContent = clean;
+      div.innerHTML = richText(clean);
     } else if (kv) {
       div.className = 'stat';
       div.innerHTML = '<span></span><b></b>';
-      div.firstChild.textContent = kv[1];
-      div.lastChild.textContent = kv[2];
+      div.firstChild.innerHTML = richText(kv[1]);
+      div.lastChild.innerHTML = richText(kv[2]);
     } else {
       div.className = 'stat';
-      div.textContent = clean;
+      div.innerHTML = richText(clean);
     }
     body.append(div);
   }

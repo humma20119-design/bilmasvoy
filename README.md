@@ -6,7 +6,7 @@ Boshqani o'rgatish — eng chuqur o'rganish usuli (protege effekti).
 
 Muallif: **SVU**
 
-## Mini App (0.8.0) — "Jonli daftar"
+## Mini App (0.8.1) — "Jonli daftar"
 
 Telegram ichida ochiladigan ilova — `public/app/`. Bot bilan bir xil darslar va bir xil rasmlar (`render.js`),
 lekin hammasi telefonning o'zida ishlaydi: serverga murojaat yo'q, natijalar Telegram bulutida (CloudStorage)
@@ -28,6 +28,8 @@ Dizayn:
 - **Yangi daraja** — misol tugagach bayram: Bilmasvoy sakraydi, muhr bosiladi, konfetti.
 - **Tungi rejim** — Telegram tungi rejimida ilova maktab doskasiga aylanadi (bo'r ranglari); rasmlar ham
   doskaga moslab chiziladi (`draw({ theme: 'chalk' })`). Menyu yoki ☾ tugmasi bilan qo'lda almashtirsa ham bo'ladi.
+- **Kasrlar hamma joyda ustma-ust**: Bilmasvoy matnida, tugmalarda, natijalarda (`stackFractions` — "3/4", "2 3/4", "³⁄₄", "½", "?/8"). Chatda Telegram ustma-ust yozolmaydi — u yerda eng yaqin ko'rinish ³⁄₄ (`prettyText`).
+- Matnlar 4-sinf o'quvchisi tushunadigan tilda: maqsadlar "…ni o'rganasiz" shaklida, qisqartirish, foiz va boshqa hali o'tilmagan atamalarsiz.
 - Ochilganda Mundarija; darsni to'g'ridan-to'g'ri ochish uchun engine buyrug'i `{ type: 'command', name: 'dars', lesson }`.
 
 ## Hozirgi holat (0.6.0)

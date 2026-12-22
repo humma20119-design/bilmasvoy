@@ -15,10 +15,10 @@ export const title = 'Ulush va sonning qismini topish';
 export const short = 'Sonning qismini topish';
 
 export const goals = [
-  "Ulush nima ekanini biladi: butun teng bo'laklarga bo'linadi, bitta bo'lak — ulush (N : n).",
-  "Sonning qismini topadi: avval bitta ulushni (N : n), keyin a ta ulushni (× a) hisoblaydi.",
-  "Kattaliklarning qismini topadi: soat, sutka, metr va kilogrammning qismlarini kichik birliklarda ifodalaydi.",
-  "Qismi bo'yicha butun sonni topadi va bo'laklarga bo'lingan chiziq yordamida tekshiradi.",
+  "Ulush nima ekanini bilib olasiz: butunni teng bo'laklarga bo'lsak, bitta bo'lak — ulush.",
+  "Sonning qismini topasiz: avval sonni maxrajga bo'lib, bitta ulushni topasiz, keyin uni suratga ko'paytirasiz.",
+  "Soat, sutka, metr va kilogrammning qismini topasiz (masalan, 1 soatning 1/4 qismi — 15 minut).",
+  "Qismi ma'lum bo'lsa, butun sonni topasiz va chiziq chizib tekshirasiz.",
 ];
 
 export const titles = [
@@ -27,7 +27,7 @@ export const titles = [
   'Ulushchi Bilmasvoy',
   'Qism bilimdoni Bilmasvoy',
   'Qism ustasi Bilmasvoy',
-  'Bilarmon (sobiq Bilmasvoy)',
+  "Bilarmon (avval Bilmasvoy edi)",
 ];
 
 export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: "Qismi bo'yicha sonni topish" };
@@ -125,7 +125,7 @@ export const misconceptions = [
     kinds: ['matnli'],
     when: (p) => p.unit !== undefined && UNITS[p.unit].wrong % p.n === 0,
     result: (p) => [(UNITS[p.unit].wrong / p.n) * p.a, 1],
-    where: "Birliklarni noto'g'ri almashtirdim",
+    where: "O'lchovni almashtirishda adashdim",
     think: (p) => [`1 ${UNITS[p.unit].big} = ${UNITS[p.unit].wrong} ${UNITS[p.unit].small}`, `${UNITS[p.unit].wrong} : ${p.n} × ${p.a} = ${(UNITS[p.unit].wrong / p.n) * p.a}`],
     hint: (p) =>
       `1 ${UNITS[p.unit].big} = ${UNITS[p.unit].N} ${UNITS[p.unit].small}, ${UNITS[p.unit].wrong} emas! ` +

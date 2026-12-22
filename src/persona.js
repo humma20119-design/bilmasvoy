@@ -32,7 +32,7 @@ const BANK = {
     'Uyda shuni yechdim 👆',
     "Darsdan keyin shuni o'ylab topdim 👆",
   ],
-  sure: ['💯 Bunga aniq ishonaman!', "Bu juda oson-ku, 100% to'g'ri! 😎", 'Bu safar hech shubham yo\'q! 💪'],
+  sure: ['💯 Bunga aniq ishonaman!', "Bu juda oson-ku, aniq to'g'ri! 😎", 'Bu safar hech shubham yo\'q! 💪'],
   unsure: ['Lekin unchalik ishonmayapman... 😕', 'Biroz chalkashib ketdim shekilli 🤔', 'Bilmadim, to\'g\'rimikin... 🙈'],
   spotted: ['Voy! 😳 Qayerda adashdim?', 'Ha-a?! 😮 Unda qayerda xato qildim?', 'Eh, yana adashibmanmi? 🙈 Qayerda?'],
   learned: ['Aha, javob shunday ekan-da! 💡', 'Voy, endi tushundim! 💡', 'Ana endi tushunarli! 💡', 'Shunaqa ekan-da! Miyamda chiroq yondi 💡'],

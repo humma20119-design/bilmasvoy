@@ -10,14 +10,14 @@ import { pretty } from '../fraction.js';
 export const id = '4.11.5';
 export const grade = 4;
 export const module = '4.11';
-export const title = "Kasrni natural songa ko'paytirish";
+export const title = "Kasrni songa ko'paytirish";
 export const short = "Kasrni songa ko'paytirish";
 
 export const goals = [
-  "Kasrni natural songa ko'paytiradi: surat songa ko'paytiriladi, maxraj o'zgarmaydi.",
-  "Ko'paytirishni bir xil kasrlarni qayta-qayta qo'shish sifatida tushunadi va tushuntiradi.",
-  "Natija noto'g'ri kasr bo'lsa, uni aralash son ko'rinishida yozadi.",
-  "Matnli masalani yechadi va noma'lum ko'paytuvchini topadi.",
+  "Kasrni songa ko'paytirasiz: suratni shu songa ko'paytirasiz, maxraj o'zgarmaydi.",
+  "Ko'paytirish — bir xil kasrni bir necha marta qo'shish ekanini tushunasiz va tushuntirasiz.",
+  "Javob noto'g'ri kasr chiqsa, uni aralash son qilib yozasiz.",
+  "Masalalarni yechasiz va noma'lum ko'paytuvchini topasiz.",
 ];
 
 export const titles = [
@@ -26,7 +26,7 @@ export const titles = [
   "Ko'paytiradigan Bilmasvoy",
   "Ko'paytirish bilimdoni Bilmasvoy",
   "Ko'paytirish ustasi Bilmasvoy",
-  'Bilarmon (sobiq Bilmasvoy)',
+  "Bilarmon (avval Bilmasvoy edi)",
 ];
 
 export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: "Noma'lum ko'paytuvchini topish" };
@@ -52,7 +52,7 @@ export const misconceptions = [
     think: (p) => [`Suratni ko'paytiraman: ${p.a} × ${p.k} = ${p.a * p.k}`, `Maxrajni ham: ${p.n} × ${p.k} = ${p.n * p.k}`],
     hint: (p) =>
       `${p.a}/${p.n} × ${p.k} — bu ${p.a}/${p.n} ni ${p.k} marta qo'shish. Bo'laklar soni ${p.k} marta ko'payadi, ` +
-      `lekin har bir bo'lak o'sha-o'sha ${p.n} dan biri — maxraj ${p.n} ligicha qoladi.`,
+      `lekin har bir bo'lak o'sha-o'sha ${p.n} dan biri — maxraj o'zgarmaydi, ${p.n} bo'lib qoladi.`,
   },
   {
     id: 'ml_den',
@@ -236,7 +236,7 @@ export const why = {
   probeBad: "Hmm, rasmga qarang 🤔\n\n{picture}\n\nHamma bo'laklar bir xil kattalikda-ku!",
   explainMyself: (p) =>
     `Men shunday tushundim: ${p.a}/${p.n} × ${p.k} = ${Array(p.k).fill(`${p.a}/${p.n}`).join(' + ')}. Biz bir xil bo'laklarni ko'proq oldik, ` +
-    `lekin butunni qaytadan bo'lmadik. Shuning uchun maxraj ${p.n} ligicha qoladi 🍕`,
+    `lekin butunni qaytadan bo'lmadik. Shuning uchun maxraj o'zgarmaydi — ${p.n} bo'lib qoladi 🍕`,
   samples: {
     deep: ["bo'laklar kattaligi o'zgarmaydi, faqat soni ko'payadi", "2/7 ni 3 marta qo'shsak bo'laklar ko'payadi", 'бўлаклар катталиги ўзгармайди'],
     partial: ["pitsa bo'laklarini olamiz", 'кўп марта олдик'],

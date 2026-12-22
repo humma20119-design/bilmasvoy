@@ -11,14 +11,14 @@ export const id = '4.11.1';
 export const grade = 4;
 export const module = '4.11';
 export const title = "Maxraji bir xil kasrlarni qo'shish va ayirish";
-export const short = "Maxraji bir xil kasrlar ±";
+export const short = "Kasrlarni qo'shish va ayirish";
 
 /** Dars maqsadlari: dars oxirida o'quvchi nimani biladi va qila oladi. */
 export const goals = [
-  "Maxraji bir xil kasrlarni qo'shadi va ayiradi: amal suratlar bilan bajariladi, maxraj o'zgarmaydi.",
-  "Nega maxraj o'zgarmasligini bo'laklar (pitsa) modeli orqali o'z so'zi bilan tushuntiradi.",
-  "Matnli masalada qaysi amalni bajarish kerakligini aniqlaydi.",
-  "Noma'lum qo'shiluvchi yoki ayriluvchini topadi va natijani rasm bilan tekshiradi.",
+  "Maxraji bir xil kasrlarni qo'shasiz va ayirasiz: suratlarni qo'shasiz yoki ayirasiz, maxraj o'zgarmaydi.",
+  "Nega maxraj o'zgarmasligini pitsa bo'laklari yordamida o'z so'zingiz bilan tushuntirasiz.",
+  "Masalada qo'shish kerakmi yoki ayirish — shuni aniqlaysiz.",
+  "Noma'lum qo'shiluvchi yoki ayriluvchini topasiz va javobni rasm bilan tekshirasiz.",
 ];
 
 /** Bilmasvoyning shu darsdagi o'sish bosqichlari (XP chegaralari engine.LEVELS da). */
@@ -28,7 +28,7 @@ export const titles = [
   'Kasrchi Bilmasvoy',
   'Kasr bilimdoni Bilmasvoy',
   'Kasr ustasi Bilmasvoy',
-  'Bilarmon (sobiq Bilmasvoy)',
+  "Bilarmon (avval Bilmasvoy edi)",
 ];
 
 export const kinds = {
@@ -74,7 +74,7 @@ export const misconceptions = [
     think: (p) => [`Suratlarni qo'shaman: ${p.a} + ${p.b} = ${p.a + p.b}`, `Maxrajlarni ko'paytiraman: ${p.n} × ${p.n} = ${p.n * p.n}`],
     hint: (p) =>
       `Maxraj — bir butun nechta bo'lakka bo'linganini bildiradi. Biz bo'laklarni qo'shdik, lekin butunni qaytadan bo'lmadik. ` +
-      `Demak, maxraj ${p.n} ligicha qoladi.`,
+      `Demak, maxraj o'zgarmaydi — ${p.n} bo'lib qoladi.`,
   },
   {
     id: 'mul_num',
@@ -306,11 +306,10 @@ export const answer = {
   format,
 };
 
-/** To'g'ri javob qabul qilinganda: qisqartirish mumkin bo'lsa, eslatma va qo'shimcha tokenlar. */
+/** To'g'ri javob qabul qilinganda: surat maxrajga teng bo'lsa — bu bitta butun ekanini eslatadi. */
 export function onCorrect(p, ans) {
-  const red = reduce(ans);
-  if (gcd(ans[0], ans[1]) > 1 && red[1] !== 1) {
-    return { note: " Uni qisqartirsa ham bo'lar ekan.", extra: [{ op: '=' }, { frac: red, color: 'right' }] };
+  if (ans[1] > 0 && ans[0] === ans[1]) {
+    return { note: ` Bu hamma bo'laklar — bitta butun: ${ans[0]}/${ans[1]} = 1.`, extra: [{ op: '=' }, { frac: [1, 1], color: 'right' }] };
   }
   return { note: '', extra: [] };
 }

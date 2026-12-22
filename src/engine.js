@@ -28,7 +28,7 @@ const DEFAULT_TITLES = [
   'Mavzuni tushunayotgan Bilmasvoy',
   'Bilimdon Bilmasvoy',
   'Usta Bilmasvoy',
-  'Bilarmon (sobiq Bilmasvoy)',
+  "Bilarmon (avval Bilmasvoy edi)",
 ];
 
 const STAT_KEYS = ['rounds', 'spotted', 'missed', 'falseAlarm', 'confirmed', 'fixedFirst', 'fixedLater', 'trustTrap', 'explained', 'reviewsCaught'];
@@ -327,7 +327,7 @@ function onLessonPick(s, say, value) {
   s.roundNo++;
   const goals = L.goals.map((g) => `• ${g}`).join('\n');
   say(
-    `Bugun darsda <b>"${L.title}"</b> mavzusini o'tdik 📖\n\n🎯 <b>Dars oxirida siz:</b>\n${goals}\n\n` +
+    `Bugun darsda <b>"${L.title}"</b> mavzusini o'rganamiz 📖\n\n🎯 <b>Dars oxirida siz:</b>\n${goals}\n\n` +
       `Men misollarni yechdim, lekin to'g'ri yechdimmi — bilmayman 😅 Tekshirib berasizmi? Xato qilsam, qayerda adashganimni tushuntiring.`,
     [[btn("Ha, o'rgataman! 💪", s, 'go')]],
   );
@@ -750,13 +750,13 @@ function report(s) {
     '📊 <b>Sizning natijalaringiz</b>',
     `📘 Mavzu: ${L.title} (${L.grade}-sinf)`,
     '',
-    `Oxirigacha o'tilgan darslar: ${st.rounds}`,
-    judged ? `Xatoni darhol topdingiz: ${st.spotted}/${judged}` : null,
-    st.missed ? `Xatoga qo'shilib ketdingiz: ${st.missed} marta` : null,
-    `To'g'ri javobni birinchi urinishda yozdingiz: ${st.fixedFirst}`,
-    whyTotal ? `"Nega?" savoliga chuqur javob: ${st.why.deep}/${whyTotal}` : null,
+    `Oxirigacha yechilgan misollar: ${st.rounds} ta`,
+    judged ? `Xatoni darhol topdingiz: ${judged} ta misoldan ${st.spotted} tasida` : null,
+    st.missed ? `Xato yechimni "to'g'ri" deb qo'ydingiz: ${st.missed} marta` : null,
+    `To'g'ri javobni birinchi urinishda yozdingiz: ${st.fixedFirst} marta`,
+    whyTotal ? `"Nega?" savoliga to'liq javob berdingiz: ${whyTotal} tadan ${st.why.deep} tasida` : null,
     st.explained ? `O'z so'zlaringiz bilan tushuntirdingiz: ${st.explained} marta ✍️` : null,
-    st.reviewsCaught ? `Avval adashgan xatoni keyin topdingiz: ${st.reviewsCaught} marta 🎯` : null,
+    st.reviewsCaught ? `Ilgari qilgan xatoingizni endi o'zingiz topdingiz: ${st.reviewsCaught} marta 🎯` : null,
     '',
     `Misollar qiyinligi: ${adaptive.params(pr, L).label}`,
     `Bilmasvoy: ${persona.face(s.mood)} ${levelTitle(L, pr.level)} · ⭐ ${pr.xp}`,
@@ -764,7 +764,7 @@ function report(s) {
     s.days >= 2 ? `🔥 ${s.days} kun ketma-ket` : null,
   ].filter((x) => x !== null);
   if (st.trustTrap) {
-    lines.push('', `🧠 Bilmasvoy "100% ishonaman" deganda unga ${st.trustTrap} marta ishonib qoldingiz. Esda tuting: ishonch bilan aytilgan gap ham xato bo'lishi mumkin — doim tekshiring!`);
+    lines.push('', `🧠 Bilmasvoy "aniq ishonaman" deganda unga ${st.trustTrap} marta ishonib qoldingiz. Esda tuting: ishonch bilan aytilgan gap ham xato bo'lishi mumkin — doim tekshiring!`);
   }
   const top = Object.entries(st.own).sort((a, b) => b[1] - a[1])[0];
   if (top) {
@@ -774,14 +774,14 @@ function report(s) {
   return lines.join('\n');
 }
 
-/** Keyingi darajagacha qolgan yo'l: 🟩🟩🟩⬜⬜ 60% */
+/** Keyingi darajagacha qolgan yo'l: 🟩🟩🟩⬜⬜ (yana 20 ball) */
 function progressLine(pr) {
   const cur = LEVELS[pr.level];
   const next = LEVELS[pr.level + 1];
   if (!next) return 'Eng yuqori daraja: 🏆';
   const part = Math.max(0, Math.min(1, (pr.xp - cur.xp) / (next.xp - cur.xp)));
   const filled = Math.round(part * 8);
-  return `Keyingi darajagacha: ${'🟩'.repeat(filled)}${'⬜'.repeat(8 - filled)} ${Math.round(part * 100)}%`;
+  return `Keyingi darajagacha: ${'🟩'.repeat(filled)}${'⬜'.repeat(8 - filled)} (yana ${next.xp - pr.xp} ⭐)`;
 }
 
 function help() {

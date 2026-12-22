@@ -36,6 +36,16 @@ export function pretty([num, den]) {
 }
 
 /**
+ * Matndagi oddiy kasrlarni ("3/4", "2 3/4") Telegram'da ustma-ust ko'rinadigan shaklga keltiradi: ³⁄₄.
+ * Chatda haqiqiy ustma-ust kasr yozib bo'lmaydi — bu eng yaqin ko'rinish. Mini App o'zi ustma-ust chizadi.
+ */
+export function prettyText(text) {
+  if (typeof text !== 'string') return text;
+  const map = (n, set) => String(n).replace(/\d/g, (d) => set[d]);
+  return text.replace(/(^|[^\d/])(\d{1,4})\/(\d{1,4})(?![\d/])/g, (_, pre, a, b) => `${pre}${map(a, SUP)}⁄${map(b, SUB)}`);
+}
+
+/**
  * O'quvchi yozgan javobni o'qiydi: "3/4", "3 / 4", "3:4", "1", "0".
  * Tushunib bo'lmasa null qaytaradi.
  */

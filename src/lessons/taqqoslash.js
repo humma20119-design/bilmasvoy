@@ -15,10 +15,10 @@ export const title = 'Kasrlarni taqqoslash';
 export const short = 'Kasrlarni taqqoslash';
 
 export const goals = [
-  "Maxrajlari bir xil kasrlarni taqqoslaydi: surati katta kasr katta.",
-  "Suratlari bir xil kasrlarni taqqoslaydi: maxraji katta kasr kichik, chunki bo'laklar maydaroq.",
-  "Kasrni 1 bilan taqqoslaydi: to'g'ri kasr 1 dan kichik, noto'g'ri kasr 1 dan katta yoki unga teng.",
-  "Har xil kasrlarni ½ orqali taqqoslaydi va javobni pitsalar bilan tekshiradi.",
+  "Maxrajlari bir xil kasrlarni taqqoslaysiz: surati katta kasr katta.",
+  "Suratlari bir xil kasrlarni taqqoslaysiz: maxraji katta kasr kichik, chunki uning bo'laklari maydaroq.",
+  "Kasrni 1 bilan taqqoslaysiz: surat maxrajdan kichik bo'lsa — kasr 1 dan kichik, teng bo'lsa — 1 ga teng, katta bo'lsa — 1 dan katta.",
+  "Har xil kasrlarni yarim (1/2) bilan solishtirib taqqoslaysiz va pitsa rasmida tekshirasiz.",
 ];
 
 export const titles = [
@@ -27,10 +27,10 @@ export const titles = [
   'Solishtiradigan Bilmasvoy',
   'Taqqoslash bilimdoni Bilmasvoy',
   'Taqqoslash ustasi Bilmasvoy',
-  'Bilarmon (sobiq Bilmasvoy)',
+  "Bilarmon (avval Bilmasvoy edi)",
 ];
 
-export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: '½ orqali taqqoslash' };
+export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: 'Yarim bilan solishtirish' };
 
 export const levels = {
   1: { maxN: 8, improper: false, pCorrect: 0.2, kinds: { mashq: 1 } },
@@ -120,7 +120,7 @@ export const misconceptions = [
     result: () => [1, 1],
     where: 'Kasr 1 dan katta deb o\'yladim',
     think: (p) => [`${p.a}/${p.n} da ikkita son bor — ${p.n} katta son`, `Demak, kasr 1 dan katta`],
-    hint: (p) => `Kasrning qiymati suratning maxrajdan qanchalik kichik yoki katta ekaniga bog'liq: 1 = ${p.n}/${p.n}. ${p.a}/${p.n} da ${p.a} < ${p.n}, demak kasr 1 dan kichik.`,
+    hint: (p) => `Bitta butun — bu ${p.n}/${p.n}. ${p.a}/${p.n} da surat maxrajdan kichik (${p.a} &lt; ${p.n}) — demak, butun pitsa uchun bo'laklar yetmaydi, kasr 1 dan kichik.`,
   },
   // --- ½ orqali (nostandart)
   {
@@ -131,10 +131,10 @@ export const misconceptions = [
     op: 'half',
     result: (p) => sgn(p.m - p.b - (p.n - p.a)),
     where: 'Surat va maxraj farqiga qaradim',
-    think: (p) => [`${p.a}/${p.n} ga butungacha ${p.n - p.a} bo'lak yetmaydi`, `${p.b}/${p.m} ga — ${p.m - p.b} bo'lak; kami katta`],
+    think: (p) => [`${p.a}/${p.n} ga butungacha ${p.n - p.a} bo'lak yetmaydi`, `${p.b}/${p.m} ga — ${p.m - p.b} bo'lak; kamroq yetmagani katta`],
     hint: (p) =>
       `Yetishmayotgan bo'laklar soni emas, ularning kattaligi ham muhim: ${pretty([1, p.n])} va ${pretty([1, p.m])} har xil. ` +
-      `½ bilan solishtiring: ${p.a}/${p.n} — ${halfWord(p.a, p.n)}, ${p.b}/${p.m} — ${halfWord(p.b, p.m)}.`,
+      `Yarim (1/2) bilan solishtiring: ${p.a}/${p.n} — ${halfWord(p.a, p.n)}, ${p.b}/${p.m} — ${halfWord(p.b, p.m)}.`,
   },
   {
     id: 'h_den',
@@ -143,7 +143,7 @@ export const misconceptions = [
     result: (p) => sgn(p.n - p.m),
     where: 'Maxraj katta — kasr katta dedim',
     think: (p) => [`Maxrajlar: ${p.n} va ${p.m}`, `Maxraji katta kasr katta`],
-    hint: (p) => `Maxraj katta bo'lsa, bo'laklar maydaroq bo'ladi. ½ bilan solishtiring: ${p.a}/${p.n} — ${halfWord(p.a, p.n)}, ${p.b}/${p.m} — ${halfWord(p.b, p.m)}.`,
+    hint: (p) => `Maxraj katta bo'lsa, bo'laklar maydaroq bo'ladi. Yarim (1/2) bilan solishtiring: ${p.a}/${p.n} — ${halfWord(p.a, p.n)}, ${p.b}/${p.m} — ${halfWord(p.b, p.m)}.`,
   },
   {
     id: 'h_eq',
@@ -152,7 +152,7 @@ export const misconceptions = [
     result: () => [0, 1],
     where: '1 dan kichik — demak teng dedim',
     think: () => ['Ikkalasi ham 1 dan kichik', 'Demak, ular teng'],
-    hint: (p) => `1 dan kichik kasrlar ko'p va ular har xil. ½ bilan solishtiring: ${p.a}/${p.n} — ${halfWord(p.a, p.n)}, ${p.b}/${p.m} — ${halfWord(p.b, p.m)}.`,
+    hint: (p) => `1 dan kichik kasrlar ko'p va ular har xil. Yarim (1/2) bilan solishtiring: ${p.a}/${p.n} — ${halfWord(p.a, p.n)}, ${p.b}/${p.m} — ${halfWord(p.b, p.m)}.`,
   },
 ];
 
@@ -266,7 +266,7 @@ export function picture(p) {
 
 /** Maslahat: ½ orqali taqqoslashda — so'z bilan; boshqalarida pitsalarning o'zi yordam beradi. */
 export function pictureHint(p) {
-  if (p.kind === 'nostandart') return `½ bilan solishtirib ko'ring: ${pretty(F1(p))} yarim pitsadan ko'pmi yoki kammi? ${pretty(F2(p))}-chi?`;
+  if (p.kind === 'nostandart') return `Yarim (1/2) bilan solishtirib ko'ring: ${pretty(F1(p))} yarim pitsadan ko'pmi yoki kammi? ${pretty(F2(p))}-chi?`;
   return picture(p);
 }
 
@@ -280,7 +280,7 @@ export function genericHint(p) {
   if (p.op === 'sameDen') return "Maxrajlar bir xil bo'lsa, surati katta kasr katta.";
   if (p.op === 'sameNum') return "Suratlar bir xil bo'lsa, maxraji kichik kasr katta — uning bo'laklari kattaroq.";
   if (p.op === 'vsOne') return 'Kasrni 1 bilan solishtirish uchun surat va maxrajni solishtiramiz.';
-  return "Maxrajlar ham, suratlar ham har xil bo'lsa, kasrlarni ½ bilan solishtiramiz.";
+  return "Maxrajlar ham, suratlar ham har xil bo'lsa, kasrlarni yarim (1/2) bilan solishtiramiz.";
 }
 
 // ------------------------------------------------------------------ "Nega?" bosqichi

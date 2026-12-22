@@ -282,6 +282,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .note .think { color: var(--pencil); font-size: 19px; border-left: 3px dotted var(--pencil); padding-left: 10px; margin: 6px 0 10px; }
 .ink .w { opacity: 0; animation: ink .26s ease-out forwards; animation-delay: calc(var(--i) * var(--step, 30ms)); }
 
+/* Matn ichidagi ustma-ust kasrlar (Bilmasvoy yozuvida, tugmalarda, natijalarda) */
+.ifr {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  vertical-align: middle; line-height: 1; margin: 0 .12em; font-size: .86em; font-weight: 700;
+}
+.ifr-n, .ifr-d { display: block; padding: 0 .14em; }
+.ifr-n { border-bottom: .09em solid currentColor; padding-bottom: .08em; }
+.ifr-d { padding-top: .1em; }
+.imix { white-space: nowrap; display: inline-flex; align-items: center; }
+.note .ifr { font-size: .9em; }
+.btn .ifr, .verdict .ifr, .stat .ifr, .tip .ifr { font-size: .82em; }
+.option { line-height: 1.5; }
+
 /* O'quvchi belgilari — qizil ruchka */
 .mark {
   font-family: var(--hand); font-weight: 700; color: var(--red);

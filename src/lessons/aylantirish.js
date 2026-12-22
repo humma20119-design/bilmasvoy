@@ -17,10 +17,10 @@ export const title = "Noto'g'ri kasr va aralash son";
 export const short = "Noto'g'ri kasr ↔ aralash son";
 
 export const goals = [
-  "To'g'ri va noto'g'ri kasrni farqlaydi: surat maxrajdan kichik bo'lsa — to'g'ri, katta yoki teng bo'lsa — noto'g'ri kasr.",
-  "Noto'g'ri kasrdan butun qismni ajratadi: suratni maxrajga bo'ladi, bo'linma — butun qism, qoldiq — yangi surat.",
-  "Aralash sonni noto'g'ri kasrga aylantiradi: butunni maxrajga ko'paytirib, suratni qo'shadi.",
-  "Nega har n ta bo'lak bitta butun bo'lishini pitsalar orqali tushuntiradi.",
+  "To'g'ri va noto'g'ri kasrni ajratasiz: surat maxrajdan kichik bo'lsa — to'g'ri kasr, teng yoki katta bo'lsa — noto'g'ri kasr.",
+  "Noto'g'ri kasrdan butunlarni ajratasiz: suratni maxrajga bo'lasiz; bo'linma — butunlar soni, qoldiq — yangi surat.",
+  "Aralash sonni noto'g'ri kasrga aylantirasiz: butunni maxrajga ko'paytirib, suratni qo'shasiz.",
+  "Nega bo'laklar ko'p bo'lsa, ulardan butun pitsalar yig'ilishini pitsa rasmida tushuntirasiz.",
 ];
 
 export const titles = [
@@ -29,7 +29,7 @@ export const titles = [
   'Butun ajratadigan Bilmasvoy',
   'Aralash son bilimdoni Bilmasvoy',
   'Aralash son ustasi Bilmasvoy',
-  'Bilarmon (sobiq Bilmasvoy)',
+  "Bilarmon (avval Bilmasvoy edi)",
 ];
 
 export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: "Noma'lum sonni topish" };
@@ -78,7 +78,7 @@ export const misconceptions = [
     where: "Suratni o'zgartirmay qoldirdim",
     think: (p) => [`${num(p)} : ${p.n} = ${p.w}`, `Suratni o'zgartirmayman: ${num(p)}/${p.n}`],
     hint: (p) =>
-      `${p.w} ta butun pitsa yig'ish uchun ${p.w} × ${p.n} = ${p.w * p.n} ta bo'lakni ishlatdik. Ular endi butun ichida — suratdan ayiramiz: ` +
+      `${p.w} ta butun pitsa yig'ish uchun ${p.w} × ${p.n} = ${p.w * p.n} ta bo'lakni ishlatdik. Bu bo'laklar endi butun pitsalarga aylandi — ularni suratdan ayiramiz: ` +
       `${num(p)} − ${p.w * p.n} = ${p.a}.`,
   },
   {
@@ -263,11 +263,11 @@ export const answer = {
     const mixedWritten = ans.length === 4 && ans[2] > 0;
     if (r.op === 'toMixed') {
       if (ans[1] === 1 || (mixedWritten && ans[3] < ans[1])) return null;
-      if (mixedWritten) return `Qiymati to'g'ri 👍 Lekin kasr qismi ${ans[3]}/${ans[1]} hali ham noto'g'ri kasr — undan yana butun ajratsa bo'ladi. Qaytadan yozib ko'ring 🙂`;
-      return `Qiymati to'g'ri 👍 Lekin bu hali ham noto'g'ri kasr. Butun qismini ajratib, <b>aralash son</b> ko'rinishida yozing (masalan: <b>3 2/5</b>) 🙂`;
+      if (mixedWritten) return `Son to'g'ri 👍 Lekin kasr qismi ${ans[3]}/${ans[1]} hali ham noto'g'ri kasr — undan yana butun ajratsa bo'ladi. Qaytadan yozib ko'ring 🙂`;
+      return `Son to'g'ri 👍 Lekin siz uni hali ham noto'g'ri kasr qilib yozdingiz. Butun qismini ajratib, <b>aralash son</b> ko'rinishida yozing (masalan: <b>3 2/5</b>) 🙂`;
     }
-    if (mixedWritten) return `Qiymati to'g'ri 👍 Lekin bu aralash son. <b>Noto'g'ri kasr</b> ko'rinishida yozing (masalan: <b>17/5</b>) 🙂`;
-    if (ans[1] !== r.n) return `Qiymati to'g'ri 👍 Lekin maxrajni o'zgartirmang — u ${r.n} bo'lishi kerak 🙂`;
+    if (mixedWritten) return `Son to'g'ri 👍 Lekin siz uni aralash son qilib yozdingiz. <b>Noto'g'ri kasr</b> ko'rinishida yozing (masalan: <b>17/5</b>) 🙂`;
+    if (ans[1] !== r.n) return `Son to'g'ri 👍 Lekin maxrajni o'zgartirmang — u ${r.n} bo'lishi kerak 🙂`;
     return null;
   },
 };
@@ -348,7 +348,7 @@ export const why = {
   rule: "Qoidani men ham yodlab oldim 😅 Lekin <b>nega</b> shunday? Qoidani unutib qo'ysam, qanday eslayman?\n\nPitsa bo'laklaridan butun pitsa yig'ishni o'ylab ko'ring 🍕",
   bad: "Hmm, bunga ishonmayman 🤨 Rasmga qarang — har bir butun pitsada nechta bo'lak bor?",
   analyze,
-  echo: () => "💡 Demak, siz aytyapsizki: har <b>maxrajcha bo'lak</b> birga — bitta butun pitsa. Shuning uchun bo'laklar ko'p bo'lsa, ulardan butunlar yig'iladi!",
+  echo: () => "💡 Demak, siz aytyapsizki: bitta butun pitsa — bu uning <b>hamma bo'laklari</b> birga (maxrajdagi son qancha bo'lsa, shuncha bo'lak). Shuning uchun bo'laklar ko'p bo'lsa, ulardan butunlar yig'iladi!",
   partial: "To'g'ri yo'ldasiz! 👍 Lekin bitta narsani tushunmadim...",
   ruleText: "Qoidani bilasiz, bu yaxshi 😊 Lekin <b>nega</b> shunday? Pitsa bo'laklaridan butun pitsa yig'ishni o'ylab, yana yozib ko'ring 🍕",
   unknown: "Kechirasiz, tushunolmadim 😅 Boshqacharoq yozib ko'rasizmi? Masalan: bitta butun pitsa nechta bo'lakdan iborat?",
@@ -359,7 +359,7 @@ export const why = {
   ],
   probeRight: 'yes',
   probeOk:
-    "💡 Aha! Har bir butun pitsada maxrajcha bo'lak bor. Shuning uchun bo'laklarni maxrajcha-maxrajcha yig'sak, butun pitsalar chiqadi! Rahmat 🤗",
+    "💡 Aha! Har bir butun pitsada maxrajdagi son qancha bo'lsa, shuncha bo'lak bor. Shuning uchun bo'laklarni shunchadan yig'sak, butun pitsalar chiqadi! Rahmat 🤗",
   probeBad: "Hmm, rasmga qarang 🤔\n\n{picture}\n\nHar bir butun pitsa xuddi shuncha bo'lakka bo'lingan-ku!",
   explainMyself: (p) =>
     `Men shunday tushundim: maxraj ${p.n} — bitta butun pitsa ${p.n} ta bo'lakdan iborat. Har ${p.n} ta bo'lakdan bitta butun yig'iladi: ` +

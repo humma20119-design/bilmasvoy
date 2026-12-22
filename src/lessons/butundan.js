@@ -13,19 +13,19 @@ export const title = 'Birdan va butun sondan kasrni ayirish';
 export const short = 'Butundan kasrni ayirish';
 
 export const goals = [
-  "Birdan va butun sondan kasrni ayiradi: bitta butunni n/n ko'rinishida yozadi (1 = n/n).",
-  "Butun sondan aralash sonni ayiradi va javobni aralash son ko'rinishida yozadi.",
-  "Nega bitta butunni bo'laklarga maydalash kerakligini pitsalar modeli orqali tushuntiradi.",
-  "Matnli masalani yechadi va noma'lum ayriluvchini topadi.",
+  "Birdan va butun sondan kasrni ayirasiz: bitta butunni bo'laklarga maydalab yozasiz (masalan, 1 = 5/5).",
+  "Butun sondan aralash sonni ayirasiz va javobni aralash son qilib yozasiz.",
+  "Nega bitta butunni bo'laklarga maydalash kerakligini pitsa rasmida tushuntirasiz.",
+  "Masalalarni yechasiz va noma'lum ayriluvchini topasiz.",
 ];
 
 export const titles = [
   'Bilmasvoy',
   'Ozgina biladigan Bilmasvoy',
-  'Butunni maydalaydigan Bilmasvoy',
+  "Butundan ayiradigan Bilmasvoy",
   'Ayirish bilimdoni Bilmasvoy',
   'Ayirish ustasi Bilmasvoy',
-  'Bilarmon (sobiq Bilmasvoy)',
+  "Bilarmon (avval Bilmasvoy edi)",
 ];
 
 export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: "Noma'lum ayriluvchini topish" };
@@ -49,7 +49,7 @@ export const misconceptions = [
     id: 'bw_copy',
     kinds: BASIC,
     result: (p) => M.mix(p.W - p.V, p.a, p.n),
-    where: "Kasrni pastga ko'chirib qo'ydim",
+    where: "Kasrni o'zgartirmay yozib qo'ydim",
     think: (p) => [`Butunlar: ${p.W} − ${p.V} = ${p.W - p.V}`, `Kasr qismini o'zgartirmay yozaman: ${p.a}/${p.n}`],
     hint: (p) =>
       `Butundan kasrni <b>ayirish</b> kerak edi, men esa kasrni javobga qo'shib qo'ydim. ` +
