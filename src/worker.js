@@ -25,8 +25,9 @@ export default {
       return new Response('Bad request', { status: 400 });
     }
     try {
-      // APP_URL — Mini App manzili (Vercel). Bo'lmasa, Cloudflare'dagi nusxa ishlatiladi.
-      await processUpdate(update, env, { appUrl: env.APP_URL || `${url.origin}/app/` });
+      // Mini App tugmasi faqat APP_URL berilganda chiqadi (hozircha o'chirilgan:
+      // ba'zi mobil tarmoqlarda workers.dev sahifasi ochilmaydi).
+      await processUpdate(update, env, { appUrl: env.APP_URL || null });
     } catch (err) {
       console.error('update failed', err && err.stack ? err.stack : err);
     }

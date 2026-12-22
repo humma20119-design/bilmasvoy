@@ -114,11 +114,10 @@ jobs:
               {"command": "yordam", "description": "Yordam"}
             ]}' | jq -e '.ok == true'
           curl -sS "$api/setMyDescription" --data-urlencode "description=Bilmasvoy hech narsani bilmaydi — uni siz o'rgatasiz! 🤔 Misollarni tekshiring, xatolarini toping va tushuntiring. (SVU)" | jq -e '.ok == true'
-          # Chat pastidagi menyu tugmasi Mini App'ni ochadi.
+          # Menyu tugmasi oddiy buyruqlar ro'yxatini ko'rsatadi (Mini App hozircha o'chirilgan).
           curl -sS "$api/setChatMenuButton" -H 'content-type: application/json' \
-            -d "{\"menu_button\": {\"type\": \"web_app\", \"text\": \"📓 Daftar\", \"web_app\": {\"url\": \"${URL}/app/\"}}}" | jq -e '.ok == true'
+            -d '{"menu_button": {"type": "commands"}}' | jq -e '.ok == true'
           echo "✅ Bilmasvoy ishga tushdi: $URL"
-          echo "📓 Mini App: $URL/app/"
 
       - name: Mini App'ni Vercel'ga joylash (QUIC muammosi bor tarmoqlar uchun)
         if: steps.check.outputs.ready == 'true' && env.VERCEL_TOKEN != ''
