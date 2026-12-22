@@ -30,7 +30,7 @@ const show = (msgs) => {
   }
 };
 const send = (event) => {
-  const r = handle(state, event, rng);
+  const r = handle(state, { firstName: 'Ali', ...event }, rng);
   state = r.state;
   last = r.messages;
   show(r.messages);
@@ -39,7 +39,11 @@ const send = (event) => {
 send({ type: 'command', name: 'start', firstName: 'Ali' });
 for (let i = 0; i < steps; i++) {
   const withButtons = [...last].reverse().find((m) => m.buttons);
-  if (state.step === 'fix') {
+  if (state.step === 'explain') {
+    const answer = ["chunki bo'laklar kattaligi o'zgarmaydi", 'qoida shunaqa', 'bilmayman', "pitsa bo'laklari qo'shiladi"][Math.floor(student() * 4)];
+    console.log(`\n👦 ${answer}`);
+    send({ type: 'text', text: answer });
+  } else if (state.step === 'fix') {
     const p = state.round;
     const good = topic.correct(p);
     const answer = student() < 0.6 ? format(good) : `${p.a + p.b}/${p.n * 2}`;

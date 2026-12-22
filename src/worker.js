@@ -51,7 +51,7 @@ export async function processUpdate(update, env, deps = {}) {
     const rows = (cq.message.reply_markup && cq.message.reply_markup.inline_keyboard) || [];
     const chosen = rows.flat().find((b) => b.callback_data === cq.data);
     chosenText = chosen ? chosen.text : null;
-    event = { type: 'button', data: cq.data || '' };
+    event = { type: 'button', data: cq.data || '', firstName: cq.from && cq.from.first_name };
   } else if (update.message) {
     const msg = update.message;
     if (msg.chat.type !== 'private') return;
@@ -63,7 +63,7 @@ export async function processUpdate(update, env, deps = {}) {
       const known = ['start', 'yangi', 'natija', 'yordam', 'help'];
       event = { type: 'command', name: known.includes(name) ? (name === 'help' ? 'yordam' : name) : 'yordam', firstName: msg.from && msg.from.first_name };
     } else if (text) {
-      event = { type: 'text', text };
+      event = { type: 'text', text, firstName: msg.from && msg.from.first_name };
     } else {
       await tg('sendMessage', { chat_id: chatId, text: 'Men faqat matn va tugmalarni tushunaman 🙂' });
       return;
@@ -72,6 +72,8 @@ export async function processUpdate(update, env, deps = {}) {
     return;
   }
 
+  // Ism faqat shu javob uchun ishlatiladi; holatga (bazaga) yozilmaydi.
+  event.now = Date.now();
   const prev = await db.load(chatId);
   const { state, messages } = handle(prev || newState(), event);
   await db.save(chatId, state);
@@ -83,7 +85,15 @@ export async function processUpdate(update, env, deps = {}) {
     const keyboard = chosenText ? [[{ text: `👉 ${chosenText}`.slice(0, 64), callback_data: 'noop' }]] : [];
     await tg('editMessageReplyMarkup', { chat_id: chatId, message_id: sourceMessageId, reply_markup: { inline_keyboard: keyboard } }).catch(() => {});
   }
+  const sleep = deps.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  let thinkBudget = 2500; // bitta javobda "yozmoqda..." uchun ko'pi bilan 2,5 soniya
   for (const m of messages) {
+    if (m.think && thinkBudget > 0) {
+      const ms = Math.min(m.think, thinkBudget);
+      thinkBudget -= ms;
+      await tg('sendChatAction', { chat_id: chatId, action: m.image ? 'upload_photo' : 'typing' }).catch(() => {});
+      await sleep(ms);
+    }
     const markup = m.buttons
       ? { inline_keyboard: m.buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) }
       : undefined;

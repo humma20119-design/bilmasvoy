@@ -67,11 +67,34 @@ export function correct(p) {
   return p.op === '+' ? [p.a + p.b, p.n] : [p.a - p.b, p.n];
 }
 
-/** Tasodifiy masala yaratadi. Bilmasvoy taxminan har 4-masalani to'g'ri yechadi. */
-export function generate(rng = Math.random) {
+/**
+ * Tasodifiy masala yaratadi.
+ * opts: { minN, maxN, pCorrect, forceMis } — qiyinlik darajasi va qayta sinaladigan xato.
+ */
+export function generate(rng = Math.random, opts = {}) {
+  const { minN = 3, maxN = 12, pCorrect = 0.25, forceMis = null } = opts;
   const int = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
-  const op = rng() < 0.6 ? '+' : '-';
-  const n = int(3, 12);
+  const forced = forceMis ? findMisconception(forceMis) : null;
+  const op = forced ? forced.op : rng() < 0.6 ? '+' : '-';
+  // Xato tasavvur shartiga mos masala chiqquncha urinamiz.
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const p = makeProblem(op, int, minN, maxN);
+    if (forced) {
+      if (forced.when && !forced.when(p)) continue;
+      return { ...p, mis: forced.id, shown: forced.result(p) };
+    }
+    const candidates = misconceptions.filter((m) => m.op === op && (!m.when || m.when(p)));
+    const showCorrect = rng() < pCorrect || candidates.length === 0;
+    if (showCorrect) return { ...p, mis: null, shown: correct(p) };
+    const m = candidates[int(0, candidates.length - 1)];
+    return { ...p, mis: m.id, shown: m.result(p) };
+  }
+  // Juda kam uchraydigan holat: majburiy xatoga mos masala topilmadi — oddiy masala.
+  return generate(rng, { minN, maxN, pCorrect });
+}
+
+function makeProblem(op, int, minN, maxN) {
+  const n = int(Math.max(3, minN), Math.max(minN, maxN));
   let a, b;
   if (op === '+') {
     a = int(1, n - 2);
@@ -80,12 +103,27 @@ export function generate(rng = Math.random) {
     a = int(2, n - 1);
     b = int(1, a - 1);
   }
-  const p = { op, a, b, n };
-  const candidates = misconceptions.filter((m) => m.op === op && (!m.when || m.when(p)));
-  const showCorrect = rng() < 0.25 || candidates.length === 0;
-  if (showCorrect) return { ...p, mis: null, shown: correct(p) };
-  const m = candidates[int(0, candidates.length - 1)];
-  return { ...p, mis: m.id, shown: m.result(p) };
+  return { op, a, b, n };
+}
+
+/** Bilmasvoyning "ovoz chiqarib o'ylashi": yechimini qanday topganini qadamma-qadam aytadi. */
+export function reasoning(p) {
+  const s = p.op === '+' ? '+' : '−';
+  const top = p.op === '+' ? p.a + p.b : p.a - p.b;
+  switch (p.mis) {
+    case 'add_both':
+      return [`Suratlarni qo'shaman: ${p.a} + ${p.b} = ${p.a + p.b}`, `Maxrajlarni ham qo'shaman: ${p.n} + ${p.n} = ${p.n * 2}`];
+    case 'mul_den':
+      return [`Suratlarni qo'shaman: ${p.a} + ${p.b} = ${p.a + p.b}`, `Maxrajlarni ko'paytiraman: ${p.n} × ${p.n} = ${p.n * p.n}`];
+    case 'mul_num':
+      return [`Suratlarni ko'paytiraman: ${p.a} × ${p.b} = ${p.a * p.b}`, `Maxraj: ${p.n}`];
+    case 'sub_both':
+      return [`Suratlarni ayiraman: ${p.a} − ${p.b} = ${p.a - p.b}`, `Maxrajlarni ham ayiraman: ${p.n} − ${p.n} = 0`];
+    case 'add_instead':
+      return [`Suratlar: ${p.a} + ${p.b} = ${p.a + p.b}`, `Maxraj: ${p.n}`];
+    default:
+      return [`Suratlar: ${p.a} ${s} ${p.b} = ${top}`, `Maxraj o'zgarmaydi: ${p.n}`];
+  }
 }
 
 export function findMisconception(misId) {

@@ -6,11 +6,15 @@ Boshqani o'rgatish — eng chuqur o'rganish usuli (protege effekti).
 
 Muallif: **SVU**
 
-## Hozirgi holat (0.1.0)
+## Hozirgi holat (0.2.0)
 
 - Mavzu: maxrajlari bir xil kasrlarni qo'shish va ayirish (4-sinf).
 - Bilmasvoyning 5 xil xato tasavvuri; o'quvchining o'z xatosi ham avtomatik aniqlanadi.
 - Misollar kasrlar ustma-ust turadigan chiroyli rasm bo'lib chiqadi.
+- **Hissiyot va xarakter** (`src/persona.js`): kayfiyat, turli iboralar, vaqtga qarab salom, qaytganda kutib olish, kunlik seriya, qiyinchilikda dalda.
+- **Aqlli moslashish** (`src/adaptive.js`): 3 qiyinlik darajasi; o'quvchi tushgan xato 3 raunddan keyin va 1/3/7/14 kundan so'ng qayta sinaladi.
+- **O'ylayotgandek ko'rinish**: "yozmoqda...", ovoz chiqarib o'ylash, "100% ishonaman" deb xato qilish (ishonch ≠ to'g'rilik).
+- **O'z so'zi bilan tushuntirish** (`src/explain.js`): lotin va kirill matnni kalit so'zlar orqali tahlil qiladi.
 - Daraja va ballar, natijalar (/natija).
 - O'qituvchilar bo'limi (pedagogik simulyator) — keyingi bosqichda.
 - AI ishlatilmaydi: hammasi kod orqali, bepul va 100% aniq.

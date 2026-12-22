@@ -109,10 +109,11 @@ test('eskirgan tugma hech narsani buzmaydi', () => {
   toStudentRound(s);
   const old = s.buttons()[0].data;
   s.click('no'); // yoki 'yes' — qadam o'zgaradi
-  const before = JSON.stringify(s.state);
+  const snap = (st) => JSON.stringify({ ...st, lastSeen: 0 }); // oxirgi kelgan vaqt har doim yangilanadi
+  const before = snap(s.state);
   const msgs = s.send({ type: 'button', data: old });
   assert.match(msgs[0].text, /eskirib qolgan/);
-  assert.equal(JSON.stringify(s.state), before);
+  assert.equal(snap(s.state), before);
 });
 
 test('/natija buyrug\'i va "Davom etamiz" joriy savolni qaytaradi', () => {
@@ -152,6 +153,11 @@ test('2000 qadamlik tasodifiy o\'quvchi: xatosiz, Telegram cheklovlariga mos', (
           assert.ok(new TextEncoder().encode(b.data).length <= 64, 'callback_data <= 64 bayt');
           assert.ok(b.text.length > 0 && b.text.length <= 34, `tugma yozuvi telefonga sig'masligi mumkin: ${b.text}`);
         }
+      }
+      if (s.state.step === 'explain') {
+        const opts = ["bo'laklar kattaligi o'zgarmaydi", 'qoida', 'xyz', "maxrajni ham qo'shamiz", "pitsa bo'laklari"];
+        s.send({ type: 'text', text: opts[Math.floor(pickRng() * opts.length)] });
+        continue;
       }
       if (s.state.step === 'fix') {
         const r = s.state.round;

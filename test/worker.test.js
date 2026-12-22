@@ -26,6 +26,7 @@ function fakes() {
         getImage: async (k) => images.get(k) || null,
         saveImage: async (k, v) => images.set(k, v),
       },
+      sleep: async () => {},
     },
   };
 }
