@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle, newState, levelFor } from '../src/engine.js';
-import * as topic from '../src/topics/kasrlar.js';
+import * as topic from '../src/lessons/kasrlar.js';
 import { format } from '../src/fraction.js';
+
+/** Joriy darsdagi yutuq. */
+const pr = (st) => st.lessons[st.lesson];
 
 function rngFrom(seed) {
   let a = seed >>> 0;
@@ -34,6 +37,10 @@ function session(seed = 1) {
 function toStudentRound(s) {
   s.send({ type: 'command', name: 'start', firstName: 'Ali' });
   s.click('student');
+  // Mavzu tanlash: 4-sinf → "Kasrlar bilan amallar" → birinchi dars.
+  s.click('g4');
+  s.click('m4.11');
+  s.click('l4.11.1');
   s.click('go');
   assert.equal(s.state.step, 'judge');
 }
@@ -53,11 +60,11 @@ test("o'quvchi to'liq raundni to'g'ri o'tadi", () => {
     assert.equal(s.state.step, 'why');
     s.click('deep');
     assert.equal(s.state.step, 'done');
-    assert.equal(s.state.stats.rounds, 1);
-    assert.equal(s.state.stats.spotted, 1);
-    assert.equal(s.state.stats.fixedFirst, 1);
-    assert.equal(s.state.stats.why.deep, 1);
-    assert.equal(s.state.xp, 30);
+    assert.equal(pr(s.state).stats.rounds, 1);
+    assert.equal(pr(s.state).stats.spotted, 1);
+    assert.equal(pr(s.state).stats.fixedFirst, 1);
+    assert.equal(pr(s.state).stats.why.deep, 1);
+    assert.equal(pr(s.state).xp, 30);
     return;
   }
   assert.fail('xato raund topilmadi');
@@ -71,14 +78,14 @@ test("o'quvchi Bilmasvoyning xatosiga qo'shilsa, bu qayd etiladi va yumshoq tuza
     if (r.mis === null) continue;
     s.click('yes');
     assert.equal(s.state.step, 'recheck');
-    assert.equal(s.state.stats.missed, 1);
-    assert.equal(s.state.stats.own[r.mis], 1);
+    assert.equal(pr(s.state).stats.missed, 1);
+    assert.equal(pr(s.state).stats.own[r.mis], 1);
     s.click('yes');
     assert.equal(s.state.step, 'fix');
     // O'quvchi ham xuddi shu xatoni yozadi — diagnoz qilinadi.
     const msgs = s.send({ type: 'text', text: `${r.shown[0]}/${r.shown[1]}` });
     assert.match(msgs[0].text, /siz ham men kabi/);
-    assert.equal(s.state.stats.own[r.mis], 2);
+    assert.equal(pr(s.state).stats.own[r.mis], 2);
     return;
   }
   assert.fail('xato raund topilmadi');
@@ -90,7 +97,7 @@ test("to'g'ri yechimni xato deyish va 3 ta noto'g'ri urinishdan keyin yordam", (
     toStudentRound(s);
     if (s.state.round.mis !== null) continue;
     s.click('no');
-    assert.equal(s.state.stats.falseAlarm, 1);
+    assert.equal(pr(s.state).stats.falseAlarm, 1);
     assert.equal(s.state.step, 'fix');
     s.send({ type: 'text', text: 'bilmadim' });
     assert.equal(s.state.step, 'fix', "tushunarsiz matn urinish hisoblanmaydi");
@@ -170,6 +177,6 @@ test('2000 qadamlik tasodifiy o\'quvchi: xatosiz, Telegram cheklovlariga mos', (
       const b = bs[Math.floor(pickRng() * bs.length)];
       s.send({ type: 'button', data: b.data });
     }
-    assert.ok(s.state.stats.rounds >= 0);
+    assert.ok(!s.state.lesson || pr(s.state).stats.rounds >= 0);
   }
 });

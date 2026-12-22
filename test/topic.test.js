@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, equal, reduce, bar, format } from '../src/fraction.js';
-import * as topic from '../src/topics/kasrlar.js';
+import * as topic from '../src/lessons/kasrlar.js';
 
 function rngFrom(seed) {
   let a = seed;
@@ -36,7 +36,7 @@ test('5000 ta tasodifiy masala: shartlar va xatolar to\'g\'ri', () => {
   let wrongCount = 0;
   const seen = new Set();
   for (let i = 0; i < 5000; i++) {
-    const p = topic.generate(rng);
+    const p = topic.generate(rng, { kinds: { mashq: 1, matnli: 1, nostandart: 1 } });
     assert.ok(p.n >= 3 && p.n <= 12);
     assert.ok(p.a >= 1 && p.b >= 1);
     const right = topic.correct(p);
@@ -51,7 +51,7 @@ test('5000 ta tasodifiy masala: shartlar va xatolar to\'g\'ri', () => {
     const m = topic.findMisconception(p.mis);
     assert.equal(m.op, p.op);
     // Bilmasvoyning xato javobi hech qachon tasodifan to'g'ri bo'lib qolmasin.
-    assert.ok(!(p.shown[1] !== 0 && equal(p.shown, right)), `${topic.expression(p)} = ${p.shown}`);
+    assert.ok(!(p.shown[1] !== 0 && equal(p.shown, right)), `${JSON.stringify(p)}`);
     // O'z xatosini diagnoz qila olishi kerak.
     assert.equal(topic.diagnose(p, p.shown).id, p.mis);
     // "Qayerda adashdim?" — aynan bitta to'g'ri tanlov, matnlar takrorlanmaydi.
@@ -71,8 +71,10 @@ test('to\'g\'ri javob hech bir xato qoidaga mos kelmaydi', () => {
         for (const op of ['+', '-']) {
           if (op === '+' && a + b >= n) continue;
           if (op === '-' && a <= b) continue;
-          const p = { op, a, b, n };
-          assert.equal(topic.diagnose(p, topic.correct(p)), null, `${op} ${a} ${b} ${n}`);
+          for (const kind of ['mashq', 'matnli', 'nostandart']) {
+            const p = { kind, op, a, b, n };
+            assert.equal(topic.diagnose(p, topic.correct(p)), null, `${kind} ${op} ${a} ${b} ${n}`);
+          }
         }
 });
 

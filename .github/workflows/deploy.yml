@@ -109,6 +109,7 @@ jobs:
           curl -sS "$api/setMyCommands" -H 'content-type: application/json' -d '{
             "commands": [
               {"command": "start", "description": "Boshidan boshlash"},
+              {"command": "mavzu", "description": "Sinf va mavzuni tanlash"},
               {"command": "yangi", "description": "Yangi misol"},
               {"command": "natija", "description": "Natijalarim"},
               {"command": "yordam", "description": "Yordam"}

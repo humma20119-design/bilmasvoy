@@ -1,11 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, newState, upgrade } from '../src/engine.js';
-import { analyze, normalize } from '../src/explain.js';
+import { handle, newState, upgrade, newProgress } from '../src/engine.js';
+import { normalize } from '../src/explain.js';
 import * as adaptive from '../src/adaptive.js';
 import * as persona from '../src/persona.js';
-import * as topic from '../src/topics/kasrlar.js';
+import * as topic from '../src/lessons/kasrlar.js';
+import { DEFAULT_LESSON } from '../src/lessons/index.js';
+
+const analyze = topic.why.analyze;
 import { format } from '../src/fraction.js';
+
+/** Joriy darsdagi yutuq. */
+const pr = (st) => st.lessons[st.lesson];
 
 function rngFrom(seed) {
   let a = seed >>> 0;
@@ -37,6 +43,9 @@ function session(seed = 1, now = T0) {
 function toRound(s) {
   s.send({ type: 'command', name: 'start' });
   s.click('student');
+  s.click('g4');
+  s.click('m4.11');
+  s.click('l4.11.1');
   s.click('go');
 }
 
@@ -73,12 +82,12 @@ function toWhy(seed) {
 
 test("o'z so'zi bilan chuqur tushuntirish — bonus va raund tugaydi", () => {
   const s = toWhy(1);
-  const xp = s.state.xp;
+  const xp = pr(s.state).xp;
   const msgs = s.send({ type: 'text', text: "bo'laklar kattaligi o'zgarmaydi, faqat soni ko'payadi" });
   assert.match(msgs[0].text, /siz aytyapsizki/);
   assert.equal(s.state.step, 'done');
-  assert.equal(s.state.stats.explained, 1);
-  assert.equal(s.state.xp, xp + 15);
+  assert.equal(pr(s.state).stats.explained, 1);
+  assert.equal(pr(s.state).xp, xp + 15);
 });
 
 test("qisman tushuntirish — Bilmasvoy aniqlashtiruvchi savol beradi", () => {
@@ -89,7 +98,7 @@ test("qisman tushuntirish — Bilmasvoy aniqlashtiruvchi savol beradi", () => {
   assert.equal(s.state.step, 'probe');
   s.click('no');
   assert.equal(s.state.step, 'done');
-  assert.equal(s.state.stats.explained, 1);
+  assert.equal(pr(s.state).stats.explained, 1);
 });
 
 test("tushunarsiz javoblardan keyin Bilmasvoy o'zi tushuntirib raundni yopadi", () => {
@@ -105,7 +114,7 @@ test("tushunarsiz javoblardan keyin Bilmasvoy o'zi tushuntirib raundni yopadi", 
 // --------------------------------------------------- moslashish
 
 test('daraja: 4 ta ketma-ket muvaffaqiyat — qiyinroq, 3 tadan 2 xato — osonroq', () => {
-  const s = upgrade({});
+  const s = newProgress();
   for (let i = 0; i < 3; i++) assert.equal(adaptive.recordRound(s, true), null);
   assert.equal(adaptive.recordRound(s, true), 'up');
   assert.equal(s.adapt.level, 2);
@@ -121,15 +130,16 @@ test('daraja: 4 ta ketma-ket muvaffaqiyat — qiyinroq, 3 tadan 2 xato — osonr
 test('qiyinlik misollar maxrajiga ta\'sir qiladi', () => {
   const rng = rngFrom(9);
   for (let i = 0; i < 300; i++) {
-    const easy = topic.generate(rng, adaptive.LEVELS[1]);
+    const easy = topic.generate(rng, adaptive.params({ adapt: { level: 1, recent: [] } }, topic));
     assert.ok(easy.n >= 3 && easy.n <= 6, `oson: ${easy.n}`);
-    const hard = topic.generate(rng, adaptive.LEVELS[3]);
+    assert.equal(easy.kind, 'mashq', '1-darajada faqat oddiy misollar');
+    const hard = topic.generate(rng, adaptive.params({ adapt: { level: 3, recent: [] } }, topic));
     assert.ok(hard.n >= 5 && hard.n <= 12, `qiyin: ${hard.n}`);
   }
 });
 
 test("o'quvchi tushgan xato 3 raunddan keyin va ertasi kuni qayta sinaladi", () => {
-  const s = upgrade({});
+  const s = newProgress();
   adaptive.fell(s, 'add_both', T0);
   assert.equal(adaptive.dueReview(s, T0), null);
   s.stats.rounds = 3;
@@ -146,8 +156,8 @@ test('qayta sinov raundida aynan shu xato chiqadi va topilsa maqtaladi', () => {
     const s = session(seed);
     toRound(s);
     const st = s.state;
-    adaptive.fell(st, 'sub_both', T0 - 2 * 86400e3);
-    st.review.sub_both.dueAt = T0 - 1;
+    adaptive.fell(pr(st), 'sub_both', T0 - 2 * 86400e3);
+    pr(st).review.sub_both.dueAt = T0 - 1;
     st.step = 'done';
     s.state = st;
     s.send({ type: 'command', name: 'yangi' });
@@ -156,7 +166,7 @@ test('qayta sinov raundida aynan shu xato chiqadi va topilsa maqtaladi', () => {
     assert.equal(r.review, true);
     const msgs = s.click('no');
     assert.ok(msgs.some((m) => /tuzoqqa tushmadingiz/.test(m.text)));
-    assert.equal(s.state.review.sub_both.box, 1);
+    assert.equal(pr(s.state).review.sub_both.box, 1);
     return;
   }
 });
@@ -185,7 +195,7 @@ test('ishonch bilan aytilgan xatoga ishonsa — hisobotda ogohlantirish', () => 
     const r = s.state.round;
     if (r.mis === null || r.conf !== 'sure') continue;
     s.click('yes');
-    assert.equal(s.state.stats.trustTrap, 1);
+    assert.equal(pr(s.state).stats.trustTrap, 1);
     const msgs = s.send({ type: 'command', name: 'natija' });
     assert.match(msgs[0].text, /ishonch bilan aytilgan gap ham xato/);
     return;
@@ -229,8 +239,12 @@ test('eski (1-versiya) holat xatosiz yangilanadi', () => {
     stats: { rounds: 3, spotted: 2, missed: 1, falseAlarm: 0, confirmed: 1, fixedFirst: 2, fixedLater: 0, why: { deep: 1, rule: 1, bad: 0 }, own: { add_both: 1 } },
   };
   const r = handle(old, { type: 'button', data: '7:done:next', now: T0 }, rngFrom(1));
-  assert.equal(r.state.v, 2);
-  assert.equal(r.state.xp, 40);
+  assert.equal(r.state.v, 3);
+  assert.equal(r.state.lesson, DEFAULT_LESSON, "eski yutuqlar kasrlar darsiga o'tadi");
+  assert.equal(pr(r.state).xp, 40);
+  assert.equal(pr(r.state).stats.rounds, 3);
+  assert.equal(pr(r.state).stats.own.add_both, 1);
   assert.equal(r.state.step, 'judge');
-  assert.equal(r.state.adapt.level, 1);
+  assert.equal(pr(r.state).adapt.level, 1);
+  assert.equal(r.state.xp, undefined, "ildizda eski maydonlar qolmaydi");
 });

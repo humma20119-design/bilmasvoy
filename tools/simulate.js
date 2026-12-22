@@ -1,8 +1,8 @@
 // Telegram'siz sinash: node tools/simulate.js [seed] [qadamlar]
 // Tasodifiy "o'quvchi" tugmalarni bosadi va javob yozadi, suhbat ekranga chiqadi.
 
-import { handle } from '../src/engine.js';
-import * as topic from '../src/topics/kasrlar.js';
+import { handle, currentProgress } from '../src/engine.js';
+import { getLesson } from '../src/lessons/index.js';
 import { format, stack } from '../src/fraction.js';
 
 function mulberry32(a) {
@@ -45,7 +45,7 @@ for (let i = 0; i < steps; i++) {
     send({ type: 'text', text: answer });
   } else if (state.step === 'fix') {
     const p = state.round;
-    const good = topic.correct(p);
+    const good = getLesson(state.lesson).correct(p);
     const answer = student() < 0.6 ? format(good) : `${p.a + p.b}/${p.n * 2}`;
     console.log(`\n👦 ${answer}`);
     send({ type: 'text', text: answer });
@@ -56,4 +56,5 @@ for (let i = 0; i < steps; i++) {
     send({ type: 'button', data: b.data });
   } else break;
 }
-console.log('\n--- holat:', JSON.stringify({ xp: state.xp, level: state.level, stats: state.stats }));
+const pr = currentProgress(state);
+console.log('\n--- holat:', JSON.stringify({ lesson: state.lesson, xp: pr?.xp, level: pr?.level, stats: pr?.stats }));

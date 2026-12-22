@@ -6,10 +6,16 @@ Boshqani o'rgatish — eng chuqur o'rganish usuli (protege effekti).
 
 Muallif: **SVU**
 
-## Hozirgi holat (0.3.0)
+## Hozirgi holat (0.4.0)
 
-- Mavzu: maxrajlari bir xil kasrlarni qo'shish va ayirish (4-sinf).
-- Bilmasvoyning 5 xil xato tasavvuri; o'quvchining o'z xatosi ham avtomatik aniqlanadi.
+- **O'quv rejasi** (`src/curriculum.js`): 4–11-sinf matematikasi, 85 ta modul — rasmiy darsliklar mundarijasi bo'yicha.
+  O'quvchi /mavzu orqali sinf → modul → darsni tanlaydi; ✅ — tayyor, ⏳ — tayyorlanmoqda.
+- **Dars shabloni** (`src/lessons/`): har bir dars alohida fayl; engine mavzudan mustaqil.
+  Har bir darsdagi yutuqlar (ball, daraja, xatolar, takrorlash) alohida saqlanadi.
+- **8 bandli standart** (`test/standard.test.js`): maqsad, "nega?" bosqichi, xatolar bazasi, 3 daraja masala,
+  o'z so'zi bilan tushuntirish, ko'rgazma, takrorlash va avtomatik testlar. Standartdan o'tmagan dars botga qo'shilmaydi.
+- Tayyor dars: 4-sinf, "Maxraji bir xil kasrlarni qo'shish va ayirish" — oddiy misol, matnli masala va
+  noma'lum kasrni topish; 12 ta xato tasavvur; o'quvchining o'z xatosi ham avtomatik aniqlanadi.
 - Misollar "Bilmasvoyning daftari" rasmi bo'lib chiqadi: katakli varaq, qo'lyozma kasrlar, pitsalar, "N-misol" va kayfiyatdagi yuz (`src/render.js`, `src/decorate.js`).
 - Chat bezaklari: rangli tugmalar, 🎉/🔥 effektlar, o'quvchi javobiga 👏/🤓/🤔 reaksiya, o'ylash iqtibos blokida.
 - **Hissiyot va xarakter** (`src/persona.js`): kayfiyat, turli iboralar, vaqtga qarab salom, qaytganda kutib olish, kunlik seriya, qiyinchilikda dalda.
@@ -29,7 +35,8 @@ shaxsiy ma'lumotlar saqlanmaydi. Bot faqat shaxsiy chatlarda ishlaydi.
 
 | Fayl | Vazifasi |
 |---|---|
-| `src/topics/kasrlar.js` | Mavzu: masalalar, xato tasavvurlar, tushuntirishlar |
+| `src/curriculum.js` | 4–11-sinf o'quv rejasi: sinflar, modullar, tayyor darslar |
+| `src/lessons/` | Darslar: masalalar, xato tasavvurlar, rasmlar, "nega?" savoli (namuna: `kasrlar.js`) |
 | `src/engine.js` | Suhbat mantig'i (Telegram'ga bog'liq emas) |
 | `src/worker.js` | Cloudflare Worker: Telegram webhook va D1 bazasi |
 | `src/render.js` | Misollarni darslikdagidek PNG rasm qilib chizadi |
@@ -37,7 +44,8 @@ shaxsiy ma'lumotlar saqlanmaydi. Bot faqat shaxsiy chatlarda ishlaydi.
 | `test/` | Avtomatik testlar (`npm test`) |
 | `tools/simulate.js` | Telegram'siz sinash: `node tools/simulate.js 1 30` |
 
-Yangi mavzu qo'shish uchun `src/topics/kasrlar.js` tuzilishini nusxalang.
+Yangi dars qo'shish: `src/lessons/kasrlar.js` tuzilishini nusxalang, `src/lessons/index.js` va
+`src/curriculum.js` dagi moduliga qo'shing — `npm test` standartni avtomatik tekshiradi.
 
 ## Joylash (deploy)
 

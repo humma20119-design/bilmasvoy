@@ -1,5 +1,6 @@
 // O'quvchining o'z so'zlari bilan yozgan tushuntirishini kalit so'zlar orqali tahlil qiladi.
 // Lotin va kirill yozuvi, turli tutuq belgilari (' ‘ ’ ʻ ʼ `) va xatolar bilan yozilgan so'zlar qo'llab-quvvatlanadi.
+// Har bir dars o'z kalit so'zlarini makeAnalyzer() orqali beradi.
 
 const CYR = {
   а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k',
@@ -17,34 +18,27 @@ export function normalize(text) {
     .trim();
 }
 
-const PIECE = /bolak|bolag|qism|parcha|tilim|ulush/;
-const SIZE = /kattalig|katta(lashm|bolm)|olcham|hajm|bir xil|teng|ozgarma|kichray|kichik bolm|ozi ozgar/;
-const COUNT = /soni|sonin|nechta|sanog|qoshamiz|qoshiladi|ayiramiz|ayriladi|olinadi|olib tashla|qoshdik|ayirdik/;
-const DENOM_MEANING = /maxraj.{0,40}(bolin|nechta|butun)|butun.{0,30}(bolin|bolak)|nechta bolakka/;
-const ANALOGY = /pitsa|pizza|olma|non|tort|shokolad|qovun|tarvuz|piroq|lagmon/;
-const RULE = /qoida|shunday|shunaqa|doim|yodla|kitobda|aytgan/;
-const WRONG = /katta son|qiyin|maxrajni ham qosh|maxrajlar(ni)? ham qosh|maxrajlar qoshiladi|maxrajni ham ayir/;
-
 /**
- * Tushuntirish sifatini aniqlaydi:
- *   'deep'    — sababni tushungan (bo'lak kattaligi o'zgarmaydi / maxraj nimani bildirishi)
- *   'partial' — bo'laklar haqida gapirgan, lekin kattalik haqida aytmagan
- *   'rule'    — faqat qoidani takrorlagan
- *   'wrong'   — noto'g'ri tasavvur
- *   'unknown' — tushunib bo'lmadi
+ * Dars uchun tushuntirish tahlilchisini yasaydi.
+ * p: {
+ *   wrong: RegExp            — noto'g'ri tasavvur belgilari (birinchi tekshiriladi),
+ *   deep:  (has, t) => bool  — sababni tushungan (has — nomlangan belgilar),
+ *   partial: [nomlar]        — shu belgilardan biri bo'lsa, qisman tushungan,
+ *   rule:  RegExp            — faqat qoidani takrorlagan,
+ *   marks: { nom: RegExp }   — belgilar.
+ * }
+ * Natija: 'deep' | 'partial' | 'rule' | 'wrong' | 'unknown'.
  */
-export function analyze(text) {
-  const t = normalize(text);
-  if (t.replace(/[^a-z]/g, '').length < 4) return 'unknown';
-  if (WRONG.test(t)) return 'wrong';
-  const piece = PIECE.test(t);
-  const size = SIZE.test(t);
-  const count = COUNT.test(t);
-  const analogy = ANALOGY.test(t);
-  if (DENOM_MEANING.test(t)) return 'deep';
-  if (piece && size) return 'deep';
-  if (analogy && size) return 'deep';
-  if (piece || count || analogy) return 'partial';
-  if (RULE.test(t) || /maxraj.{0,20}ozgarma/.test(t)) return 'rule';
-  return 'unknown';
+export function makeAnalyzer(p) {
+  return function analyze(text) {
+    const t = normalize(text);
+    if (t.replace(/[^a-z]/g, '').length < 4) return 'unknown';
+    if (p.wrong.test(t)) return 'wrong';
+    const has = {};
+    for (const [k, re] of Object.entries(p.marks)) has[k] = re.test(t);
+    if (p.deep(has, t)) return 'deep';
+    if (p.partial.some((k) => has[k])) return 'partial';
+    if (p.rule.test(t)) return 'rule';
+    return 'unknown';
+  };
 }

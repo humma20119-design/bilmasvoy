@@ -2,7 +2,7 @@
 // katakli varaq, qizil hoshiya, qo'lyozma kasrlar, pitsalar va Bilmasvoyning yuzi.
 //
 // spec:
-//   { eq?: tokens, pies?: { a, b, n, op, result: bool }, label?: '3-misol', mood?: -2..3 }
+//   { eq?: tokens, pies?: { a, b, n, op, result: bool, hideB?: bool }, label?: '3-misol', mood?: -2..3 }
 //   (eski format: faqat tokens massivi — { eq: tokens } deb qabul qilinadi)
 // tokens:
 //   { frac: [surat, maxraj], color? }  — kasr (maxraj 1 bo'lsa butun son)
@@ -320,7 +320,8 @@ export function draw(input) {
     const cy = topH + eqH + PIE_R + 8;
     let x = LEFT + PIE_R + 4;
     const res = p.op === '+' ? p.a + p.b : p.a - p.b;
-    const items = [[p.a, SLICE_A], [p.op === '+' ? '+' : '−'], [p.b, SLICE_B]];
+    // hideB — noma'lum hadli masalada javobni oshkor qilmaslik uchun ikkinchi pitsa bo'sh chiziladi.
+    const items = [[p.a, SLICE_A], [p.op === '+' ? '+' : '−'], [p.hideB ? 0 : p.b, SLICE_B]];
     if (p.result) items.push(['='], [res, COLORS.right]);
     for (const it of items) {
       if (it.length === 2) {

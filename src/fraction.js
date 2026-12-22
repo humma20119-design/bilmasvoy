@@ -25,6 +25,16 @@ export function format([num, den]) {
   return `${num}/${den}`;
 }
 
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const SUB = '₀₁₂₃₄₅₆₇₈₉';
+
+/** Matn ichida chiroyli kasr: [3, 8] → ³⁄₈ (Telegram matnida ustma-ust ko'rinishga eng yaqini). */
+export function pretty([num, den]) {
+  if (den === 1) return String(num);
+  const map = (n, set) => String(n).replace(/\d/g, (d) => set[d]);
+  return `${map(num, SUP)}⁄${map(den, SUB)}`;
+}
+
 /**
  * O'quvchi yozgan javobni o'qiydi: "3/4", "3 / 4", "3:4", "1", "0".
  * Tushunib bo'lmasa null qaytaradi.

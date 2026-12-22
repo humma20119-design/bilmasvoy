@@ -54,10 +54,11 @@ test('Mini App va chat bir xil holatdan foydalanadi', async () => {
   const store = memStore();
   // Mini App'da o'quvchi rolini tanlab, misolni boshlaydi.
   let data = await (await call({ initData: initData(), event: { type: 'resume' } }, store)).json();
-  const student = data.messages[0].buttons.flat().find((b) => b.data.endsWith(':student'));
-  data = await (await call({ initData: initData(), event: { type: 'button', data: student.data } }, store)).json();
-  const go = data.messages.at(-1).buttons.flat()[0];
-  data = await (await call({ initData: initData(), event: { type: 'button', data: go.data } }, store)).json();
+  for (const value of ['student', 'g4', 'm4.11', 'l4.11.1', 'go']) {
+    const b = data.messages.flatMap((m) => (m.buttons || []).flat()).find((x) => x.data.endsWith(':' + value));
+    assert.ok(b, `tugma yo'q: ${value}`);
+    data = await (await call({ initData: initData(), event: { type: 'button', data: b.data } }, store)).json();
+  }
   assert.equal(data.state.step, 'judge');
   const roundInApp = data.state.round;
 

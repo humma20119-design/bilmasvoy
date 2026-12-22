@@ -1,6 +1,6 @@
 // Bilmasvoy Mini App. Bot bilan bir xil "miya" (engine) ishlatiladi; bu fayl faqat ko'rinish uchun.
 
-import { handle, newState, LEVELS, levelFor } from './lib/engine.js';
+import { handle, newState, LEVELS, levelFor, currentProgress } from './lib/engine.js';
 import * as adaptive from './lib/adaptive.js';
 
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -103,7 +103,7 @@ async function play(messages, round) {
       lastRound = round;
       const h = document.createElement('div');
       h.className = 'entry exercise';
-      h.textContent = `${(state.stats?.rounds || 0) + 1}-misol`;
+      h.textContent = `${(currentProgress(state)?.stats.rounds || 0) + 1}-misol`;
       page.append(h);
     }
     page.append(note(m, round));
@@ -390,15 +390,17 @@ function renderTop(prevMood = 0) {
     av.classList.add('shake');
     notify('warning');
   }
-  const lvl = levelFor(state.xp);
-  $('title').textContent = `${lvl + 1}-daraja · qiyinlik ${adaptive.params(state).label}`;
-  $('xp').textContent = `⭐ ${state.xp}`;
+  // Yutuqlar har bir dars uchun alohida; dars tanlanmagan bo'lsa — nol.
+  const pr = currentProgress(state) || { xp: 0, adapt: { level: 1, recent: [] } };
+  const lvl = levelFor(pr.xp);
+  $('title').textContent = `${lvl + 1}-daraja · qiyinlik ${adaptive.params(pr).label}`;
+  $('xp').textContent = `⭐ ${pr.xp}`;
   const streak = $('streak');
   streak.hidden = !(state.days >= 2);
   streak.textContent = `🔥 ${state.days}`;
   const cur = LEVELS[lvl].xp;
   const next = LEVELS[lvl + 1]?.xp;
-  $('progress').style.width = next ? `${Math.round(((state.xp - cur) / (next - cur)) * 100)}%` : '100%';
+  $('progress').style.width = next ? `${Math.round(((pr.xp - cur) / (next - cur)) * 100)}%` : '100%';
 }
 
 /** Bilmasvoy qahramoni — kayfiyatiga qarab yuz ifodasi o'zgaradi. */

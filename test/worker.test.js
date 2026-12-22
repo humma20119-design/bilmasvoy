@@ -112,10 +112,13 @@ test("maxfiy kalit GitHub Actions'dagi sha256sum bilan bir xil", async () => {
 
 async function toFirstProblem(f) {
   await processUpdate(msg('/start'), {}, f.deps);
-  const kb1 = f.calls.at(-1).body.reply_markup.inline_keyboard;
-  await processUpdate({ callback_query: { id: 'a', data: kb1[0][0].callback_data, message: { message_id: 1, chat: { id: 7, type: 'private' }, reply_markup: { inline_keyboard: kb1 } } } }, {}, f.deps);
-  const kb2 = f.calls.at(-1).body.reply_markup.inline_keyboard;
-  await processUpdate({ callback_query: { id: 'b', data: kb2[0][0].callback_data, message: { message_id: 2, chat: { id: 7, type: 'private' }, reply_markup: { inline_keyboard: kb2 } } } }, {}, f.deps);
+  // O'quvchi → 4-sinf → "Kasrlar bilan amallar" → birinchi dars → boshlash.
+  for (const [i, value] of ['student', 'g4', 'm4.11', 'l4.11.1', 'go'].entries()) {
+    const kb = [...f.calls].reverse().find((c) => c.body?.reply_markup?.inline_keyboard).body.reply_markup.inline_keyboard;
+    const b = kb.flat().find((x) => x.callback_data.endsWith(':' + value));
+    assert.ok(b, `tugma yo'q: ${value}`);
+    await processUpdate({ callback_query: { id: `q${i}`, data: b.callback_data, message: { message_id: i + 1, chat: { id: 7, type: 'private' }, reply_markup: { inline_keyboard: kb } } } }, {}, f.deps);
+  }
 }
 
 test('misol rasm bo\'lib yuboriladi, file_id saqlanadi va qayta ishlatiladi', async () => {

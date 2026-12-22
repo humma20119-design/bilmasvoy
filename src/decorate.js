@@ -6,6 +6,8 @@
 //  - tugmalarga rang, muhim lahzalarga Telegram effektlari qo'shiladi.
 // Engine o'zgarmaydi — Mini App ham xuddi shu xabarlardan foydalanadi.
 
+import { getLesson, DEFAULT_LESSON } from './lessons/index.js';
+
 const BAR_LINE = /^[🟦🟧🟩⬜].*$/gmu;
 
 // Telegram xabar effektlari (faqat shaxsiy chatlarda).
@@ -28,13 +30,13 @@ export function decorate(messages, state) {
         .replace(BAR_LINE, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
-      const r = state.round;
-      spec = { ...(spec || {}), pies: { a: r.a, b: r.b, n: r.n, op: r.op, result: bars >= 3 } };
+      const lesson = getLesson(state.round.lesson || state.lesson || DEFAULT_LESSON);
+      if (lesson?.visual) spec = { ...(spec || {}), pies: lesson.visual(state.round, bars) };
     }
     if (spec) {
       spec.mood = Math.round(state.mood || 0);
       const values = (m.buttons || []).flat().map((b) => b.data.split(':').slice(1).join(':'));
-      if (values.includes('judge:yes') && m.image) spec.label = `${(state.stats?.rounds || 0) + 1}-misol`;
+      if (values.includes('judge:yes') && m.image) spec.label = `${(statsOf(state).rounds || 0) + 1}-misol`;
       m.image = spec;
     }
     m.text = m.text.replace(/💭 <i>([\s\S]*?)<\/i>/g, '<blockquote>💭 $1</blockquote>');
@@ -70,11 +72,18 @@ function styleFor(b) {
  */
 export function reactionFor(prev, state, event) {
   if (event.type !== 'text' || !prev) return null;
-  const fixedBefore = (prev.stats?.fixedFirst || 0) + (prev.stats?.fixedLater || 0);
-  const fixedNow = (state.stats?.fixedFirst || 0) + (state.stats?.fixedLater || 0);
+  const before = statsOf(prev);
+  const now = statsOf(state);
+  const fixedBefore = (before.fixedFirst || 0) + (before.fixedLater || 0);
+  const fixedNow = (now.fixedFirst || 0) + (now.fixedLater || 0);
   if (prev.step === 'fix') return fixedNow > fixedBefore ? '👏' : '🤔';
   if (prev.step === 'why' || prev.step === 'explain') {
-    return (state.stats?.explained || 0) > (prev.stats?.explained || 0) ? '🤓' : '🤔';
+    return (now.explained || 0) > (before.explained || 0) ? '🤓' : '🤔';
   }
   return null;
+}
+
+/** Holatdagi joriy dars statistikasi (eski 2-versiya holatida — ildizdagi stats). */
+function statsOf(st) {
+  return st.lessons?.[st.lesson]?.stats || st.stats || {};
 }

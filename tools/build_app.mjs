@@ -4,9 +4,9 @@ import { cp, mkdir, rm } from 'node:fs/promises';
 
 const lib = 'public/app/lib';
 await rm(lib, { recursive: true, force: true });
-await mkdir(`${lib}/topics`, { recursive: true });
-for (const f of ['engine.js', 'persona.js', 'adaptive.js', 'explain.js', 'fraction.js']) await cp(`src/${f}`, `${lib}/${f}`);
-await cp('src/topics/kasrlar.js', `${lib}/topics/kasrlar.js`);
+await mkdir(`${lib}/lessons`, { recursive: true });
+for (const f of ['engine.js', 'persona.js', 'adaptive.js', 'explain.js', 'fraction.js', 'curriculum.js']) await cp(`src/${f}`, `${lib}/${f}`);
+await cp('src/lessons', `${lib}/lessons`, { recursive: true });
 
 const fonts = 'public/app/fonts';
 await mkdir(fonts, { recursive: true });
