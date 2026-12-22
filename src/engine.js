@@ -9,7 +9,7 @@
 // Xabar: { text, buttons?: [[{ text, data }]] }
 
 import * as topic from './topics/kasrlar.js';
-import { equal, format, parse, reduce, gcd, stack } from './fraction.js';
+import { equal, parse, reduce, gcd } from './fraction.js';
 
 const LEVELS = [
   { xp: 0, title: 'Bilmasvoy', face: '🤔' },
@@ -53,7 +53,13 @@ export function levelFor(xp) {
 export function handle(prev, event, rng = Math.random) {
   const s = structuredClone(prev || newState());
   const out = [];
-  const say = (text, buttons) => out.push(buttons ? { text, buttons } : { text });
+  // image — misol rasmi (render.js tokenlari); u xabar ustida chiqadi, text esa uning izohi bo'ladi.
+  const say = (text, buttons, image) => {
+    const m = { text };
+    if (buttons) m.buttons = buttons;
+    if (image) m.image = image;
+    out.push(m);
+  };
   say.out = out;
 
   if (event.type === 'command') {
@@ -128,14 +134,12 @@ function resume(s, say, rng) {
   const r = s.round;
   switch (s.step) {
     case 'judge':
-      say(`${equation(r, r.shown)}\nTo'g'rimi?`, [
-        [btn("✅ To'g'ri", s, 'yes'), btn('❌ Xato', s, 'no')],
-      ]);
+      say("Men shunday yechdim 👆 To'g'rimi?", [[btn("✅ To'g'ri", s, 'yes'), btn('❌ Xato', s, 'no')]], equation(r, r.shown, 'bilmasvoy'));
       break;
     case 'recheck':
-      say(`${topic.picture(r)}\n\nMen yozgan javob:\n${equation(r, r.shown)}\nTo'g'rimi?`, [
+      say(`Men shunday yozgandim 👆\n\nRasm bilan tekshirsak:\n${topic.picture(r)}\n\nTo'g'rimi?`, [
         [btn("✅ To'g'ri", s, 'yes'), btn('❌ Xato ekan', s, 'no')],
-      ]);
+      ], equation(r, r.shown, 'bilmasvoy'));
       break;
     case 'where':
       askWhere(s, say, rng, 'Qayerda adashdim?');
@@ -144,7 +148,7 @@ function resume(s, say, rng) {
       askWhy(s, say, rng);
       break;
     case 'fix':
-      say(`${equation(r, '?')}\nTo'g'ri javobni yozib yuboring (masalan: <b>3/4</b>).`);
+      say("To'g'ri javobni yozib yuboring (masalan: <b>3/4</b>).", null, equation(r, null));
       break;
     default:
       if (s.role === 'student') return nextRound(s, say, rng, false);
@@ -187,14 +191,15 @@ function nextRound(s, say, rng, fresh) {
   s.step = 'judge';
   const r = s.round;
   const face = LEVELS[s.level].face;
-  const intro = fresh || s.stats.rounds === 0 ? 'Mana, bir misolni yechdim:' : pick(rng, [
-    'Yana bittasini yechdim:',
-    'Bunisini o\'zim yechdim, qarang:',
-    'Endi bunisini yechib ko\'rdim:',
+  const intro = fresh || s.stats.rounds === 0 ? 'Mana, bir misolni yechdim 👆' : pick(rng, [
+    'Yana bittasini yechdim 👆',
+    'Bunisini o\'zim yechdim, qarang 👆',
+    'Endi bunisini yechib ko\'rdim 👆',
   ]);
   say(
-    `${face} ${intro}\n${equation(r, r.shown)}\nTo'g'rimi?`,
+    `${face} ${intro}\n\nTo'g'rimi?`,
     [[btn("✅ To'g'ri", s, 'yes'), btn('❌ Xato', s, 'no')]],
+    equation(r, r.shown, 'bilmasvoy'),
   );
   return { state: s, messages: drain(say) };
 }
@@ -224,8 +229,9 @@ function onJudge(s, say, value, rng) {
     s.step = 'recheck';
     say(
       `Hurraa! 🥳 ...Shoshmang, rasm chizib tekshirib ko'ray-chi:\n\n${topic.picture(r)}\n\n` +
-        `Hmm... rasmda boshqacha chiqyapti 🤔 Men esa bunday yozgandim:\n${equation(r, r.shown)}\nBaribir to'g'rimi?`,
+        `Hmm... rasmda boshqacha chiqyapti 🤔 Men esa yuqoridagidek yozgandim 👆\n\nBaribir to'g'rimi?`,
       [[btn("✅ To'g'ri", s, 'yes'), btn('❌ Xato ekan', s, 'no')]],
+      equation(r, r.shown, 'bilmasvoy'),
     );
     return { state: s, messages: drain(say) };
   }
@@ -274,8 +280,9 @@ function onWhere(s, say, value, rng) {
   s.tries++;
   if (s.tries < 2) {
     say(
-      `Hmm, unaqa emas shekilli 🤔 Men yozgan misolga yana bir qarang — surat va maxrajni alohida tekshiring:\n\n` +
-        equation(r, r.shown),
+      'Hmm, unaqa emas shekilli 🤔 Men yozgan misolga yana bir qarang 👆 Surat va maxrajni alohida tekshiring.',
+      null,
+      equation(r, r.shown, 'bilmasvoy'),
     );
     askWhere(s, say, rng, 'Qayerda adashdim?');
     return { state: s, messages: drain(say) };
@@ -301,10 +308,14 @@ function onFix(s, say, text, rng) {
     if (s.tries === 0) s.stats.fixedFirst++;
     else s.stats.fixedLater++;
     addXp(s, say, s.tries === 0 ? 10 : 5);
+    const tokens = equation(r, ans, 'right');
     let note = '';
     const red = reduce(ans);
-    if (gcd(ans[0], ans[1]) > 1 && red[1] !== 1) note = `Uni qisqartirsa ham bo'ladi:\n${stack([ans, '=', red])}\n`;
-    say(`${pick(rng, ['Zo\'r!', 'Ajoyib!', 'Barakalla!'])} To'g'ri! ✅\n${equation(r, ans)}\n${note}${topic.picture(r)}`);
+    if (gcd(ans[0], ans[1]) > 1 && red[1] !== 1) {
+      tokens.push({ op: '=' }, { frac: red, color: 'right' });
+      note = " Uni qisqartirsa ham bo'ladi.";
+    }
+    say(`${pick(rng, ['Zo\'r!', 'Ajoyib!', 'Barakalla!'])} To'g'ri! ✅${note}\n\n${topic.picture(r)}`, null, tokens);
     s.step = 'why';
     askWhy(s, say, rng);
     return { state: s, messages: drain(say) };
@@ -314,17 +325,19 @@ function onFix(s, say, text, rng) {
   if (m) s.stats.own[m.id] = (s.stats.own[m.id] || 0) + 1;
   if (s.tries >= 3) {
     say(
-      `Keling, birga hisoblaymiz 🤝\n\n${topic.picture(r)}\n${equation(r, right)}\n` +
+      `Keling, birga hisoblaymiz 🤝\n\n${topic.picture(r)}\n\n` +
         (m ? m.hint(r) : 'Maxraj o\'zgarmaydi, faqat suratlar bilan amal bajariladi.'),
+      null,
+      equation(r, right, 'right'),
     );
     s.step = 'why';
     askWhy(s, say, rng);
     return { state: s, messages: drain(say) };
   }
   if (m) {
-    say(`Voy, siz ham men kabi qildingizmi? 🙈 Sizning javobingiz:\n${equation(r, ans)}\n${m.hint(r)}\n\nYana bir urinib ko'ring:`);
+    say(`Voy, siz ham men kabi qildingizmi? 🙈 Sizning javobingiz 👆\n\n${m.hint(r)}\n\nYana bir urinib ko'ring:`, null, equation(r, ans, 'student'));
   } else {
-    say(`Hmm, bunday chiqmaydi shekilli 🤔\n${equation(r, ans)}\nRasmga qarang:\n\n${pictureNoAnswer(r)}\n\nYana bir urinib ko'ring:`);
+    say(`Hmm, bunday chiqmaydi shekilli 🤔 Rasmga qarang:\n\n${pictureNoAnswer(r)}\n\nYana bir urinib ko'ring:`, null, equation(r, ans, 'student'));
   }
   return { state: s, messages: drain(say) };
 }
@@ -387,8 +400,10 @@ function finishRound(s, say, rng = Math.random) {
     demo = { ...demo, mis: null, shown: topic.correct(demo) };
     say(
       `🎉 <b>Yangi daraja!</b> Endi men — ${L.face} <b>${L.title}</b>!\n\n` +
-        `Qarang, endi o'zim yecha olaman 😎\n${equation(demo, demo.shown)}\n` +
+        `Qarang, endi o'zim yecha olaman 😎👆\n` +
         `Bularning hammasini siz o'rgatdingiz, ustoz!`,
+      null,
+      equation(demo, demo.shown, 'right'),
     );
   }
   const L = LEVELS[s.level];
@@ -451,14 +466,12 @@ function pictureNoAnswer(r) {
   return topic.picture(r).split('\n').slice(0, 2).join('\n');
 }
 
-/** Misolni kasrlar ustma-ust turadigan ko'rinishda chizadi: a/n ± b/n = javob */
-function equation(r, result) {
-  return stack([...topic.parts(r), '=', result]);
+/** Misol rasmi uchun tokenlar: a/n ± b/n = javob (javob null bo'lsa — "?"). */
+function equation(r, result, color) {
+  const [a, op, b] = topic.parts(r);
+  return [{ frac: a }, { op }, { frac: b }, { op: '=' }, result ? { frac: result, color } : { q: true }];
 }
 
-function showFraction(f) {
-  return f[1] === 1 ? String(f[0]) : `${f[0]}/${f[1]}`;
-}
 
 function escapeHtml(t) {
   return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

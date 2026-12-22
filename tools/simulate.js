@@ -3,7 +3,7 @@
 
 import { handle } from '../src/engine.js';
 import * as topic from '../src/topics/kasrlar.js';
-import { format } from '../src/fraction.js';
+import { format, stack } from '../src/fraction.js';
 
 function mulberry32(a) {
   return function () {
@@ -24,6 +24,7 @@ let state = null;
 let last = [];
 const show = (msgs) => {
   for (const m of msgs) {
+    if (m.image) console.log('🖼  ' + stack(m.image.map((t) => (t.frac ? t.frac : t.op ? t.op : '?'))).replace(/<\/?pre>/g, '').split('\n').join('\n   '));
     console.log('🤖 ' + m.text.replace(/<\/?b>/g, '').split('\n').join('\n   '));
     if (m.buttons) console.log('   ' + m.buttons.map((row) => row.map((b) => `[${b.text}]`).join(' ')).join(' '));
   }

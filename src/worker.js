@@ -3,6 +3,8 @@
 // ism, telefon va boshqa shaxsiy ma'lumotlar saqlanmaydi.
 
 import { handle, newState } from './engine.js';
+import { renderPng } from './render.js';
+import { stack } from './fraction.js';
 
 export default {
   async fetch(request, env) {
@@ -82,22 +84,68 @@ export async function processUpdate(update, env, deps = {}) {
     await tg('editMessageReplyMarkup', { chat_id: chatId, message_id: sourceMessageId, reply_markup: { inline_keyboard: keyboard } }).catch(() => {});
   }
   for (const m of messages) {
-    const body = { chat_id: chatId, text: m.text, parse_mode: 'HTML' };
-    if (m.buttons) {
-      body.reply_markup = {
-        inline_keyboard: m.buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))),
-      };
+    const markup = m.buttons
+      ? { inline_keyboard: m.buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) }
+      : undefined;
+    if (m.image) {
+      try {
+        await sendEquation(tg, db, chatId, m, markup);
+        continue;
+      } catch (err) {
+        console.error('rasm yuborilmadi, matn bilan yuboramiz', err && err.message);
+      }
     }
+    const text = m.image ? `${textEquation(m.image)}\n${m.text}` : m.text;
+    const body = { chat_id: chatId, text, parse_mode: 'HTML' };
+    if (markup) body.reply_markup = markup;
     await tg('sendMessage', body);
   }
 }
 
+/**
+ * Misol rasmini yuboradi. Har bir rasm bir marta chiziladi: Telegram qaytargan file_id
+ * bazada saqlanadi va keyingi safar rasm qayta chizilmasdan shu ID bilan yuboriladi.
+ */
+async function sendEquation(tg, db, chatId, m, markup) {
+  const key = JSON.stringify(m.image);
+  const cached = db.getImage ? await db.getImage(key) : null;
+  if (cached) {
+    const body = { chat_id: chatId, photo: cached, caption: m.text, parse_mode: 'HTML' };
+    if (markup) body.reply_markup = markup;
+    try {
+      await tg('sendPhoto', body);
+      return;
+    } catch {
+      // file_id eskirgan bo'lishi mumkin — rasmni qaytadan chizamiz.
+    }
+  }
+  const png = await renderPng(m.image);
+  const form = new FormData();
+  form.set('chat_id', String(chatId));
+  form.set('caption', m.text);
+  form.set('parse_mode', 'HTML');
+  if (markup) form.set('reply_markup', JSON.stringify(markup));
+  form.set('photo', new Blob([png], { type: 'image/png' }), 'misol.png');
+  const result = await tg('sendPhoto', form);
+  const sizes = (result && result.photo) || [];
+  const fileId = sizes.length ? sizes[sizes.length - 1].file_id : null;
+  if (fileId && db.saveImage) await db.saveImage(key, fileId);
+}
+
+/** Rasm yuborib bo'lmasa — misolni matn bilan (ustma-ust) ko'rsatamiz. */
+function textEquation(tokens) {
+  return stack(
+    tokens.map((t) => (t.frac ? t.frac : t.op ? t.op : '?')),
+  );
+}
+
 function telegram(token) {
   return async (method, body) => {
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
+      headers: isForm ? undefined : { 'content-type': 'application/json' },
+      body: isForm ? body : JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
     if (!data.ok) throw new Error(`${method}: ${data.description || res.status}`);
@@ -123,6 +171,13 @@ function store(DB) {
       )
         .bind(chatId, JSON.stringify(state), Date.now())
         .run();
+    },
+    async getImage(key) {
+      const row = await DB.prepare('SELECT file_id FROM images WHERE key = ?').bind(key).first();
+      return row ? row.file_id : null;
+    },
+    async saveImage(key, fileId) {
+      await DB.prepare('INSERT OR REPLACE INTO images (key, file_id) VALUES (?, ?)').bind(key, fileId).run();
     },
   };
 }

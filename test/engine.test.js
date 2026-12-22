@@ -145,7 +145,8 @@ test('2000 qadamlik tasodifiy o\'quvchi: xatosiz, Telegram cheklovlariga mos', (
     s.send({ type: 'command', name: 'start' });
     for (let i = 0; i < 100; i++) {
       for (const m of s.last) {
-        assert.ok(m.text.length > 0 && m.text.length < 4096);
+        assert.ok(m.text.length > 0 && m.text.length < (m.image ? 1024 : 4096), 'rasm izohi 1024 belgidan oshmasin');
+        if (m.image) assert.ok(!/<pre>|undefined/.test(JSON.stringify(m.image)));
         assert.ok(!/undefined|NaN|\[object/.test(m.text), m.text);
         for (const b of (m.buttons || []).flat()) {
           assert.ok(new TextEncoder().encode(b.data).length <= 64, 'callback_data <= 64 bayt');

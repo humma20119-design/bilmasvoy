@@ -10,6 +10,7 @@ Muallif: **SVU**
 
 - Mavzu: maxrajlari bir xil kasrlarni qo'shish va ayirish (4-sinf).
 - Bilmasvoyning 5 xil xato tasavvuri; o'quvchining o'z xatosi ham avtomatik aniqlanadi.
+- Misollar kasrlar ustma-ust turadigan chiroyli rasm bo'lib chiqadi.
 - Daraja va ballar, natijalar (/natija).
 - O'qituvchilar bo'limi (pedagogik simulyator) — keyingi bosqichda.
 - AI ishlatilmaydi: hammasi kod orqali, bepul va 100% aniq.
@@ -26,6 +27,8 @@ shaxsiy ma'lumotlar saqlanmaydi. Bot faqat shaxsiy chatlarda ishlaydi.
 | `src/topics/kasrlar.js` | Mavzu: masalalar, xato tasavvurlar, tushuntirishlar |
 | `src/engine.js` | Suhbat mantig'i (Telegram'ga bog'liq emas) |
 | `src/worker.js` | Cloudflare Worker: Telegram webhook va D1 bazasi |
+| `src/render.js` | Misollarni darslikdagidek PNG rasm qilib chizadi |
+| `src/glyphs.js` | Raqamlar atlasi (`tools/build_glyphs.py` yaratadi; shrift: Nunito, SIL OFL 1.1) |
 | `test/` | Avtomatik testlar (`npm test`) |
 | `tools/simulate.js` | Telegram'siz sinash: `node tools/simulate.js 1 30` |
 

@@ -136,12 +136,12 @@ export function picture(p) {
   const A = bar([p.a, p.n], '🟦');
   const B = bar([p.b, p.n], '🟧');
   if (A && B) {
-    lines.push(`${A}  ${p.a}/${p.n}`);
-    lines.push(`${B}  ${p.b}/${p.n}`);
+    lines.push(A);
+    lines.push(`${B}  ${p.op === '+' ? "qo'shamiz" : 'olamiz'}`);
   }
   const r = correct(p);
   const R = bar(r, '🟩');
-  if (R) lines.push(`${R}  ${p.op === '+' ? 'jami' : 'qoldi'}: ${r[0]}/${r[1]}`);
+  if (R) lines.push(`${R}  ${p.op === '+' ? 'jami' : 'qoldi'}`);
   return lines.join('\n');
 }
 

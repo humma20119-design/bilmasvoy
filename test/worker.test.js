@@ -6,17 +6,25 @@ import worker, { processUpdate, webhookSecret } from '../src/worker.js';
 function fakes() {
   const calls = [];
   const db = new Map();
+  const images = new Map();
+  const fail = { photo: false };
   return {
     calls,
     db,
+    images,
+    fail,
     deps: {
       telegram: async (method, body) => {
         calls.push({ method, body });
+        if (method === 'sendPhoto' && fail.photo) throw new Error('sendPhoto: Bad Request');
+        if (method === 'sendPhoto') return { photo: [{ file_id: 'small' }, { file_id: 'F' + calls.length }] };
         return {};
       },
       store: {
         load: async (id) => (db.has(id) ? JSON.parse(db.get(id)) : null),
         save: async (id, st) => db.set(id, JSON.stringify(st)),
+        getImage: async (k) => images.get(k) || null,
+        saveImage: async (k, v) => images.set(k, v),
       },
     },
   };
@@ -99,4 +107,48 @@ test("maxfiy kalit GitHub Actions'dagi sha256sum bilan bir xil", async () => {
   const token = '123456:ABC-def_GHI';
   const fromShell = execSync(`printf %s '${token}' | sha256sum | cut -c1-32`).toString().trim();
   assert.equal(await webhookSecret(token), fromShell);
+});
+
+async function toFirstProblem(f) {
+  await processUpdate(msg('/start'), {}, f.deps);
+  const kb1 = f.calls.at(-1).body.reply_markup.inline_keyboard;
+  await processUpdate({ callback_query: { id: 'a', data: kb1[0][0].callback_data, message: { message_id: 1, chat: { id: 7, type: 'private' }, reply_markup: { inline_keyboard: kb1 } } } }, {}, f.deps);
+  const kb2 = f.calls.at(-1).body.reply_markup.inline_keyboard;
+  await processUpdate({ callback_query: { id: 'b', data: kb2[0][0].callback_data, message: { message_id: 2, chat: { id: 7, type: 'private' }, reply_markup: { inline_keyboard: kb2 } } } }, {}, f.deps);
+}
+
+test('misol rasm bo\'lib yuboriladi, file_id saqlanadi va qayta ishlatiladi', async () => {
+  const f = fakes();
+  await toFirstProblem(f);
+  const photo = f.calls.find((c) => c.method === 'sendPhoto');
+  assert.ok(photo, 'sendPhoto chaqirilmadi');
+  assert.ok(photo.body instanceof FormData);
+  const file = photo.body.get('photo');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  assert.deepEqual([...bytes.slice(1, 4)], [80, 78, 71]); // "PNG"
+  assert.match(photo.body.get('caption'), /To'g'rimi/);
+  assert.ok(JSON.parse(photo.body.get('reply_markup')).inline_keyboard.length > 0);
+  assert.equal(f.images.size, 1);
+  const [key, fileId] = [...f.images.entries()][0];
+  assert.ok(fileId.startsWith('F'), 'eng katta o\'lchamdagi file_id saqlanadi');
+  // Xuddi shu misol qayta kerak bo'lsa — rasm chizilmaydi, file_id ishlatiladi.
+  const st = JSON.parse(f.db.get(7));
+  f.calls.length = 0;
+  await processUpdate(msg('/natija'), {}, f.deps);
+  const goKb = f.calls.at(-1).body.reply_markup.inline_keyboard;
+  await processUpdate({ callback_query: { id: 'c', data: goKb[0][0].callback_data, message: { message_id: 3, chat: { id: 7, type: 'private' } } } }, {}, f.deps);
+  const again = f.calls.find((c) => c.method === 'sendPhoto');
+  assert.ok(!(again.body instanceof FormData));
+  assert.equal(again.body.photo, fileId);
+  assert.ok(key.includes(String(st.round.n)));
+});
+
+test('rasm yuborilmasa, misol matn bilan ustma-ust ko\'rsatiladi', async () => {
+  const f = fakes();
+  f.fail.photo = true;
+  await toFirstProblem(f);
+  const last = f.calls.at(-1);
+  assert.equal(last.method, 'sendMessage');
+  assert.match(last.body.text, /<pre>[\s\S]*───[\s\S]*<\/pre>/);
+  assert.match(last.body.text, /To'g'rimi/);
 });
