@@ -19,7 +19,7 @@ export const GRADES = [
       m('4.8', 'Taqribiy hisoblash', 'Taqribiy hisoblash'),
       m('4.9', 'Yuzni hisoblash', 'Yuzni hisoblash'),
       m('4.10', 'Kasr tushunchasi', 'Kasr tushunchasi'),
-      m('4.11', 'Kasrlar bilan amallar', 'Kasrlar bilan amallar', ['4.11.1']),
+      m('4.11', 'Kasrlar bilan amallar', 'Kasrlar bilan amallar', ['4.11.1', '4.11.2', '4.11.3', '4.11.4', '4.11.5']),
       m('4.12', "O'nli kasrlar va foiz", "O'nli kasrlar va foiz"),
       m('4.13', 'Simmetriya va yuza', 'Simmetriya va yuza'),
       m('4.14', 'Fazoviy jismlar', 'Fazoviy jismlar'),

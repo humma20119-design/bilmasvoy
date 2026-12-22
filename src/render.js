@@ -2,11 +2,13 @@
 // katakli varaq, qizil hoshiya, qo'lyozma kasrlar, pitsalar va Bilmasvoyning yuzi.
 //
 // spec:
-//   { eq?: tokens, pies?: { a, b, n, op, result: bool, hideB?: bool }, label?: '3-misol', mood?: -2..3 }
+//   { eq?: tokens, pies?: { a, b, n, op, result: bool, hideB?: bool }, piles?: piles, label?: '3-misol', mood?: -2..3 }
+//   piles — aralash sonlar uchun pitsalar: { terms: [{ w, a, n, color: 'a'|'b'|'r', hidden? }], ops: ['+', '='] }
+//     har bir had: w ta butun pitsa va a/n bo'lakli pitsa; hidden — noma'lum (pitsa o'rniga "?").
 //   (eski format: faqat tokens massivi — { eq: tokens } deb qabul qilinadi)
 // tokens:
-//   { frac: [surat, maxraj], color? }  — kasr (maxraj 1 bo'lsa butun son)
-//   { op: '+' | '−' | '=' }            — amal belgisi
+//   { frac: [surat, maxraj], color?, whole? } — kasr (maxraj 1 bo'lsa butun son; whole — aralash sonning butun qismi)
+//   { op: '+' | '−' | '×' | '=' }      — amal belgisi
 //   { q: true }                        — so'roq belgisi
 
 import { HAND, LABEL } from './glyphs.js';
@@ -39,6 +41,8 @@ const BAR = 7;
 const OVER = 12;
 const OP_W = 72;
 const PIE_R = 50;
+const PILE_R = 28; // aralash sonlar pitsalari kichikroq
+const PILE_MAX = 14; // bundan ko'p pitsa sig'maydi — rasm chizilmaydi
 
 // ------------------------------------------------------------------ belgilar atlasi
 
@@ -64,12 +68,31 @@ function measureEq(tokens) {
   let w = 0;
   const hasFrac = tokens.some((t) => t.frac && t.frac[1] !== 1);
   for (const t of tokens) {
+    if (t.whole) w += textWidth(HAND, String(t.whole)) + 2;
     if (t.frac && t.frac[1] !== 1) w += Math.max(textWidth(HAND, String(t.frac[0])), textWidth(HAND, String(t.frac[1]))) + OVER * 2;
     else if (t.frac) w += textWidth(HAND, String(t.frac[0])) + 8;
     else if (t.q) w += textWidth(HAND, '?') + 8;
     else w += OP_W;
   }
   return { w, h: hasFrac ? H * 2 + GAP * 2 + BAR : H };
+}
+
+/** Aralash sonlar pitsalari: [{ kind: 'pie'|'q'|'op', ... }] va umumiy kenglik. */
+function layoutPiles(piles) {
+  if (!piles) return null;
+  const items = [];
+  piles.terms.forEach((t, i) => {
+    if (i > 0) items.push({ kind: 'op', op: piles.ops[i - 1] });
+    if (t.hidden) items.push({ kind: 'q' });
+    else {
+      for (let k = 0; k < t.w; k++) items.push({ kind: 'pie', n: t.n, k: t.n, color: t.color });
+      if (t.a > 0 || t.w === 0) items.push({ kind: 'pie', n: t.n, k: t.a, color: t.color });
+    }
+  });
+  if (items.filter((x) => x.kind === 'pie').length > PILE_MAX) return null;
+  let w = 0;
+  for (const it of items) w += it.kind === 'op' ? 52 : it.kind === 'q' ? 50 : PILE_R * 2 + 6;
+  return { items, w, h: PILE_R * 2 + 24 };
 }
 
 function normalize(spec) {
@@ -82,11 +105,12 @@ export function draw(input) {
   const spec = normalize(input);
   const eq = spec.eq ? measureEq(spec.eq) : { w: 0, h: 0 };
   const pieCount = spec.pies ? (spec.pies.result ? 3 : 2) : 0;
-  const piesW = pieCount ? pieCount * (PIE_R * 2 + 8) + (pieCount - 1) * 56 : 0;
+  const piles = layoutPiles(spec.piles);
+  const piesW = pieCount ? pieCount * (PIE_R * 2 + 8) + (pieCount - 1) * 56 : piles ? piles.w : 0;
   const hasTop = Boolean(spec.label) || spec.mood !== undefined;
   const topH = hasTop ? 84 : 26;
   const eqH = eq.h ? eq.h + 22 : 0;
-  const piesH = pieCount ? PIE_R * 2 + 30 : 0;
+  const piesH = pieCount ? PIE_R * 2 + 30 : piles ? piles.h : 0;
   const width = Math.max(560, LEFT + Math.max(eq.w, piesW) + 110);
   const height = topH + eqH + piesH + 18;
 
@@ -195,9 +219,28 @@ export function draw(input) {
       x += g.w;
     }
   };
+  // Yumaloq uchli kesma (× belgisi uchun).
+  const seg = (x1, y1, x2, y2, th, c) => {
+    const r = th / 2;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const L2 = dx * dx + dy * dy;
+    for (let y = Math.floor(Math.min(y1, y2) - r - 1); y <= Math.ceil(Math.max(y1, y2) + r + 1); y++)
+      for (let x = Math.floor(Math.min(x1, x2) - r - 1); x <= Math.ceil(Math.max(x1, x2) + r + 1); x++) {
+        const px0 = x + 0.5 - x1;
+        const py0 = y + 0.5 - y1;
+        const t = Math.max(0, Math.min(1, (px0 * dx + py0 * dy) / L2));
+        const d = Math.hypot(px0 - t * dx, py0 - t * dy);
+        blend(x, y, c, Math.max(0, Math.min(1, r - d + 0.5)) * 255);
+      }
+  };
   const opSign = (cx, cy, op, len, th) => {
     const c = COLORS.pencil;
-    if (op === '=') {
+    if (op === '×') {
+      const h = len * 0.36;
+      seg(cx - h, cy - h, cx + h, cy + h, th, c);
+      seg(cx - h, cy + h, cx + h, cy - h, th, c);
+    } else if (op === '=') {
       rect(cx - len / 2, cy - th - 4, len, th, c);
       rect(cx - len / 2, cy + 4, len, th, c);
     } else {
@@ -295,6 +338,11 @@ export function draw(input) {
     let x = LEFT;
     for (const t of spec.eq) {
       const color = COLORS[t.color] || COLORS.ink;
+      if (t.whole) {
+        const ws = String(t.whole);
+        text(HAND, ws, Math.round(x + 2), Math.round(mid - H / 2), color);
+        x += textWidth(HAND, ws) + 2;
+      }
       if (t.frac && t.frac[1] !== 1) {
         const num = String(t.frac[0]);
         const den = String(t.frac[1]);
@@ -331,6 +379,25 @@ export function draw(input) {
         x += 28;
         opSign(x, cy, it[0], 24, 6);
         x += 28 + PIE_R;
+      }
+    }
+  }
+
+  // --- aralash sonlar pitsalari
+  if (piles) {
+    const cy = topH + eqH + PILE_R + 6;
+    let x = LEFT;
+    const tint = { a: SLICE_A, b: SLICE_B, r: COLORS.right };
+    for (const it of piles.items) {
+      if (it.kind === 'op') {
+        opSign(x + 26, cy, it.op, 22, 6);
+        x += 52;
+      } else if (it.kind === 'q') {
+        text(HAND, '?', Math.round(x + 25 - textWidth(HAND, '?') / 2), Math.round(cy - H / 2), COLORS.question);
+        x += 50;
+      } else {
+        pie(x + PILE_R + 3, cy, PILE_R, it.n, it.k, tint[it.color] || SLICE_A);
+        x += PILE_R * 2 + 6;
       }
     }
   }

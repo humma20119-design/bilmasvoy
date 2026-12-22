@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { handle, newState, levelFor } from '../src/engine.js';
 import * as topic from '../src/lessons/kasrlar.js';
 import { format } from '../src/fraction.js';
+import { getLesson } from '../src/lessons/index.js';
 
 /** Joriy darsdagi yutuq. */
 const pr = (st) => st.lessons[st.lesson];
@@ -147,7 +148,7 @@ test('darajalar', () => {
 });
 
 test('2000 qadamlik tasodifiy o\'quvchi: xatosiz, Telegram cheklovlariga mos', () => {
-  for (let seed = 1; seed <= 20; seed++) {
+  for (let seed = 1; seed <= 40; seed++) {
     const s = session(seed);
     const pickRng = rngFrom(seed * 31);
     s.send({ type: 'command', name: 'start' });
@@ -168,7 +169,8 @@ test('2000 qadamlik tasodifiy o\'quvchi: xatosiz, Telegram cheklovlariga mos', (
       }
       if (s.state.step === 'fix') {
         const r = s.state.round;
-        const opts = [format(topic.correct(r)), `${r.shown[0]}/${r.shown[1]}`, '5/7', 'salom'];
+        const L = getLesson(s.state.lesson);
+        const opts = [L.answer.format(L.correct(r)), L.answer.format(r.shown[1] ? r.shown : [r.shown[0], 1]), '5/7', '2 1/3', 'salom'];
         s.send({ type: 'text', text: opts[Math.floor(pickRng() * opts.length)] });
         continue;
       }

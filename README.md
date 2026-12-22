@@ -6,7 +6,7 @@ Boshqani o'rgatish — eng chuqur o'rganish usuli (protege effekti).
 
 Muallif: **SVU**
 
-## Hozirgi holat (0.4.0)
+## Hozirgi holat (0.5.0)
 
 - **O'quv rejasi** (`src/curriculum.js`): 4–11-sinf matematikasi, 85 ta modul — rasmiy darsliklar mundarijasi bo'yicha.
   O'quvchi /mavzu orqali sinf → modul → darsni tanlaydi; ✅ — tayyor, ⏳ — tayyorlanmoqda.
@@ -14,8 +14,15 @@ Muallif: **SVU**
   Har bir darsdagi yutuqlar (ball, daraja, xatolar, takrorlash) alohida saqlanadi.
 - **8 bandli standart** (`test/standard.test.js`): maqsad, "nega?" bosqichi, xatolar bazasi, 3 daraja masala,
   o'z so'zi bilan tushuntirish, ko'rgazma, takrorlash va avtomatik testlar. Standartdan o'tmagan dars botga qo'shilmaydi.
-- Tayyor dars: 4-sinf, "Maxraji bir xil kasrlarni qo'shish va ayirish" — oddiy misol, matnli masala va
-  noma'lum kasrni topish; 12 ta xato tasavvur; o'quvchining o'z xatosi ham avtomatik aniqlanadi.
+- Tayyor modul: 4-sinf, 11-modul "Kasrlar bilan amallar" — 5 ta dars (darslik 88–100-darslar):
+  1. maxraji bir xil kasrlarni qo'shish va ayirish;
+  2. aralash kasrlarni qo'shish va ayirish;
+  3. birdan va butun sondan kasrni ayirish;
+  4. kasrlarni birlikdan o'tib ayirish;
+  5. kasrni natural songa ko'paytirish.
+
+  Har bir darsda oddiy misol, matnli masala va noma'lum hadni topish bor; o'quvchining o'z xatosi avtomatik aniqlanadi.
+  Bir masalada ikki xato bir xil javob bersa, bunday xato shu masalada ishlatilmaydi (`src/lessons/lib/base.js`).
 - Misollar "Bilmasvoyning daftari" rasmi bo'lib chiqadi: katakli varaq, qo'lyozma kasrlar, pitsalar, "N-misol" va kayfiyatdagi yuz (`src/render.js`, `src/decorate.js`).
 - Chat bezaklari: rangli tugmalar, 🎉/🔥 effektlar, o'quvchi javobiga 👏/🤓/🤔 reaksiya, o'ylash iqtibos blokida.
 - **Hissiyot va xarakter** (`src/persona.js`): kayfiyat, turli iboralar, vaqtga qarab salom, qaytganda kutib olish, kunlik seriya, qiyinchilikda dalda.

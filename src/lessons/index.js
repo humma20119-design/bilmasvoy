@@ -16,9 +16,17 @@
 //   why { ... analyze, samples }             — "nega?" bosqichi va o'z so'zi bilan tushuntirish
 
 import * as kasrlar from './kasrlar.js';
+import * as aralash from './aralash.js';
+import * as butundan from './butundan.js';
+import * as otib from './otib.js';
+import * as kopaytirish from './kopaytirish.js';
 
 export const LESSONS = {
   [kasrlar.id]: kasrlar,
+  [aralash.id]: aralash,
+  [butundan.id]: butundan,
+  [otib.id]: otib,
+  [kopaytirish.id]: kopaytirish,
 };
 
 export const DEFAULT_LESSON = kasrlar.id;

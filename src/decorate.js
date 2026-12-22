@@ -31,7 +31,7 @@ export function decorate(messages, state) {
         .replace(/\n{3,}/g, '\n\n')
         .trim();
       const lesson = getLesson(state.round.lesson || state.lesson || DEFAULT_LESSON);
-      if (lesson?.visual) spec = { ...(spec || {}), pies: lesson.visual(state.round, bars) };
+      if (lesson?.visual) spec = { ...(spec || {}), ...lesson.visual(state.round, bars) };
     }
     if (spec) {
       spec.mood = Math.round(state.mood || 0);

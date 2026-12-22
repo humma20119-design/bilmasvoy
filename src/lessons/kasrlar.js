@@ -348,11 +348,11 @@ export function pictureHint(p) {
   return p.kind === 'nostandart' ? [lines[0], lines[2]].filter(Boolean).join('\n') : lines.slice(0, 2).join('\n');
 }
 
-/** Chat rasmidagi pitsalar. bars — matndagi kvadratcha qatorlari soni. */
+/** Chat rasmidagi pitsalar (render spec qismi). bars — matndagi kvadratcha qatorlari soni. */
 export function visual(p, bars) {
   const v = { a: p.a, b: p.b, n: p.n, op: p.op, result: bars >= 3 };
   if (p.kind === 'nostandart' && bars === 2) Object.assign(v, { result: true, hideB: true });
-  return v;
+  return { pies: v };
 }
 
 // ------------------------------------------------------------------ fikrlash va tahlil

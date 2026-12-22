@@ -96,6 +96,22 @@ for (const L of Object.values(LESSONS)) {
       assert.ok(!/undefined|NaN/.test(L.findMisconception(p.mis).hint(p)));
     }
     assert.deepEqual([...seen].sort(), L.misconceptions.map((m) => m.id).sort(), 'har bir xato amalda uchraydi');
+    // Bitta masalada mos keladigan xatolarning javoblari o'zaro va to'g'ri javobdan farq qiladi —
+    // aks holda o'quvchining xatosini aniq aniqlab bo'lmaydi.
+    const same = (r, x) => (r[1] === 0 ? x[1] === 0 && r[0] === x[0] : x[1] !== 0 && r[0] * x[1] === r[1] * x[0]);
+    const applies = (m, p) => m.kinds.includes(p.kind) && (!m.op || m.op === p.op) && (!m.when || m.when(p));
+    for (let lv = 1; lv <= 3; lv++) {
+      for (let i = 0; i < 8000; i++) {
+        const p = L.generate(rng, { ...L.levels[lv], kinds: ALL, pCorrect: 1 });
+        const right = L.correct(p);
+        const list = L.applicable ? L.applicable(p) : L.misconceptions.filter((m) => applies(m, p));
+        const res = list.map((m) => [m.id, m.result(p)]);
+        for (const [mid, r] of res) assert.ok(!same(r, right), `${mid} to'g'ri javob bilan bir xil: ${JSON.stringify(p)}`);
+        for (let x = 0; x < res.length; x++)
+          for (let y = x + 1; y < res.length; y++)
+            assert.ok(!same(res[x][1], res[y][1]), `${res[x][0]} va ${res[y][0]} bir xil javob: ${JSON.stringify(p)}`);
+      }
+    }
     // Majburiy qayta sinov: istalgan xato uchun mos masala yaratiladi.
     for (const m of L.misconceptions) {
       for (let i = 0; i < 50; i++) assert.equal(L.generate(rng, { kinds: ALL, forceMis: m.id }).mis, m.id);
@@ -143,15 +159,16 @@ for (const L of Object.values(LESSONS)) {
         const tokens = L.tokens(p, value, 'bilmasvoy');
         assert.ok(tokens.some((t) => t.op === '='));
         assert.equal(tokens.filter((t) => t.q).length, value ? 0 : 1);
-        const img = draw({ eq: tokens, pies: L.visual(p, 3), label: '1-misol', mood: 1 });
+        const img = draw({ eq: tokens, ...L.visual(p, 3), label: '1-misol', mood: 1 });
         assert.ok(img.width > 0 && img.height > 0);
       }
       assert.ok(L.picture(p).length > 0);
       // Yordamchi rasm javobni oshkor qilmaydi.
       const hint = L.pictureHint(p);
       if (p.kind === 'nostandart') {
-        assert.ok(!hint.includes('olamiz') && !hint.includes("qo'shamiz"), hint);
-        assert.equal(L.visual(p, 2).hideB, true);
+        assert.ok(!hint.includes('olamiz') && !hint.includes("qo'shamiz") && !hint.includes('marta'), hint);
+        const v2 = L.visual(p, 2);
+        assert.ok(v2.pies?.hideB || v2.piles?.terms.some((t) => t.hidden), 'noma\'lum yashirilmagan');
       }
     }
   });
