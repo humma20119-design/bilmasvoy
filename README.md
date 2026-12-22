@@ -6,6 +6,19 @@ Boshqani o'rgatish — eng chuqur o'rganish usuli (protege effekti).
 
 Muallif: **SVU**
 
+## Mini App (0.7.0)
+
+Telegram ichida ochiladigan ilova — `public/app/`. Bot bilan bir xil darslar va bir xil rasmlar (`render.js`),
+lekin hammasi telefonning o'zida ishlaydi: serverga murojaat yo'q, natijalar Telegram bulutida (CloudStorage)
+saqlanadi. Ilova GitHub Pages'da joylashadi — workers.dev QUIC/HTTP3 e'lon qiladi va ba'zi mobil tarmoqlarda
+(masalan, Beeline) ochilmaydi, GitHub Pages esa yo'q.
+
+Yoqish (bir marta): repo **public** bo'lishi kerak, keyin Settings → Pages → Source: **GitHub Actions**.
+Shundan keyin har bir push'da ilova yangilanadi va botning menyu tugmasi ("📓 Daftar") avtomatik ilovani ochadi.
+Pages yoqilmagan bo'lsa, bot oddiy buyruqlar menyusi bilan ishlayveradi.
+
+Ilovadagi natijalar chatdagi natijalardan alohida saqlanadi.
+
 ## Hozirgi holat (0.6.0)
 
 - **O'quv rejasi** (`src/curriculum.js`): 4–11-sinf matematikasi, 85 ta modul — rasmiy darsliklar mundarijasi bo'yicha.

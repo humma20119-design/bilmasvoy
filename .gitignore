@@ -5,5 +5,3 @@ deploy.log
 webhook.json
 public/app/lib/
 public/app/fonts/
-vercel-dist/
-vercel.log

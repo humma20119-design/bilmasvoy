@@ -1,90 +1,112 @@
-// Bilmasvoy Mini App. Bot bilan bir xil "miya" (engine) ishlatiladi; bu fayl faqat ko'rinish uchun.
+// Bilmasvoy Mini App. Bot bilan bir xil "miya" (engine) va bir xil rasm chizuvchi ishlatiladi;
+// hammasi telefonning o'zida ishlaydi — serverga murojaat yo'q (ba'zi mobil tarmoqlarda Cloudflare
+// manzillariga QUIC/HTTP3 ulanishi uziladi, ilova esa GitHub Pages'da joylashgan).
+// Natijalar Telegram bulutida (CloudStorage) saqlanadi, Telegram'dan tashqarida — qurilmaning o'zida.
 
 import { handle, newState, LEVELS, levelFor, currentProgress } from './lib/engine.js';
 import * as adaptive from './lib/adaptive.js';
+import { decorate } from './lib/decorate.js';
+import { draw } from './lib/render.js';
+import { getLesson } from './lib/lessons/index.js';
 
 const tg = window.Telegram && window.Telegram.WebApp;
 const firstName = tg?.initDataUnsafe?.user?.first_name || null;
-// Telegram ichida ochilsa — natijalar serverda, chatdagi bot bilan umumiy.
-// Oddiy brauzerda — namuna rejimi, natijalar faqat shu qurilmada.
-const ONLINE = Boolean(tg && tg.initData);
-const STORE_KEY = 'bilmasvoy-demo-v1';
+const LOCAL_KEY = 'bilmasvoy-v3';
+const CHUNK = 4000; // CloudStorage: bitta qiymat 4096 belgigacha
 
 const $ = (id) => document.getElementById(id);
 const page = $('page');
 const dock = $('dock');
 
-let state = ONLINE ? null : load();
+let state = null;
 let busy = false;
-let lastRound = null;
 
-// ------------------------------------------------------------------ holat
+// ------------------------------------------------------------------ saqlash
 
-function load() {
+const cloud = Boolean(tg && tg.initData && tg.CloudStorage && (!tg.isVersionAtLeast || tg.isVersionAtLeast('6.9')));
+
+function cloudCall(method, ...args) {
+  return new Promise((resolve) => {
+    try {
+      tg.CloudStorage[method](...args, (err, value) => resolve(err ? null : value));
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function load() {
+  if (cloud) {
+    const meta = await cloudCall('getItem', 'sn');
+    const n = Number(meta || 0);
+    if (n > 0) {
+      const keys = Array.from({ length: n }, (_, i) => `s${i}`);
+      const values = await cloudCall('getItems', keys);
+      if (values) {
+        try {
+          return JSON.parse(keys.map((k) => values[k] || '').join(''));
+        } catch {
+          /* buzilgan bo'lsa — qurilmadagi nusxa */
+        }
+      }
+    }
+  }
   try {
-    const raw = localStorage.getItem(STORE_KEY);
+    const raw = localStorage.getItem(LOCAL_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
+
+let saving = null;
+let pending = false;
+/** Oxirgi holatni saqlaydi; saqlash davom etayotgan bo'lsa, tugagach yana bir marta saqlaydi. */
 function save() {
+  const json = JSON.stringify(state);
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    localStorage.setItem(LOCAL_KEY, json);
   } catch {
-    /* saqlab bo'lmasa — xotirada ishlayveradi */
+    /* joy yo'q — bulutdagi nusxa yetarli */
   }
+  if (!cloud) return;
+  if (saving) {
+    pending = true;
+    return;
+  }
+  saving = (async () => {
+    const parts = [];
+    for (let i = 0; i < json.length; i += CHUNK) parts.push(json.slice(i, i + CHUNK));
+    for (let i = 0; i < parts.length; i++) await cloudCall('setItem', `s${i}`, parts[i]);
+    await cloudCall('setItem', 'sn', String(parts.length));
+  })().finally(() => {
+    saving = null;
+    if (pending) {
+      pending = false;
+      save();
+    }
+  });
 }
 
-async function run(event) {
-  if (!ONLINE) return handle(state || newState(), { ...event, firstName, now: Date.now() });
-  // Ba'zi mobil tarmoqlarda birinchi ulanish (QUIC/HTTP3) uziladi; brauzer keyingi urinishda
-  // oddiy ulanishga o'tadi. Shuning uchun tarmoq xatosida 2 marta qayta urinamiz.
-  const delays = [0, 500, 1500];
-  let lastErr;
-  for (const d of delays) {
-    if (d) await wait(d);
-    try {
-      const res = await fetch('../api/event', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ initData: tg.initData, event }),
-      });
-      if (res.status >= 500) throw new Error(String(res.status));
-      if (!res.ok) throw Object.assign(new Error(String(res.status)), { final: true });
-      return await res.json();
-    } catch (err) {
-      lastErr = err;
-      if (err.final) break;
-    }
-  }
-  throw lastErr;
-}
+// ------------------------------------------------------------------ suhbat
 
 async function send(event) {
   if (busy) return;
   busy = true;
   dock.replaceChildren();
-  let result;
-  try {
-    result = await run(event);
-  } catch {
-    busy = false;
-    return showError(event);
-  }
   const prevMood = state?.mood ?? 0;
+  const result = handle(state || newState(), { ...event, firstName, now: Date.now() });
   state = result.state;
-  if (!ONLINE) save();
-  await play(result.messages, state.round);
+  save();
+  const messages = decorate(result.messages, state);
+  await play(messages);
   renderTop(prevMood);
-  renderDock(result.messages);
+  renderDock(messages);
   requestAnimationFrame(scrollDown);
   busy = false;
 }
 
-// ------------------------------------------------------------------ xabarlar
-
-async function play(messages, round) {
+async function play(messages) {
   let budget = 1800;
   for (const m of messages) {
     if (m.text.startsWith('📊')) {
@@ -98,115 +120,78 @@ async function play(messages, round) {
       await wait(ms);
       t.remove();
     }
-    // Har bir yangi misol daftardagidek raqam bilan boshlanadi.
-    if (m.image && round && round !== lastRound && /To'g'rimi\?/.test(m.text) && state.step === 'judge') {
-      lastRound = round;
-      const h = document.createElement('div');
-      h.className = 'entry exercise';
-      h.textContent = `${(currentProgress(state)?.stats.rounds || 0) + 1}-misol`;
-      page.append(h);
-    }
-    page.append(note(m, round));
+    page.append(note(m));
+    if (m.effect) celebrate();
     scrollDown();
     await wait(reduced() ? 0 : 160);
   }
 }
 
-function note(m, round) {
+function note(m) {
   const el = document.createElement('section');
   el.className = 'entry appear';
   const box = document.createElement('div');
   box.className = 'note';
-  if (m.image) box.append(equation(m.image));
-
-  let text = m.text;
-  const barLines = (text.match(/^[🟦🟧🟩⬜].*$/gmu) || []).length;
-  text = text.replace(/^[🟦🟧🟩⬜].*$\n?/gmu, '');
+  if (m.image) box.append(picture(m.image));
   const p = document.createElement('div');
-  p.innerHTML = formatText(text);
+  p.innerHTML = formatText(m.text);
   box.append(p);
-  if (barLines && round) box.append(pies(round, barLines >= 3));
   el.append(box);
   return el;
 }
 
-/** Bot matnini daftarga moslaydi: o'ylash qatorlari qalamda, qolgani ruchkada. */
+/** Bot bilan bir xil rasm: render.js chizgan piksellar canvas'ga ko'chiriladi. */
+function picture(spec) {
+  const img = draw(spec);
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  c.className = 'figure';
+  c.setAttribute('role', 'img');
+  c.setAttribute('aria-label', describe(spec));
+  const ctx = c.getContext('2d');
+  const data = ctx.createImageData(img.width, img.height);
+  const out = data.data;
+  for (let y = 0; y < img.height; y++) {
+    const row = y * img.stride + 1;
+    for (let x = 0; x < img.width; x++) {
+      const i = (y * img.width + x) * 4;
+      const j = row + x * 3;
+      out[i] = img.px[j];
+      out[i + 1] = img.px[j + 1];
+      out[i + 2] = img.px[j + 2];
+      out[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(data, 0, 0);
+  return c;
+}
+
+/** Ekran o'quvchi dasturlar uchun rasm tavsifi. */
+function describe(spec) {
+  const eq = Array.isArray(spec) ? spec : spec.eq || [];
+  return eq
+    .map((t) => {
+      if (t.q) return 'nechchi';
+      if (t.word) return t.word;
+      if (t.cmp) return { '<': 'kichik', '>': 'katta', '=': 'teng' }[t.cmp];
+      if (t.frac) return `${t.whole ? `${t.whole} butun ` : ''}${t.frac[1] === 1 ? t.frac[0] : `${t.frac[1]} dan ${t.frac[0]}`}`;
+      return { '+': "qo'shuv", '−': 'ayiruv', '×': "ko'paytiruv", ':': "bo'luv", '=': 'teng' }[t.op] || '';
+    })
+    .join(' ');
+}
+
+/** Bot matnini daftarga moslaydi: o'ylash qatorlari qalamda, javob namunalari olib tashlanadi (pastda klaviatura bor). */
 function formatText(text) {
   return text
-    // Mini App'da javob ustma-ust katakchalarga kiritiladi — "3/4 deb yozing" izohlari kerak emas.
-    .replace(/\s*\(masalan: <b>3\/4<\/b>\)/gi, '')
-    .replace(/ Kasrni <b>3\/4<\/b> ko'rinishida yozib yuboring\./g, ' Pastda kasrni yozib yuboring.')
-    .replace(/💭 <i>([\s\S]*?)<\/i>/g, (_, t) => `<div class="think">${t.replace(/\n/g, '<br>')}</div>`)
+    .replace(/\s*\((M|m)asalan:[^)]*\)/g, '')
+    .replace(/(Javobni|Kasrni|To'g'ri belgini|Noto'g'ri kasr ko'rinishida|Aralash son ko'rinishida|Noma'lum sonni|Faqat belgini)[^.]*?(yozib yuboring|yozing)[^.]*\./g, 'Javobni pastda yozing.')
+    .replace(/<blockquote>💭 ([\s\S]*?)<\/blockquote>/g, (_, t) => `<div class="think">💭 ${t.replace(/\n/g, '<br>')}</div>`)
     .replace(/\n{3,}/g, '\n\n')
     .trim()
     .split(/\n\n/)
     .map((para) => (para.startsWith('<div') ? para : `<p>${para.replace(/\n/g, '<br>')}</p>`))
     .join('');
-}
-
-function equation(tokens) {
-  const eq = document.createElement('div');
-  eq.className = 'eq';
-  eq.setAttribute('role', 'img');
-  eq.setAttribute('aria-label', tokens.map(spoken).join(' '));
-  for (const t of tokens) {
-    if (t.frac && t.frac[1] !== 1) {
-      const fr = document.createElement('span');
-      fr.className = `fr ${t.color || ''}`;
-      fr.innerHTML = `<span class="num">${t.frac[0]}</span><span class="bar"></span><span class="den">${t.frac[1]}</span>`;
-      eq.append(fr);
-    } else if (t.frac) {
-      eq.append(span(`whole ${t.color || ''}`, String(t.frac[0])));
-    } else if (t.q) {
-      eq.append(span('q', '?'));
-    } else {
-      eq.append(span('op', t.op));
-    }
-  }
-  return eq;
-}
-
-function spoken(t) {
-  if (t.frac) return t.frac[1] === 1 ? String(t.frac[0]) : `${t.frac[1]} dan ${t.frac[0]}`;
-  if (t.q) return 'nechchi';
-  return { '+': "qo'shuv", '−': 'ayiruv', '=': 'teng' }[t.op] || t.op;
-}
-
-/** Pitsa rasmlari: a/n, b/n va natija. */
-function pies(r, withResult) {
-  const wrap = document.createElement('div');
-  wrap.className = 'pies';
-  const result = r.op === '+' ? r.a + r.b : r.a - r.b;
-  wrap.append(pie(r.a, r.n, 'var(--slice-a)'));
-  wrap.append(span('op', r.op === '+' ? '+' : '−'));
-  wrap.append(pie(r.b, r.n, 'var(--slice-b)'));
-  if (withResult) {
-    wrap.append(span('op', '='));
-    wrap.append(pie(result, r.n, 'var(--green)'));
-  }
-  return wrap;
-}
-
-function pie(k, n, color) {
-  const R = 33;
-  const C = 37;
-  let paths = '';
-  for (let i = 0; i < n; i++) {
-    const a0 = ((i / n) * 360 - 90) * (Math.PI / 180);
-    const a1 = (((i + 1) / n) * 360 - 90) * (Math.PI / 180);
-    const x0 = C + R * Math.cos(a0);
-    const y0 = C + R * Math.sin(a0);
-    const x1 = C + R * Math.cos(a1);
-    const y1 = C + R * Math.sin(a1);
-    const large = 360 / n > 180 ? 1 : 0;
-    const fill = i < k ? color : '#FFF7E6';
-    paths += `<path d="M${C},${C} L${x0.toFixed(2)},${y0.toFixed(2)} A${R},${R} 0 ${large} 1 ${x1.toFixed(2)},${y1.toFixed(2)} Z" fill="${fill}" stroke="#E2B979" stroke-width="1.5"/>`;
-  }
-  const fig = document.createElement('figure');
-  fig.innerHTML =
-    `<svg viewBox="0 0 74 74" role="img" aria-label="${n} bo'lakdan ${k} tasi">` +
-    `<circle cx="${C}" cy="${C}" r="${R + 2}" fill="#E9B872"/>${paths}</svg>`;
-  return fig;
 }
 
 function typing() {
@@ -229,6 +214,24 @@ function mark(content, kind) {
   scrollDown();
 }
 
+/** O'quvchi yozgan son: butun qism va ustma-ust kasr. */
+function written({ whole, num, den, sign }) {
+  const wrap = document.createElement('span');
+  wrap.className = 'eq student';
+  if (sign) {
+    wrap.append(span('whole', sign));
+    return wrap;
+  }
+  if (whole) wrap.append(span('whole', whole));
+  if (num || den) {
+    const fr = document.createElement('span');
+    fr.className = 'fr';
+    fr.append(span('num', num), span('bar', ''), span('den', den));
+    wrap.append(fr);
+  }
+  return wrap;
+}
+
 function strokeIcon(kind) {
   const wrap = document.createElement('span');
   wrap.innerHTML =
@@ -238,18 +241,41 @@ function strokeIcon(kind) {
   return wrap.firstChild;
 }
 
+function celebrate() {
+  notify('success');
+  const el = document.createElement('div');
+  el.className = 'confetti';
+  el.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 18; i++) {
+    const s = document.createElement('i');
+    s.style.left = `${5 + Math.random() * 90}%`;
+    s.style.animationDelay = `${Math.random() * 0.3}s`;
+    s.style.background = ['#4C7DF0', '#F2A33A', '#1F9D55', '#D7263D'][i % 4];
+    el.append(s);
+  }
+  document.body.append(el);
+  setTimeout(() => el.remove(), 1600);
+}
+
 // ------------------------------------------------------------------ pastki panel
+
+function inputMode() {
+  const L = state?.lesson ? getLesson(state.lesson) : null;
+  const m = L?.answer?.input || 'fraction';
+  return typeof m === 'function' ? m(state.round) : m;
+}
 
 function renderDock(messages) {
   dock.replaceChildren();
-  if (state.step === 'fix') return dock.append(fractionInput());
+  dock.classList.remove('long');
+  if (state.step === 'fix') return dock.append(answerInput(inputMode()));
   if (state.step === 'explain') return dock.append(writeBox());
   const withButtons = [...messages].reverse().find((m) => m.buttons);
   if (!withButtons) return;
   const buttons = withButtons.buttons.flat();
   const values = buttons.map((b) => b.data.split(':')[2]);
 
-  if (values.includes('yes') && values.includes('no')) {
+  if (values.includes('yes') && values.includes('no') && values.length === 2) {
     const grid = document.createElement('div');
     grid.className = 'verdicts';
     for (const b of buttons) {
@@ -265,14 +291,29 @@ function renderDock(messages) {
     return dock.append(grid);
   }
 
+  // Sinflar — ikki ustunda, modullar ro'yxati uzun bo'lsa — aylantiriladi.
+  if (values.every((v) => /^g\d+$/.test(v))) {
+    const grid = document.createElement('div');
+    grid.className = 'grades';
+    for (const b of buttons) {
+      const el = document.createElement('button');
+      el.className = 'btn option';
+      el.textContent = b.text;
+      el.onclick = () => choose(b, b.text, b.data.split(':')[2]);
+      grid.append(el);
+    }
+    return dock.append(grid);
+  }
+  if (buttons.length > 5) dock.classList.add('long');
+
   buttons.forEach((b, i) => {
     const v = b.data.split(':')[2];
     const el = document.createElement('button');
-    const primary = ['next', 'go', 'student'].includes(v) || (buttons.length === 1);
-    const ghost = ['stats', 'teacher', 'home'].includes(v);
+    const primary = ['next', 'go', 'student'].includes(v) || buttons.length === 1;
+    const ghost = ['stats', 'teacher', 'home', 'back', 'topics'].includes(v);
     el.className = `btn ${primary ? 'primary' : ghost ? 'ghost' : 'option'}`;
     el.textContent = b.text;
-    el.onclick = () => (v === 'stats' ? send({ type: 'button', data: b.data }) : choose(b, b.text, v));
+    el.onclick = () => (['stats', 'topics', 'back'].includes(v) ? send({ type: 'button', data: b.data }) : choose(b, b.text, v));
     dock.append(el);
     if (i === 0 && primary) el.focus({ preventScroll: true });
   });
@@ -280,59 +321,118 @@ function renderDock(messages) {
 
 function choose(b, label, value) {
   haptic('light');
-  if (!['go', 'next', 'student', 'teacher', 'home'].includes(value)) mark(label, value === 'yes' || value === 'no' ? value : null);
+  const silent = ['go', 'next', 'student', 'teacher', 'home'].includes(value) || /^[gml]\d/.test(value);
+  if (!silent) mark(label, value === 'yes' || value === 'no' ? value : null);
   send({ type: 'button', data: b.data });
 }
 
-function fractionInput() {
+/**
+ * Javob klaviaturasi. mode:
+ *   'int'      — butun son;
+ *   'fraction' — surat va maxraj;
+ *   'mixed'    — butun qism (ixtiyoriy), surat va maxraj;
+ *   'sign'     — <, = yoki >.
+ */
+function answerInput(mode) {
   const box = document.createElement('div');
-  let parts = ['', ''];
-  let active = 0;
-  box.innerHTML = `
-    <div class="fraction-input">
-      <div class="slots" aria-label="Javob: surat va maxraj">
-        <button class="slot active" data-i="0" aria-label="Surat"></button>
-        <span class="bar"></span>
-        <button class="slot" data-i="1" aria-label="Maxraj"></button>
-      </div>
-    </div>
-    <div class="keys"></div>`;
-  const slots = box.querySelectorAll('.slot');
-  const keys = box.querySelector('.keys');
+  if (mode === 'sign') {
+    box.className = 'signs';
+    for (const [sign, label] of [['<', 'kichik'], ['=', 'teng'], ['>', 'katta']]) {
+      const el = document.createElement('button');
+      el.className = 'sign';
+      el.innerHTML = `<b>${sign === '<' ? '&lt;' : sign === '>' ? '&gt;' : '='}</b><small>${label}</small>`;
+      el.setAttribute('aria-label', label);
+      el.onclick = () => {
+        haptic('light');
+        mark(written({ sign }));
+        send({ type: 'text', text: sign });
+      };
+      box.append(el);
+    }
+    return box;
+  }
+
+  const names = mode === 'int' ? ['whole'] : mode === 'fraction' ? ['num', 'den'] : ['whole', 'num', 'den'];
+  const labels = { whole: 'Butun qism', num: 'Surat', den: 'Maxraj' };
+  const val = { whole: '', num: '', den: '' };
+  let active = names[0];
+
+  const field = document.createElement('div');
+  field.className = `answer-field ${mode}`;
+  const slots = {};
+  for (const n of names) {
+    const s = document.createElement('button');
+    s.className = `slot ${n}`;
+    s.setAttribute('aria-label', labels[n]);
+    s.onclick = () => {
+      active = n;
+      refresh();
+    };
+    slots[n] = s;
+  }
+  if (slots.whole) field.append(slots.whole);
+  if (slots.num) {
+    const fr = document.createElement('div');
+    fr.className = 'slots';
+    const bar = document.createElement('span');
+    bar.className = 'bar';
+    fr.append(slots.num, bar, slots.den);
+    field.append(fr);
+  }
+
+  const hint = document.createElement('div');
+  hint.className = 'answer-hint';
+
+  const keys = document.createElement('div');
+  keys.className = 'keys';
   const sendBtn = document.createElement('button');
-  const refresh = () => {
-    slots.forEach((s, i) => {
-      s.textContent = parts[i];
-      s.classList.toggle('active', i === active);
-    });
-    sendBtn.disabled = !(parts[0] && parts[1]);
+  const ready = () => {
+    const frac = val.num !== '' && val.den !== '';
+    const partial = (val.num !== '') !== (val.den !== '');
+    if (mode === 'int') return val.whole !== '';
+    if (mode === 'fraction') return frac;
+    return !partial && (frac || val.whole !== '');
   };
-  slots.forEach((s) => (s.onclick = () => ((active = Number(s.dataset.i)), refresh())));
-  for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '↓']) {
+  const refresh = () => {
+    for (const n of names) {
+      slots[n].textContent = val[n];
+      slots[n].classList.toggle('active', n === active);
+    }
+    hint.textContent =
+      mode === 'mixed' ? `${labels[active]} · butun qism bo'lmasa, bo'sh qoldiring` : mode === 'fraction' ? labels[active] : 'Javob';
+    sendBtn.disabled = !ready();
+  };
+  const next = () => {
+    active = names[(names.indexOf(active) + 1) % names.length];
+  };
+  for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '→']) {
     const el = document.createElement('button');
     el.className = 'key';
     el.textContent = k;
-    el.setAttribute('aria-label', { '⌫': "O'chirish", '↓': "Maxrajga o'tish" }[k] || k);
+    el.setAttribute('aria-label', { '⌫': "O'chirish", '→': 'Keyingi katak' }[k] || k);
+    if (k === '→' && names.length === 1) el.style.visibility = 'hidden';
     el.onclick = () => {
       haptic('soft');
-      if (k === '↓') active = active === 0 ? 1 : 0;
+      if (k === '→') next();
       else if (k === '⌫') {
-        if (!parts[active] && active === 1) active = 0;
-        else parts[active] = parts[active].slice(0, -1);
-      } else if (parts[active].length < 3) parts[active] += k;
+        if (val[active] === '' && names.indexOf(active) > 0) active = names[names.indexOf(active) - 1];
+        else val[active] = val[active].slice(0, -1);
+      } else if (val[active].length < 4) val[active] += k;
       refresh();
     };
     keys.append(el);
   }
   sendBtn.className = 'key send';
   sendBtn.textContent = 'Yuborish';
-  sendBtn.style.gridColumn = '1 / -1';
   sendBtn.onclick = () => {
-    const tokens = [{ frac: [Number(parts[0]), Number(parts[1])], color: 'student' }];
-    mark(equation(tokens));
-    send({ type: 'text', text: `${parts[0]}/${parts[1]}` });
+    if (!ready()) return;
+    const { whole, num, den } = val;
+    const text = num !== '' ? `${whole ? `${whole} ` : ''}${num}/${den}` : whole;
+    mark(written({ whole, num, den }));
+    send({ type: 'text', text });
   };
   keys.append(sendBtn);
+  box.append(field, hint, keys);
   refresh();
   return box;
 }
@@ -357,22 +457,6 @@ function writeBox() {
   return box;
 }
 
-function showError(event) {
-  const el = document.createElement('section');
-  el.className = 'entry appear note';
-  el.textContent = "Internet bilan aloqa uzildi 📶 Ulanishni tekshirib, qayta urinib ko'ring.";
-  page.append(el);
-  const retry = document.createElement('button');
-  retry.className = 'btn primary';
-  retry.textContent = 'Qayta urinish';
-  retry.onclick = () => {
-    el.remove();
-    send(event);
-  };
-  dock.replaceChildren(retry);
-  scrollDown();
-}
-
 // ------------------------------------------------------------------ yuqori panel
 
 function renderTop(prevMood = 0) {
@@ -391,9 +475,10 @@ function renderTop(prevMood = 0) {
     notify('warning');
   }
   // Yutuqlar har bir dars uchun alohida; dars tanlanmagan bo'lsa — nol.
+  const L = state.lesson ? getLesson(state.lesson) : null;
   const pr = currentProgress(state) || { xp: 0, adapt: { level: 1, recent: [] } };
   const lvl = levelFor(pr.xp);
-  $('title').textContent = `${lvl + 1}-daraja · qiyinlik ${adaptive.params(pr).label}`;
+  $('title').textContent = L ? `${L.grade}-sinf · ${L.short} · ${adaptive.params(pr, L).label}` : 'Mavzu tanlanmagan';
   $('xp').textContent = `⭐ ${pr.xp}`;
   const streak = $('streak');
   streak.hidden = !(state.days >= 2);
@@ -413,7 +498,7 @@ function avatar(mood) {
     2: 'M16 31 Q23 40 30 31 Z',
     3: 'M15 30 Q23 42 31 30 Z',
   };
-  const m = Math.max(-2, Math.min(3, mood));
+  const m = Math.max(-2, Math.min(3, Math.round(mood)));
   const eyes =
     m >= 3
       ? '<path d="M14 21 l2 -4 l2 4 l-4 -2.5 h4 z M27 21 l2 -4 l2 4 l-4 -2.5 h4 z" fill="#F2A33A"/>'
@@ -525,7 +610,10 @@ if (tg) {
   tg.setHeaderColor?.('#FFFFFF');
   tg.setBackgroundColor?.('#FCFDFF');
 }
-renderTop();
-if (ONLINE) send({ type: 'resume' });
-else if (state && state.role) send({ type: 'button', data: `${state.roundNo}:${state.step}:go` });
-else send({ type: 'command', name: 'start' });
+
+(async () => {
+  state = await load();
+  renderTop();
+  if (state && state.role) send({ type: 'button', data: `${state.roundNo}:${state.step}:go` });
+  else send({ type: 'command', name: 'start' });
+})();

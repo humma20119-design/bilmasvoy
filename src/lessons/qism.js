@@ -33,7 +33,7 @@ export const titles = [
 export const kinds = { mashq: 'Misol', matnli: 'Matnli masala', nostandart: "Qismi bo'yicha sonni topish" };
 
 export const levels = {
-  1: { maxN: 5, maxQ: 10, pUnit: 0.6, pCorrect: 0.2, kinds: { mashq: 1 } },
+  1: { maxN: 5, maxQ: 10, pUnit: 0.45, pCorrect: 0.2, kinds: { mashq: 1 } },
   2: { maxN: 8, maxQ: 12, pUnit: 0.3, pCorrect: 0.25, kinds: { mashq: 0.5, matnli: 0.5 } },
   3: { maxN: 10, maxQ: 15, pUnit: 0.2, pCorrect: 0.3, kinds: { mashq: 0.3, matnli: 0.35, nostandart: 0.35 } },
 };
@@ -94,6 +94,30 @@ export const misconceptions = [
     hint: (p) =>
       `Sonning qismi sonning o'zidan <b>kichik</b> bo'lishi kerak-ku: ${p.N} dan ${p.N * p.a} katta chiqdi! ` +
       `Avval ${p.n} ta teng bo'lakka bo'lamiz: ${p.N} : ${p.n} = ${p.N / p.n}, keyin ${p.a} ta bo'lak olamiz: ${part(p)}.`,
+  },
+  {
+    // Bitta ulushni topishda bo'lish o'rniga ko'paytirish (24 ning ¼ qismi → 96).
+    id: 'q_times',
+    kinds: BASIC,
+    when: (p) => p.a === 1,
+    result: (p) => [p.N * p.n, 1],
+    where: "Bo'lish o'rniga ko'paytirdim",
+    think: (p) => [`${p.N} × ${p.n} = ${p.N * p.n}`],
+    hint: (p) =>
+      `Sonning qismi sonning o'zidan <b>kichik</b> bo'ladi, ${p.N * p.n} esa ${p.N} dan katta! ${p.N} ni ${p.n} ta teng bo'lakka <b>bo'lamiz</b>: ` +
+      `${p.N} : ${p.n} = ${p.N / p.n}.`,
+  },
+  {
+    // Maxrajni sondan ayirish (24 ning ¼ qismi → 20).
+    id: 'q_minus',
+    kinds: BASIC,
+    when: (p) => p.a === 1 && p.N > p.n,
+    result: (p) => [p.N - p.n, 1],
+    where: 'Sondan maxrajni ayirdim',
+    think: (p) => [`${p.N} − ${p.n} = ${p.N - p.n}`],
+    hint: (p) =>
+      `${pretty([1, p.n])} — bu ${p.n} ta teng bo'lakdan bittasi. ${p.N} ni ${p.n} ta teng bo'lakka bo'lamiz: ${p.N} : ${p.n} = ${p.N / p.n}. ` +
+      `Ayirish emas, bo'lish kerak.`,
   },
   {
     // Kattaliklar: birliklar munosabatini adashtirish (1 soat = 100 minut, 1 sutka = 12 soat va h.k.).
@@ -207,6 +231,7 @@ export function statement(p) {
 }
 
 export const answer = {
+  input: 'int',
   example: '18',
   prompt: 'Javobni son bilan yozib yuboring (masalan: <b>18</b>).',
   invalid: "Javobni raqamlar bilan yozing, masalan: <b>18</b> 🙂",

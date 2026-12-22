@@ -81,6 +81,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .entry { margin: 0 0 22px; max-width: 520px; }
 .entry.appear { animation: write .35s ease-out; }
 
+/* Misol rasmi — bot bilan bir xil (render.js), varaqqa yopishtirilgan qog'oz */
+.figure {
+  display: block; width: 100%; max-width: 520px; height: auto; margin: 2px 0 10px;
+  border-radius: 10px; box-shadow: 0 1px 0 #DCE3EF, 0 6px 16px rgba(30, 35, 64, .08);
+}
+
 /* Misol raqami — daftardagidek, qalam bilan */
 .exercise {
   font-family: var(--hand); font-weight: 700; color: var(--pencil); font-size: 18px;
@@ -136,6 +142,30 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
 }
 .dock:empty { display: none; }
+.dock.long { max-height: 52dvh; overflow-y: auto; }
+.grades { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.grades .btn + .btn { margin-top: 0; }
+
+/* Taqqoslash belgilari */
+.signs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sign {
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  border: 2px solid var(--line); background: #fff; border-radius: 18px; padding: 8px 6px 10px;
+}
+.sign b { font-family: var(--hand); font-size: 44px; line-height: 1.1; color: var(--red); }
+.sign small { font-weight: 800; font-size: 14px; color: var(--pencil); }
+.sign:active { transform: scale(.97); }
+
+/* Javob katakchalari: butun qism + ustma-ust kasr */
+.answer-field { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 6px; }
+.answer-field .slot.whole { height: 72px; width: 76px; font-size: 40px; }
+.answer-field.int .slot.whole { width: 140px; }
+.answer-hint { text-align: center; font-weight: 700; font-size: 13px; color: var(--pencil); margin-bottom: 10px; }
+
+/* Bayram — konfetti */
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; animation: fall 1.4s ease-in forwards; }
+@keyframes fall { to { transform: translateY(105vh) rotate(540deg); opacity: .6; } }
 .btn {
   display: block; width: 100%;
   border: 2px solid var(--line); background: #fff;
@@ -180,7 +210,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .key { border: 0; background: #F1F4FA; border-radius: 14px; padding: 12px 0; font-weight: 800; font-size: 22px; }
 .key:active { background: #E2E8F3; }
-.key.send { background: var(--red); color: #fff; font-size: 17px; }
+.key.send { background: var(--red); color: #fff; font-size: 17px; grid-column: 1 / -1; }
 .key.send:disabled { background: #F3B9C1; }
 
 /* O'z so'zi bilan tushuntirish */

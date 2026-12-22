@@ -26,8 +26,9 @@ export default {
       return new Response('Bad request', { status: 400 });
     }
     try {
-      // Mini App tugmasi faqat APP_URL berilganda chiqadi (hozircha o'chirilgan:
-      // ba'zi mobil tarmoqlarda workers.dev sahifasi ochilmaydi).
+      // Mini App tugmasi faqat APP_URL berilganda chiqadi. Ilova GitHub Pages'da joylashgan
+      // (workers.dev QUIC/HTTP3 e'lon qiladi va ba'zi mobil tarmoqlarda ochilmaydi); APP_URL'ni
+      // deploy jarayoni Pages manzili ochilgandagina o'rnatadi.
       await processUpdate(update, env, { appUrl: env.APP_URL || null });
     } catch (err) {
       console.error('update failed', err && err.stack ? err.stack : err);

@@ -245,6 +245,7 @@ export function statement(p) {
 }
 
 export const answer = {
+  input: (r) => (r?.kind === 'nostandart' ? 'int' : r?.op === 'toImproper' ? 'fraction' : 'mixed'),
   example: (r) => (r?.kind === 'nostandart' ? '17' : r?.op === 'toImproper' ? '17/5' : '3 2/5'),
   prompt: (r) =>
     r?.kind === 'nostandart'

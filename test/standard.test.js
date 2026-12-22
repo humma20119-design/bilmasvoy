@@ -146,6 +146,23 @@ for (const L of Object.values(LESSONS)) {
     }
   });
 
+  test(`${name}: ilovadagi klaviatura javob turiga mos`, () => {
+    const rng = rngFrom(41);
+    for (let i = 0; i < 500; i++) {
+      const p = L.generate(rng, { ...L.levels[3], kinds: ALL });
+      const mode = typeof L.answer.input === 'function' ? L.answer.input(p) : L.answer.input;
+      assert.ok(['int', 'fraction', 'mixed', 'sign'].includes(mode), `klaviatura turi: ${mode}`);
+      // Klaviaturada kiritiladigan shakl javob sifatida qabul qilinishi kerak.
+      const right = L.correct(p);
+      let text = L.answer.format(right);
+      if (mode === 'fraction' && !text.includes('/')) text = `${text}/1`;
+      if (mode === 'int') assert.match(text, /^\d+$/, `butun son kutilgan: ${text}`);
+      const ans = L.answer.parse(text);
+      assert.ok(ans && L.answer.equal(ans, right), `klaviaturadan kiritilgan javob qabul qilinmadi: ${text}`);
+      assert.equal(L.answer.checkForm?.(ans, right, p) ?? null, null, `shakl talabi: ${text}`);
+    }
+  });
+
   test(`${name}: 5) o'z so'zi bilan tushuntirish — lotin va kirill namunalari`, () => {
     const s = L.why.samples;
     for (const verdict of ['deep', 'partial', 'rule', 'wrong', 'unknown']) {

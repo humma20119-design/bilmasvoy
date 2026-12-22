@@ -150,7 +150,8 @@ export function statement(p) {
   return null;
 }
 
-export const answer = M.answer;
+// Noma'lum ko'paytuvchi — butun son, qolgan javoblar — aralash son yoki kasr.
+export const answer = { ...M.answer, input: (r) => (r?.kind === 'nostandart' ? 'int' : 'mixed') };
 export const onCorrect = M.onCorrect;
 
 export function tokens(p, value, color) {

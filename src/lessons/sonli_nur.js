@@ -177,6 +177,7 @@ export function statement(p) {
 }
 
 export const answer = {
+  input: 'mixed',
   example: '3/5',
   prompt: "Javobni kasr (masalan: <b>3/5</b>) yoki aralash son (masalan: <b>1 2/5</b>) ko'rinishida yozib yuboring.",
   invalid: "Javobni raqamlar bilan yozing: <b>3/5</b> yoki <b>1 2/5</b> 🙂",

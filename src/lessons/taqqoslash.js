@@ -234,6 +234,7 @@ export function statement(p) {
 }
 
 export const answer = {
+  input: 'sign',
   example: '&lt;',
   prompt: "To'g'ri belgini yozib yuboring: <b>&lt;</b>, <b>&gt;</b> yoki <b>=</b>.",
   invalid: "Faqat belgini yozing: <b>&lt;</b> (kichik), <b>&gt;</b> (katta) yoki <b>=</b> (teng) 🙂",

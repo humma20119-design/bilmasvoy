@@ -297,6 +297,7 @@ export function statement(p) {
 // ------------------------------------------------------------------ javob
 
 export const answer = {
+  input: 'fraction', // ilovadagi klaviatura: surat va maxraj
   example: '3/4',
   prompt: "Kasrni <b>3/4</b> ko'rinishida yozib yuboring.",
   invalid: "Kasrni raqamlar bilan, masalan <b>3/4</b> ko'rinishida yozing 🙂",

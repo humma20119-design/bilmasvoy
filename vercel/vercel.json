@@ -1,6 +1,0 @@
-{
-  "redirects": [{ "source": "/", "destination": "/app/", "permanent": false }],
-  "headers": [
-    { "source": "/app/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }] }
-  ]
-}

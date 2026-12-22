@@ -23,14 +23,44 @@ jobs:
       - name: Testlar
         run: npm test
 
-  deploy:
+  # Mini App — GitHub Pages'da (QUIC/HTTP3 e'lon qilinmaydi, Beeline kabi tarmoqlarda ham ochiladi).
+  # Pages yoqilmagan bo'lsa (Settings → Pages → Source: GitHub Actions), bu bosqich o'tkazib yuboriladi
+  # va bot oddiy buyruqlar menyusi bilan ishlayveradi.
+  pages:
     needs: test
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Mini App yig'ish
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:app
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public/app
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  deploy:
+    needs: [test, pages]
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -116,34 +146,28 @@ jobs:
             ]}' | jq -e '.ok == true'
           curl -sS "$api/setMyShortDescription" --data-urlencode "short_description=Bilmasvoyni o'rgating: kasrlardagi xatolarini toping va tushuntiring 🤔 (SVU)" | jq -e '.ok == true'
           curl -sS "$api/setMyDescription" --data-urlencode "description=Bilmasvoy hech narsani bilmaydi — uni siz o'rgatasiz! 🤔 Misollarni tekshiring, xatolarini toping va tushuntiring. (SVU)" | jq -e '.ok == true'
-          # Menyu tugmasi oddiy buyruqlar ro'yxatini ko'rsatadi (Mini App hozircha o'chirilgan).
-          curl -sS "$api/setChatMenuButton" -H 'content-type: application/json' \
-            -d '{"menu_button": {"type": "commands"}}' | jq -e '.ok == true'
           echo "✅ Bilmasvoy ishga tushdi: $URL"
 
-      - name: Mini App'ni Vercel'ga joylash (QUIC muammosi bor tarmoqlar uchun)
-        if: steps.check.outputs.ready == 'true' && env.VERCEL_TOKEN != ''
-        env:
-          URL: ${{ steps.deploy.outputs.url }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Mini App tugmasi (GitHub Pages ishlasa)
+        if: steps.check.outputs.ready == 'true'
         run: |
-          set -euo pipefail
-          rm -rf vercel-dist && mkdir vercel-dist
-          cp -r public/app vercel-dist/app
-          cp -r vercel/api vercel/vercel.json vercel-dist/
-          sed -i "s#__WORKER_URL__#${URL}#" vercel-dist/api/event.js
-          cd vercel-dist
-          npx --yes vercel@latest link --yes --project bilmasvoy --token "$VERCEL_TOKEN"
-          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN" | tee ../vercel.log
-          project_id="$(jq -r '.projectId' .vercel/project.json)"
-          team="$(jq -r '.orgId' .vercel/project.json)"
-          domain="$(curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" \
-            "https://api.vercel.com/v9/projects/${project_id}/domains?teamId=${team}" | jq -r '.domains[0].name')"
-          test -n "$domain" && test "$domain" != null
-          app="https://${domain}/app/"
-          echo "📓 Mini App (Vercel): $app"
-          cd ..
-          printf %s "$app" | npx wrangler secret put APP_URL
+          set -uo pipefail
+          app="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
           api="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
-          curl -sS "$api/setChatMenuButton" -H 'content-type: application/json' \
-            -d "{\"menu_button\": {\"type\": \"web_app\", \"text\": \"📓 Daftar\", \"web_app\": {\"url\": \"${app}\"}}}" | jq -e '.ok == true'
+          # Pages endigina joylangan bo'lsa, manzil bir necha soniyada ochiladi.
+          ok=false
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS -m 20 "$app" | grep -q '<title>Bilmasvoy</title>'; then ok=true; break; fi
+            sleep 10
+          done
+          if [ "$ok" = true ]; then
+            printf %s "$app" | npx wrangler secret put APP_URL
+            curl -sS "$api/setChatMenuButton" -H 'content-type: application/json' \
+              -d "{\"menu_button\": {\"type\": \"web_app\", \"text\": \"📓 Daftar\", \"web_app\": {\"url\": \"${app}\"}}}" | jq -e '.ok == true'
+            echo "📓 Mini App: $app"
+          else
+            echo "::notice::Mini App manzili ($app) hali ochilmayapti — GitHub Pages yoqilmagan bo'lishi mumkin. Bot oddiy menyu bilan ishlayapti."
+            timeout 90 sh -c 'yes | npx wrangler secret delete APP_URL' > /dev/null 2>&1 || true
+            curl -sS "$api/setChatMenuButton" -H 'content-type: application/json' \
+              -d '{"menu_button": {"type": "commands"}}' | jq -e '.ok == true'
+          fi

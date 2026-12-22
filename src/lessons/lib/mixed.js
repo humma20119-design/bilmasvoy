@@ -131,6 +131,7 @@ export function pile(v, color) {
 }
 
 export const answer = {
+  input: 'mixed', // ilovadagi klaviatura: butun qism, surat va maxraj
   example: '2 3/4',
   prompt: "Javobni yozib yuboring: aralash son <b>2 3/4</b>, kasr <b>3/4</b> yoki butun son <b>2</b> ko'rinishida.",
   invalid: "Javobni raqamlar bilan yozing: masalan <b>2 3/4</b> (2 butun 3/4), <b>3/4</b> yoki <b>2</b> 🙂",
