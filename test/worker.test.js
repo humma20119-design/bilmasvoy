@@ -1,92 +1,56 @@
+// Izquvar boti: o'yinni ochadigan tugma, eski tugmalarga javob, webhook va Telegram imzosi.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
-import worker, { processUpdate, webhookSecret } from '../src/worker.js';
+import { createHmac } from 'node:crypto';
+import worker, { processUpdate, webhookSecret, verifyInitData } from '../src/worker.js';
+
+const APP = 'https://x.github.io/bilmasvoy/';
 
 function fakes() {
   const calls = [];
-  const db = new Map();
-  const images = new Map();
-  const fail = { photo: false };
-  return {
-    calls,
-    db,
-    images,
-    fail,
-    deps: {
-      telegram: async (method, body) => {
-        calls.push({ method, body });
-        if (method === 'sendPhoto' && fail.photo) throw new Error('sendPhoto: Bad Request');
-        if (method === 'sendPhoto') return { photo: [{ file_id: 'small' }, { file_id: 'F' + calls.length }] };
-        return {};
-      },
-      store: {
-        load: async (id) => (db.has(id) ? JSON.parse(db.get(id)) : null),
-        save: async (id, st) => db.set(id, JSON.stringify(st)),
-        getImage: async (k) => images.get(k) || null,
-        saveImage: async (k, v) => images.set(k, v),
-      },
-      sleep: async () => {},
-    },
-  };
+  return { calls, telegram: async (method, body) => (calls.push({ method, body }), {}) };
 }
+const msg = (text, type = 'private') => ({ message: { message_id: 5, chat: { id: 7, type }, from: { first_name: 'Ali' }, text } });
 
-const msg = (text, type = 'private') => ({ message: { chat: { id: 7, type }, from: { first_name: 'Ali' }, text } });
-
-test('/start salomlashadi va ikki rol tugmasini beradi', async () => {
+test("/start o'yinni ochadigan web_app tugmasini beradi", async () => {
   const f = fakes();
-  await processUpdate(msg('/start'), {}, f.deps);
+  await processUpdate(msg('/start'), {}, { telegram: f.telegram, appUrl: APP });
   const send = f.calls.find((c) => c.method === 'sendMessage');
-  assert.match(send.body.text, /Bilmasvoy/);
-  assert.equal(send.body.parse_mode, 'HTML');
-  assert.equal(send.body.reply_markup.inline_keyboard.length, 2);
-  assert.ok(f.db.has(7));
+  assert.match(send.body.text, /Izquvar/);
+  assert.equal(send.body.reply_markup.inline_keyboard[0][0].web_app.url, APP);
 });
 
-test('tugma bosilganda javob beriladi va eski tugmalar olib tashlanadi', async () => {
+test('yordam buyrug\'i o\'yin qoidasini tushuntiradi, oddiy matnga ham tugma beriladi', async () => {
   const f = fakes();
-  await processUpdate(msg('/start'), {}, f.deps);
-  const data = f.calls[0].body.reply_markup.inline_keyboard[0][0].callback_data;
-  f.calls.length = 0;
-  await processUpdate(
-    { callback_query: { id: 'q1', data, message: { message_id: 10, chat: { id: 7, type: 'private' } } } },
-    {},
-    f.deps,
-  );
-  assert.deepEqual(f.calls.map((c) => c.method), ['answerCallbackQuery', 'editMessageReplyMarkup', 'sendMessage']);
+  await processUpdate(msg('/yordam'), {}, { telegram: f.telegram, appUrl: APP });
+  await processUpdate(msg('salom'), {}, { telegram: f.telegram, appUrl: APP });
+  const [help, hello] = f.calls.filter((c) => c.method === 'sendMessage');
+  assert.match(help.body.text, /Qanday o'ynaladi/);
+  assert.ok(hello.body.reply_markup.inline_keyboard[0][0].web_app);
 });
 
-test('bosilgan tugma o\'rnida tanlangan javob qoladi, u qayta bosilmaydi', async () => {
+test("Mini App manzili bo'lmasa, tugmasiz va tushuntirish bilan javob beradi", async () => {
   const f = fakes();
-  await processUpdate(msg('/start'), {}, f.deps);
-  const keyboard = f.calls[0].body.reply_markup.inline_keyboard;
-  const data = keyboard[0][0].callback_data;
-  f.calls.length = 0;
-  await processUpdate(
-    { callback_query: { id: 'q1', data, message: { message_id: 10, chat: { id: 7, type: 'private' }, reply_markup: { inline_keyboard: keyboard } } } },
-    {},
-    f.deps,
+  await processUpdate(msg('/start'), {}, { telegram: f.telegram });
+  const send = f.calls.find((c) => c.method === 'sendMessage');
+  assert.equal(send.body.reply_markup, undefined);
+  assert.match(send.body.text, /yangilanmoqda/);
+});
+
+test('eski xabardagi tugma bosilsa — javob, eski tugmalar olinadi, yangi o\'yin taklif qilinadi', async () => {
+  const f = fakes();
+  await processUpdate({ callback_query: { id: 'q1', data: '3:judge:yes', message: { message_id: 9, chat: { id: 7, type: 'private' } } } }, {}, { telegram: f.telegram, appUrl: APP });
+  assert.deepEqual(
+    f.calls.map((c) => c.method),
+    ['answerCallbackQuery', 'editMessageReplyMarkup', 'sendMessage'],
   );
-  const edit = f.calls.find((c) => c.method === 'editMessageReplyMarkup');
-  assert.equal(edit.body.reply_markup.inline_keyboard[0][0].text, "👉 🎒 Men o'quvchiman");
-  assert.equal(edit.body.reply_markup.inline_keyboard[0][0].callback_data, 'noop');
-  const before = JSON.stringify([...f.db.entries()]);
-  f.calls.length = 0;
-  await processUpdate({ callback_query: { id: 'q2', data: 'noop', message: { message_id: 10, chat: { id: 7, type: 'private' } } } }, {}, f.deps);
-  assert.deepEqual(f.calls.map((c) => c.method), ['answerCallbackQuery']);
-  assert.equal(JSON.stringify([...f.db.entries()]), before);
 });
 
 test('guruh chatlariga javob bermaydi', async () => {
   const f = fakes();
-  await processUpdate(msg('/start', 'group'), {}, f.deps);
+  await processUpdate(msg('/start', 'group'), {}, { telegram: f.telegram, appUrl: APP });
   assert.equal(f.calls.length, 0);
-});
-
-test("noma'lum buyruq yordam xabarini chiqaradi", async () => {
-  const f = fakes();
-  await processUpdate(msg('/nimadir'), {}, f.deps);
-  assert.match(f.calls[0].body.text, /\/natija/);
 });
 
 test('webhook maxfiy kaliti tekshiriladi', async () => {
@@ -94,11 +58,7 @@ test('webhook maxfiy kaliti tekshiriladi', async () => {
   const bad = await worker.fetch(new Request('https://x/webhook', { method: 'POST', body: '{}' }), env);
   assert.equal(bad.status, 403);
   const ok = await worker.fetch(
-    new Request('https://x/webhook', {
-      method: 'POST',
-      body: '{}',
-      headers: { 'X-Telegram-Bot-Api-Secret-Token': await webhookSecret('123:ABC') },
-    }),
+    new Request('https://x/webhook', { method: 'POST', body: '{}', headers: { 'X-Telegram-Bot-Api-Secret-Token': await webhookSecret('123:ABC') } }),
     env,
   );
   assert.equal(ok.status, 200);
@@ -110,58 +70,18 @@ test("maxfiy kalit GitHub Actions'dagi sha256sum bilan bir xil", async () => {
   assert.equal(await webhookSecret(token), fromShell);
 });
 
-async function toFirstProblem(f) {
-  await processUpdate(msg('/start'), {}, f.deps);
-  // O'quvchi → 4-sinf → "Kasrlar bilan amallar" → birinchi dars → boshlash.
-  for (const [i, value] of ['student', 'g4', 'm4.11', 'l4.11.1', 'go'].entries()) {
-    const kb = [...f.calls].reverse().find((c) => c.body?.reply_markup?.inline_keyboard).body.reply_markup.inline_keyboard;
-    const b = kb.flat().find((x) => x.callback_data.endsWith(':' + value));
-    assert.ok(b, `tugma yo'q: ${value}`);
-    await processUpdate({ callback_query: { id: `q${i}`, data: b.callback_data, message: { message_id: i + 1, chat: { id: 7, type: 'private' }, reply_markup: { inline_keyboard: kb } } } }, {}, f.deps);
-  }
-}
-
-test('misol rasm bo\'lib yuboriladi, file_id saqlanadi va qayta ishlatiladi', async () => {
-  const f = fakes();
-  await toFirstProblem(f);
-  const photo = f.calls.find((c) => c.method === 'sendPhoto');
-  assert.ok(photo, 'sendPhoto chaqirilmadi');
-  assert.ok(photo.body instanceof FormData);
-  const file = photo.body.get('photo');
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  assert.deepEqual([...bytes.slice(1, 4)], [80, 78, 71]); // "PNG"
-  assert.match(photo.body.get('caption'), /To'g'rimi/);
-  assert.ok(JSON.parse(photo.body.get('reply_markup')).inline_keyboard.length > 0);
-  assert.equal(f.images.size, 1);
-  const [key, fileId] = [...f.images.entries()][0];
-  assert.ok(fileId.startsWith('F'), 'eng katta o\'lchamdagi file_id saqlanadi');
-  // Xuddi shu misol qayta kerak bo'lsa — rasm chizilmaydi, file_id ishlatiladi.
-  const st = JSON.parse(f.db.get(7));
-  f.calls.length = 0;
-  await processUpdate(msg('/natija'), {}, f.deps);
-  const goKb = f.calls.at(-1).body.reply_markup.inline_keyboard;
-  await processUpdate({ callback_query: { id: 'c', data: goKb[0][0].callback_data, message: { message_id: 3, chat: { id: 7, type: 'private' } } } }, {}, f.deps);
-  const again = f.calls.find((c) => c.method === 'sendPhoto');
-  assert.ok(!(again.body instanceof FormData));
-  assert.equal(again.body.photo, fileId);
-  assert.ok(key.includes(String(st.round.n)));
-});
-
-test('rasm yuborilmasa, misol matn bilan ustma-ust ko\'rsatiladi', async () => {
-  const f = fakes();
-  f.fail.photo = true;
-  await toFirstProblem(f);
-  const last = f.calls.at(-1);
-  assert.equal(last.method, 'sendMessage');
-  assert.match(last.body.text, /<pre>[\s\S]*───[\s\S]*<\/pre>/);
-  assert.match(last.body.text, /To'g'rimi/);
-});
-
-test("/izquvar detektiv o'yinini ochadigan tugma beradi va Bilmasvoy holatiga tegmaydi", async () => {
-  const f = fakes();
-  await processUpdate(msg('/izquvar'), {}, { ...f.deps, appUrl: 'https://x.github.io/bilmasvoy/' });
-  const send = f.calls.find((c) => c.method === 'sendMessage');
-  assert.match(send.body.text, /Izquvar/);
-  assert.equal(send.body.reply_markup.inline_keyboard[0][0].web_app.url, 'https://x.github.io/bilmasvoy/izquvar/');
-  assert.equal(f.db.size, 0);
+test("Telegram Mini App imzosi to'g'ri tekshiriladi", async () => {
+  const TOKEN = '123456:TEST-token';
+  const NOW = Date.UTC(2026, 11, 23, 6, 0);
+  const initData = (user = { id: 77, first_name: 'Ali' }, authSec = Math.floor(NOW / 1000), token = TOKEN) => {
+    const p = new URLSearchParams({ auth_date: String(authSec), query_id: 'AAE', user: JSON.stringify(user) });
+    const check = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(token).digest();
+    p.set('hash', createHmac('sha256', secret).update(check).digest('hex'));
+    return p.toString();
+  };
+  assert.equal((await verifyInitData(initData(), TOKEN, NOW)).id, 77);
+  assert.equal(await verifyInitData(initData(undefined, undefined, 'boshqa:token'), TOKEN, NOW), null);
+  assert.equal(await verifyInitData(initData().replace('Ali', 'Vali'), TOKEN, NOW), null);
+  assert.equal(await verifyInitData(initData(undefined, Math.floor(NOW / 1000) - 2 * 86400), TOKEN, NOW), null);
 });

@@ -2,10 +2,10 @@
 // javob tekshiruvdan o'tadi, ish dalillari aybdorni yagona qilib ko'rsatadi va har bir dalil kerak.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeRng } from '../public/app/izquvar/js/rng.js';
-import { buildCase, randomSpec, remaining, fits, SOLVERS } from '../public/app/izquvar/js/case.js';
-import { DISTRICT_1 } from '../public/app/izquvar/js/content.js';
-import * as cipher from '../public/app/izquvar/js/puzzles/cipher.js';
+import { makeRng } from '../public/app/js/rng.js';
+import { buildCase, randomSpec, remaining, fits, SOLVERS } from '../public/app/js/case.js';
+import { DISTRICT_1 } from '../public/app/js/content.js';
+import * as cipher from '../public/app/js/puzzles/cipher.js';
 
 const NAMES = ['Ali', 'Vali', 'Lola', 'Sardor', 'Nodira'];
 

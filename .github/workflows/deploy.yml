@@ -138,16 +138,13 @@ jobs:
           jq -e '.ok == true' webhook.json || { cat webhook.json; exit 1; }
           curl -sS "$api/setMyCommands" -H 'content-type: application/json' -d '{
             "commands": [
-              {"command": "start", "description": "Boshidan boshlash"},
-              {"command": "mavzu", "description": "Sinf va mavzuni tanlash"},
-              {"command": "yangi", "description": "Yangi misol"},
-              {"command": "natija", "description": "Natijalarim"},
-              {"command": "izquvar", "description": "🕵️ Izquvar — detektivlik agentligi"},
-              {"command": "yordam", "description": "Yordam"}
+              {"command": "start", "description": "🕵️ Agentlikka kirish"},
+              {"command": "yordam", "description": "Qanday o\u02bbynaladi"}
             ]}' | jq -e '.ok == true'
-          curl -sS "$api/setMyShortDescription" --data-urlencode "short_description=Bilmasvoyni o'rgating: kasrlardagi xatolarini toping va tushuntiring 🤔 (SVU)" | jq -e '.ok == true'
-          curl -sS "$api/setMyDescription" --data-urlencode "description=Bilmasvoy hech narsani bilmaydi — uni siz o'rgatasiz! 🤔 Misollarni tekshiring, xatolarini toping va tushuntiring. (SVU)" | jq -e '.ok == true'
-          echo "✅ Bilmasvoy ishga tushdi: $URL"
+          curl -sS "$api/setMyName" --data-urlencode "name=Izquvar" | jq -r '.description // "nom: ok"' || true
+          curl -sS "$api/setMyShortDescription" --data-urlencode "short_description=Izquvar — detektivlik agentligi. Jumboqlarni yeching, dalil to'plang, aybdorni toping 🕵️ (SVU)" | jq -e '.ok == true'
+          curl -sS "$api/setMyDescription" --data-urlencode "description=🕵️ Izquvar — mantiqiy detektiv o'yini. Shifrlangan xatlar, guvohlar, alibi jadvali, voqea joyi va izdan borish. Har kuni yangi kun ishi! (SVU)" | jq -e '.ok == true'
+          echo "✅ Izquvar boti ishga tushdi: $URL"
 
       - name: Mini App tugmasi (GitHub Pages ishlasa)
         if: steps.check.outputs.ready == 'true'
@@ -158,14 +155,14 @@ jobs:
           # Pages endigina joylangan bo'lsa, manzil bir necha soniyada ochiladi.
           ok=false
           for i in 1 2 3 4 5 6; do
-            if curl -fsS -m 20 "$app" | grep -q '<title>Bilmasvoy</title>'; then ok=true; break; fi
+            if curl -fsS -m 20 "$app" | grep -q '<title>Izquvar</title>'; then ok=true; break; fi
             sleep 10
           done
           if [ "$ok" = true ]; then
             printf %s "$app" | npx wrangler secret put APP_URL
             curl -sS "$api/setChatMenuButton" -H 'content-type: application/json' \
-              -d "{\"menu_button\": {\"type\": \"web_app\", \"text\": \"📓 Daftar\", \"web_app\": {\"url\": \"${app}\"}}}" | jq -e '.ok == true'
-            echo "📓 Mini App: $app"
+              -d "{\"menu_button\": {\"type\": \"web_app\", \"text\": \"🔍 Izquvar\", \"web_app\": {\"url\": \"${app}\"}}}" | jq -e '.ok == true'
+            echo "🔍 Izquvar Mini App: $app"
           else
             echo "::notice::Mini App manzili ($app) hali ochilmayapti — GitHub Pages yoqilmagan bo'lishi mumkin. Bot oddiy menyu bilan ishlayapti."
             timeout 90 sh -c 'yes | npx wrangler secret delete APP_URL' > /dev/null 2>&1 || true
