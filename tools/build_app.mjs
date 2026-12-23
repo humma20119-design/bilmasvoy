@@ -14,4 +14,10 @@ for (const f of ['kalam-latin-400-normal.woff2', 'kalam-latin-700-normal.woff2']
   await cp(`node_modules/@fontsource/kalam/files/${f}`, `${fonts}/${f}`);
 for (const f of ['nunito-latin-700-normal.woff2', 'nunito-latin-800-normal.woff2'])
   await cp(`node_modules/@fontsource/nunito/files/${f}`, `${fonts}/${f}`);
-console.log('Mini App tayyor: public/app');
+// Izquvar o'yini uchun shriftlar
+const iqFonts = 'public/app/izquvar/fonts';
+await mkdir(iqFonts, { recursive: true });
+await cp('node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2', `${iqFonts}/special-elite-latin-400-normal.woff2`);
+for (const f of ['nunito-latin-600-normal.woff2', 'nunito-latin-800-normal.woff2'])
+  await cp(`node_modules/@fontsource/nunito/files/${f}`, `${iqFonts}/${f}`);
+console.log('Mini App tayyor: public/app (Bilmasvoy va Izquvar)');

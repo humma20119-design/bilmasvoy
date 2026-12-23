@@ -97,3 +97,19 @@ Kerakli GitHub Secrets:
 - `CLOUDFLARE_ACCOUNT_ID` — Cloudflare akkaunt ID
 
 D1 bazasi, webhook va bot buyruqlari avtomatik sozlanadi.
+
+## 🕵️ Izquvar — detektivlik o'yini (0.9.0)
+
+Hamma yoshdagilar uchun mantiqiy detektiv o'yini. Manzil: `https://<owner>.github.io/bilmasvoy/izquvar/`,
+botda — `/izquvar` buyrug'i. Kod: `public/app/izquvar/` (server kerak emas, hammasi telefonda).
+
+- **Ish** — gumonlanuvchilar (ko'zoynak, bosh kiyim, sharf, kiyim rangi) va dalillar zanjiri. Har bir jumboq bitta
+  dalil ochadi ("Aybdor ko'zoynak taqadi"); dalillar birgalikda aybdorni yagona qilib ko'rsatadi va har biri kerak
+  (`js/case.js`, testlar `test/izquvar.test.js`).
+- **6 xil jumboq** (`js/puzzles/`): shifrlangan xat (siljish g'ildiragi, raqamli, teskari, ikki qatlamli), guvohlar
+  (kim rost gapiryapti), alibi jadvali, voqealar tartibi, voqea joyi (rasmdagi yolg'on), izdan borish (xarita).
+  Har birining yechimi yagonaligi to'liq tekshiriladi; qiyinlik 1–5.
+- **1-tuman "Eski shahar"** — 10 ta ish (oxirgisi — "Soya" boss ishi), **kun ishi** (hamma uchun bir xil, ketma-ket
+  kunlarga bonus) va cheksiz **tasodifiy ishlar**.
+- Unvonlar (Stajyor → Afsonaviy izquvar), tajriba, tangalar (maslahat uchun), yulduzlar (xato va maslahatsiz — 3 ⭐).
+- Ishlar urug'dan (seed) tuziladi — keyingi qadam: guruh bo'lib o'ynash (har kim o'z dalillarini ko'radi).

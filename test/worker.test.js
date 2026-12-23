@@ -156,3 +156,12 @@ test('rasm yuborilmasa, misol matn bilan ustma-ust ko\'rsatiladi', async () => {
   assert.match(last.body.text, /<pre>[\s\S]*───[\s\S]*<\/pre>/);
   assert.match(last.body.text, /To'g'rimi/);
 });
+
+test("/izquvar detektiv o'yinini ochadigan tugma beradi va Bilmasvoy holatiga tegmaydi", async () => {
+  const f = fakes();
+  await processUpdate(msg('/izquvar'), {}, { ...f.deps, appUrl: 'https://x.github.io/bilmasvoy/' });
+  const send = f.calls.find((c) => c.method === 'sendMessage');
+  assert.match(send.body.text, /Izquvar/);
+  assert.equal(send.body.reply_markup.inline_keyboard[0][0].web_app.url, 'https://x.github.io/bilmasvoy/izquvar/');
+  assert.equal(f.db.size, 0);
+});

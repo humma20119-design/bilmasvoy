@@ -66,7 +66,20 @@ export async function processUpdate(update, env, deps = {}) {
     const cmd = text.match(/^\/(\w+)/);
     if (cmd) {
       const name = cmd[1].toLowerCase();
-      const known = ['start', 'yangi', 'natija', 'yordam', 'help'];
+      if (name === 'izquvar') {
+        // Yangi detektiv o'yini — Mini App'da ochiladi (Bilmasvoy bilan bir xil xostingda).
+        const url = deps.appUrl ? `${deps.appUrl.replace(/\/?$/, '/')}izquvar/` : null;
+        await tg('sendMessage', {
+          chat_id: chatId,
+          text: url
+            ? "🕵️ <b>Izquvar</b> — detektivlik agentligi.\n\nJumboqlarni yeching, dalil to'plang va aybdorni toping. Eski shaharda 10 ta ish sizni kutyapti!"
+            : "🕵️ Izquvar hozircha ishga tushmagan. Birozdan keyin urinib ko'ring.",
+          parse_mode: 'HTML',
+          ...(url ? { reply_markup: { inline_keyboard: [[{ text: "🔍 Agentlikka kirish", web_app: { url } }]] } } : {}),
+        });
+        return;
+      }
+      const known = ['start', 'mavzu', 'yangi', 'natija', 'yordam', 'help'];
       event = { type: 'command', name: known.includes(name) ? (name === 'help' ? 'yordam' : name) : 'yordam', firstName: msg.from && msg.from.first_name };
     } else if (text) {
       event = { type: 'text', text, firstName: msg.from && msg.from.first_name };

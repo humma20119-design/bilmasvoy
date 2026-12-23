@@ -142,6 +142,7 @@ jobs:
               {"command": "mavzu", "description": "Sinf va mavzuni tanlash"},
               {"command": "yangi", "description": "Yangi misol"},
               {"command": "natija", "description": "Natijalarim"},
+              {"command": "izquvar", "description": "🕵️ Izquvar — detektivlik agentligi"},
               {"command": "yordam", "description": "Yordam"}
             ]}' | jq -e '.ok == true'
           curl -sS "$api/setMyShortDescription" --data-urlencode "short_description=Bilmasvoyni o'rgating: kasrlardagi xatolarini toping va tushuntiring 🤔 (SVU)" | jq -e '.ok == true'

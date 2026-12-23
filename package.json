@@ -1,6 +1,6 @@
 {
   "name": "bilmasvoy",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "description": "Bilmasvoy — o'quvchi o'rgatadigan Telegram bot (SVU)",
@@ -10,8 +10,9 @@
     "build:app": "node tools/build_app.mjs"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0",
     "@fontsource/kalam": "^5.0.0",
-    "@fontsource/nunito": "^5.0.0"
+    "@fontsource/nunito": "^5.0.0",
+    "@fontsource/special-elite": "^5.3.1",
+    "wrangler": "^4.0.0"
   }
 }
