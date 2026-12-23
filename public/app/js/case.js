@@ -108,8 +108,20 @@ function people(rng, count) {
  */
 export function buildCase(spec, seed = spec.id) {
   const rng = makeRng(seedOf(`izquvar:${seed}`));
-  const k = spec.steps.length;
-  const { list, culprit, clues } = makeSuspects(rng.fork('suspects'), spec.n, k);
+  // Soxta dalilli ishda bitta jumboq aybdor qoldirgan yolg'on dalilni ochadi.
+  const k = spec.steps.length - (spec.fake ? 1 : 0);
+  let made = null;
+  for (let t = 0; t < 60 && !made; t++) {
+    const m = makeSuspects(rng.fork(t ? `suspects${t}` : 'suspects'), spec.n, k);
+    if (!spec.fake) made = m;
+    else {
+      const fake = plantFake(rng.fork(`fake${t}`), m, spec.d);
+      if (fake) made = { ...m, clues: [...m.clues, fake] };
+    }
+  }
+  if (!made) throw new Error('case: soxta dalil tuzilmadi');
+  const { list, culprit, clues } = made;
+  const fakeAt = spec.fake ? 1 + rng.fork('fakeAt').int(0, spec.steps.length - 2) : -1;
   const folk = people(rng.fork('people'), spec.n + 16);
   const jobs = rng.shuffle(JOBS);
   const suspects = list.map((s, i) => ({
@@ -130,7 +142,9 @@ export function buildCase(spec, seed = spec.id) {
   const motive = prng0.pick(MOTIVES);
   const witnesses = folk.slice(spec.n).map((p) => p.name);
   const place = spec.place || rng.pick(PLACES);
-  const order = rng.shuffle([...clues.keys()]);
+  // Haqiqiy dalillar tartibi aralashtiriladi, soxtasi (oxirgi) — belgilangan qadamda.
+  const realOrder = rng.shuffle([...Array(k).keys()]);
+  const order = spec.steps.map((_, i) => (i === fakeAt ? k : realOrder.shift()));
   let w = 0;
   const takeNames = (m) => {
     const out = witnesses.slice(w, w + m);
@@ -152,7 +166,7 @@ export function buildCase(spec, seed = spec.id) {
     }
     if (type === 'scene') ctx = { witness: `Qorovul ${takeNames(1)[0]}` };
     const puzzle = SOLVERS[type].generate(prng, d, ctx);
-    return { type, d, clue, clueText: text, puzzle, title: PUZZLES[type].name };
+    return { type, d, clue, clueText: text, puzzle, title: PUZZLES[type].name, fake: i === fakeAt };
   });
   return {
     id: spec.id,
@@ -163,6 +177,8 @@ export function buildCase(spec, seed = spec.id) {
     place,
     d: spec.d,
     boss: Boolean(spec.boss),
+    fake: Boolean(spec.fake),
+    timed: spec.timed || 0,
     motive,
     suspects,
     culprit,
@@ -184,6 +200,44 @@ export function remaining(c, solvedSteps) {
   return c.suspects.map((s, i) => i).filter((i) => solvedSteps.every((j) => fits(c.suspects[i], c.steps[j].clue)));
 }
 
+/** Haqiqiy (soxta bo'lmagan) dalillar qadamlari. */
+export function realSteps(c) {
+  return c.steps.map((_, i) => i).filter((i) => !c.steps[i].fake);
+}
+
+/** Ikki dalil bir-biriga to'g'ridan-to'g'ri zidmi (hech kim ikkalasiga birdan mos kela olmaydi)? */
+function contradicts(a, b) {
+  if (BOOL_TRAITS.includes(a.trait) || BOOL_TRAITS.includes(b.trait)) return a.trait === b.trait && a.value !== b.value;
+  if (a.trait === 'color' && b.trait === 'color') return a.value !== b.value;
+  if (a.trait === 'color' && b.trait === 'notColor') return a.value === b.value;
+  if (a.trait === 'notColor' && b.trait === 'color') return a.value === b.value;
+  return false;
+}
+
+/**
+ * Soxta dalil: aybdorga mos kelmaydi (shuning uchun hamma dalil birga — hech kim qolmaydi).
+ * Uni olib tashlasak — aynan aybdor qoladi; boshqa istalgan dalilni olib tashlasak — bitta odam qolmaydi
+ * (yo hech kim, yo bir nechta). Demak, qaysi dalil soxta ekanini mantiq bilan aniq topish mumkin.
+ */
+function plantFake(rng, m, d = 1) {
+  const { list, culprit, clues } = m;
+  const cand = [];
+  for (const t of BOOL_TRAITS) cand.push({ trait: t, value: !list[culprit][t] });
+  for (const c of COLORS) if (c.id !== list[culprit].color) cand.push({ trait: 'notColor', value: list[culprit].color }, { trait: 'color', value: c.id });
+  const count = (cs) => list.filter((s) => cs.every((c) => fits(s, c))).length;
+  for (const f of rng.shuffle(cand)) {
+    if (clues.some((c) => c.trait === f.trait && c.value === f.value)) continue;
+    if (clues.some((c) => clueText(c) === clueText(f))) continue;
+    // Qiyinroq ishlarda soxta dalil boshqa bitta dalilga ochiqdan-ochiq zid bo'lmaydi
+    // ("ko'zoynak taqadi" — "taqmaydi" kabi): uni faqat gumonlanuvchilarni solishtirib topish mumkin.
+    if (d >= 3 && clues.some((c) => contradicts(f, c))) continue;
+    const ok = clues.every((_, j) => count([...clues.filter((__, x) => x !== j), f]) !== 1);
+    // Soxta dalil kamida bitta begunohni "oqlashi" kerak — aks holda u e'tiborga olinmay qoladi.
+    if (ok && list.some((s, i) => i !== culprit && !fits(s, f))) return f;
+  }
+  return null;
+}
+
 /** Kunlik va tasodifiy ishlar uchun spesifikatsiya. */
 export function randomSpec(seed, rankIndex, label) {
   const rng = makeRng(seedOf(`spec:${seed}`));
@@ -198,5 +252,8 @@ export function randomSpec(seed, rankIndex, label) {
     d,
     n: Math.min(8, Math.max(k + 1, 4 + Math.floor(rankIndex / 1.2))),
     steps,
+    // Unvon oshgach: soxta dalil va shoshilinch ishlar ham chiqadi.
+    fake: rankIndex >= 3 && k >= 3 && rng.chance(0.35),
+    timed: rankIndex >= 2 && rng.chance(0.3) ? 6 + 3 * k : 0,
   };
 }

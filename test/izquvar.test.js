@@ -3,11 +3,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../public/app/js/rng.js';
-import { buildCase, randomSpec, remaining, fits, SOLVERS } from '../public/app/js/case.js';
+import { buildCase, randomSpec, remaining, realSteps, fits, SOLVERS } from '../public/app/js/case.js';
 import { ALL_CASES } from '../public/app/js/content.js';
 import * as cipher from '../public/app/js/puzzles/cipher.js';
 
 const NAMES = ['Ali', 'Vali', 'Lola', 'Sardor', 'Nodira'];
+
+/** Soxta dalil: hammasi birga — hech kim; soxtasiz — aybdor; boshqa dalilsiz — bitta odam emas. */
+function checkFake(c, spec) {
+  const fakes = c.steps.map((s, i) => (s.fake ? i : -1)).filter((i) => i >= 0);
+  assert.equal(fakes.length, spec.fake ? 1 : 0, `${spec.id}: soxta dalillar soni`);
+  if (!spec.fake) return;
+  const all = c.steps.map((_, i) => i);
+  assert.deepEqual(remaining(c, all), [], `${spec.id}: dalillar zid bo'lishi kerak`);
+  assert.ok(!fits(c.suspects[c.culprit], c.steps[fakes[0]].clue));
+  for (const j of realSteps(c)) assert.notEqual(remaining(c, all.filter((x) => x !== j)).length, 1, `${spec.id}: ${j} ham soxtaga o'xshaydi`);
+  assert.ok(fakes[0] > 0, 'birinchi dalil soxta bo\'lmaydi');
+}
 
 test('shifr: siljitish, raqam va teskari yozuv qaytariladi', () => {
   const t = "AYBDORNING KIYIMI KO'K EMAS";
@@ -59,11 +71,12 @@ test("kampaniya ishlari: dalillar aybdorni yagona ko'rsatadi, har bir dalil kera
     const c = buildCase(spec);
     assert.equal(c.suspects.length, spec.n);
     assert.equal(c.steps.length, spec.steps.length);
-    const all = c.steps.map((_, i) => i);
+    const all = realSteps(c);
     assert.deepEqual(remaining(c, all), [c.culprit], spec.id);
     for (const j of all) assert.ok(remaining(c, all.filter((x) => x !== j)).length > 1, `${spec.id}: ${j}-dalil ortiqcha`);
-    // Har bir dalil haqiqatan aybdorga mos
-    for (const st of c.steps) assert.ok(fits(c.suspects[c.culprit], st.clue));
+    // Har bir haqiqiy dalil aybdorga mos
+    for (const j of all) assert.ok(fits(c.suspects[c.culprit], c.steps[j].clue));
+    checkFake(c, spec);
     // Ko'rinishlari takrorlanmaydi
     const sigs = c.suspects.map((s) => `${s.glasses}${s.hat}${s.scarf}${s.color}`);
     assert.equal(new Set(sigs).size, sigs.length);
@@ -77,9 +90,10 @@ test('tasodifiy va kunlik ishlar: 300 ta urug\'da ham shartlar bajariladi', () =
   for (let i = 0; i < 300; i++) {
     const spec = randomSpec(`r${i}`, i % 7);
     const c = buildCase(spec);
-    const all = c.steps.map((_, j) => j);
+    const all = realSteps(c);
     assert.deepEqual(remaining(c, all), [c.culprit]);
     for (const j of all) assert.ok(remaining(c, all.filter((x) => x !== j)).length > 1);
+    checkFake(c, spec);
   }
 });
 

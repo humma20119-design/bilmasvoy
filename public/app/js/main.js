@@ -1,6 +1,6 @@
 // Izquvar — detektivlik o'yini (Telegram Mini App). Hammasi telefonda ishlaydi, server kerak emas:
 // ishlar urug'dan tuziladi, natijalar Telegram bulutida (CloudStorage) va qurilmada saqlanadi.
-import { buildCase, randomSpec, SOLVERS, fits } from './case.js';
+import { buildCase, randomSpec, SOLVERS, fits, realSteps } from './case.js';
 import { DISTRICTS, ALL_CASES, PUZZLES, REVEAL, RANKS, rankOf, COLORS, PLACE_IN, capital, TEMPERS } from './content.js';
 import { portrait, describe, room, LENS } from './art.js';
 import { shiftText, reverseWords } from './puzzles/cipher.js';
@@ -125,6 +125,8 @@ const stars = (n, total = 3) =>
   `<span class="stars" aria-label="${n} yulduz">${Array.from({ length: total }, (_, i) => `<svg viewBox="0 0 24 24" class="${i < n ? 'on' : 'off'}">${STAR}</svg>`).join('')}</span>`;
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg>';
 
+function sfx() {}
+
 function haptic(kind = 'light') {
   try {
     tg?.HapticFeedback?.impactOccurred(kind);
@@ -183,6 +185,34 @@ function closeSheet() {
 
 // ------------------------------------------------------------------ ekranlar
 
+let ticker = null;
+/** Shoshilinch ish: qolgan vaqt (soniya). */
+function timeLeft(key) {
+  const c = caseOf(key);
+  const run = S.runs[key];
+  if (!c.timed || !run?.started) return null;
+  const end = run.done ? run.finishedAt || Date.now() : Date.now();
+  return Math.round(c.timed * 60 - (end - run.started) / 1000);
+}
+const mmss = (sec) => `${sec < 0 ? '-' : ''}${Math.floor(Math.abs(sec) / 60)}:${String(Math.abs(sec) % 60).padStart(2, '0')}`;
+function timerChip(key) {
+  const t = timeLeft(key);
+  if (t === null) return '';
+  return `<span class="timer${t < 0 ? ' late' : t < 120 ? ' low' : ''}" data-timer>⏱ ${t < 0 ? 'Vaqt tugadi' : mmss(t)}</span>`;
+}
+function startTicker() {
+  clearInterval(ticker);
+  if (!ui.key || !caseOf(ui.key).timed) return;
+  ticker = setInterval(() => {
+    document.querySelectorAll('[data-timer]').forEach((el) => {
+      const t = timeLeft(ui.key);
+      el.textContent = t === null ? '' : `⏱ ${t < 0 ? 'Vaqt tugadi' : mmss(t)}`;
+      el.classList.toggle('low', t !== null && t >= 0 && t < 120);
+      el.classList.toggle('late', t !== null && t < 0);
+    });
+  }, 1000);
+}
+
 function render() {
   try {
     if (ui.screen === 'home') tg?.BackButton?.hide();
@@ -196,6 +226,7 @@ function render() {
   el.className = 'screen';
   app.append(el);
   screens[ui.screen](el);
+  startTicker();
   el.querySelectorAll('[data-act="back"]').forEach((b) => (b.onclick = back));
 }
 
@@ -297,7 +328,8 @@ function homeScreen(el) {
 
 function openCase(key) {
   haptic();
-  runOf(key);
+  const run = runOf(key);
+  if (caseOf(key).timed && !run.started && !run.done) run.started = Date.now();
   save();
   go({ screen: 'case', key });
 }
@@ -315,6 +347,7 @@ function caseScreen(el) {
       <h2>${esc(c.title)}</h2>
       <p class="story">${esc(c.story)}</p>
       <div class="meta">Yo'qolgan narsa: <b>${esc(c.item)}</b></div>
+      ${c.fake || c.timed ? `<div class="twists">${c.fake ? "<span class=\"twist\">⚠️ Ehtiyot bo'ling: dalillardan biri soxta bo'lishi mumkin</span>" : ''}${c.timed ? `<span class="twist">🚨 Shoshilinch ish: ${c.timed} daqiqada yoping — qo'shimcha mukofot ${timerChip(ui.key)}</span>` : ''}</div>` : ''}
       <h3>Gumonlanuvchilar <small>${c.suspects.length} kishi · birini bosing</small></h3>
       <div class="suspects">${c.suspects.map((s, i) => polaroid(s, i, run.crossed.includes(i))).join('')}</div>
       <h3>Dalillar <small>${run.solved.length}/${c.steps.length} ochildi</small></h3>
@@ -389,7 +422,7 @@ function puzzleScreen(el) {
     ${topbar(c.title, PUZZLES[st.type].name)}
     <section class="puzzle">
       <div class="tools">
-        <span class="mistakes">${run.mistakes ? `Xatolar: ${run.mistakes}` : 'Xato yo\'q'}</span>
+        <span class="mistakes">${run.mistakes ? `Xatolar: ${run.mistakes}` : 'Xato yo\'q'} ${timerChip(ui.key)}</span>
         ${solved || used >= p.hints.length ? '' : `<button class="hint-btn" data-hint>💡 Maslahat · ${hintCost(used)}</button>`}
       </div>
       ${used ? `<ul class="hints">${p.hints.slice(0, used).map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
@@ -810,12 +843,13 @@ function accuseScreen(el) {
   const c = caseOf(ui.key);
   const run = runOf(ui.key);
   run.cleared = run.cleared || [];
+  if (c.fake && !run.fakeFound) return fakeScreen(el, c, run);
   const left = c.suspects.map((_, i) => i).filter((i) => !run.cleared.includes(i));
   el.innerHTML = `
     ${topbar(c.title, "So'roq xonasi")}
     <section class="puzzle interrogation">
       <p class="intro">Har bir gumonlanuvchi o'zini oqlashga urinadi. Uni so'roq qiling va <b>oqlaydigan dalilni</b> toping — ya'ni unga mos kelmaydigan dalilni. Hech bir dalil oqlay olmaydigan odam — aybdor.</p>
-      <ul class="clues-pinned">${c.steps.map((s) => `<li>${esc(s.clueText)}</li>`).join('')}</ul>
+      <ul class="clues-pinned">${c.steps.map((s) => `<li class="${s.fake ? 'fake' : ''}">${esc(s.clueText)}${s.fake ? ' <em>SOXTA</em>' : ''}</li>`).join('')}</ul>
       <div class="lineup">${c.suspects
         .map((s, i) => {
           const t = temperOf(s);
@@ -830,6 +864,47 @@ function accuseScreen(el) {
       <div class="feedback">${left.length === 1 ? `Faqat <b>${esc(c.suspects[left[0]].name)}</b> qoldi. Uni so'roq qiling!` : `Oqlanmaganlar: ${left.length}`}</div>
     </section>`;
   el.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => interrogate(Number(b.dataset.q))));
+}
+
+/** Soxta dalilli ish: so'roqdan oldin qaysi dalil soxta ekanini topish kerak. */
+function fakeScreen(el, c, run) {
+  el.innerHTML = `
+    ${topbar(c.title, 'Dalillar zid!')}
+    <section class="puzzle">
+      <div class="alarm">⚠️ Dalillar bir-biriga zid: <b>hech bir gumonlanuvchi ularning hammasiga mos kelmaydi.</b> Demak, bittasi soxta — aybdor sizni chalg'itish uchun ataylab qoldirgan.</div>
+      <p class="intro">Gumonlanuvchilarga qarang va o'ylang: qaysi dalilni olib tashlasangiz, aynan <b>bitta</b> odam qoladi? O'sha dalil — soxta.</p>
+      <div class="suspects board-mini">${c.suspects.map((s, i) => polaroid(s, i, false)).join('')}</div>
+      <div class="q">Qaysi dalil soxta?</div>
+      <div class="choices">${c.steps.map((st, k) => `<button class="choice${(run.fakeTried || []).includes(k) ? ' fits' : ''}" data-fake="${k}" ${(run.fakeTried || []).includes(k) ? 'disabled' : ''}>📌 ${esc(st.clueText)}</button>`).join('')}</div>
+      <div class="feedback bad" data-fb>${esc(run.fakeMsg || '')}</div>
+    </section>`;
+  el.querySelectorAll('[data-suspect]').forEach((b) => (b.onclick = () => suspectSheet(c, Number(b.dataset.suspect), false)));
+  el.querySelectorAll('[data-fake]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const k = Number(b.dataset.fake);
+        if (c.steps[k].fake) {
+          run.fakeFound = true;
+          run.fakeMsg = '';
+          save();
+          notify('success');
+          sfx('reveal');
+          openSheet(
+            `<h2>Soxta dalil fosh bo'ldi!</h2><p>«${esc(c.steps[k].clueText)}» — bu yolg'on. Aybdor uni ataylab qoldirgan. Usiz qolgan dalillar aynan bitta odamni ko'rsatadi.</p><button class="big-btn dark" data-ok>So'roqni boshlash</button>`,
+            (sh) => (sh.querySelector('[data-ok]').onclick = () => (closeSheet(), render())),
+          );
+          return;
+        }
+        const others = c.steps.map((_, x) => x).filter((x) => x !== k);
+        const n = c.suspects.filter((s) => others.every((x) => fits(s, c.steps[x].clue))).length;
+        run.mistakes++;
+        run.fakeTried = [...(run.fakeTried || []), k];
+        run.fakeMsg = n === 0 ? "Bu dalilni olib tashlasak ham hech kim qolmaydi. Demak, soxtasi boshqa." : `Bu dalilsiz ${n} kishi qoladi — aybdor bitta bo'lishi kerak. Soxtasi boshqa.`;
+        save();
+        notify('error');
+        render();
+      }),
+  );
 }
 
 function interrogate(i, reply = null) {
@@ -851,7 +926,7 @@ function interrogate(i, reply = null) {
         ? `<p class="verdict-ok">✓ ${esc(s.name)} oqlandi.</p><button class="big-btn dark" data-close>Keyingi gumonlanuvchi</button>`
         : `<div class="q">Qaysi dalil uni oqlaydi?</div>
            <div class="choices">${c.steps
-             .map((st, k) => `<button class="choice${tried.includes(k) ? ' fits' : ''}" data-clue="${k}" ${tried.includes(k) ? 'disabled' : ''}>📌 ${esc(st.clueText)}${tried.includes(k) ? ' <small>— unga mos keladi</small>' : ''}</button>`)
+             .map((st, k) => (st.fake ? '' : `<button class="choice${tried.includes(k) ? ' fits' : ''}" data-clue="${k}" ${tried.includes(k) ? 'disabled' : ''}>📌 ${esc(st.clueText)}${tried.includes(k) ? ' <small>— unga mos keladi</small>' : ''}</button>`))
              .join('')}</div>
            <button class="big-btn" data-blame>⚖️ ${esc(s.name)} — aybdor!</button>
            ${left.length > 1 ? '<button class="ghost-btn" data-close>Keyinroq</button>' : ''}`
@@ -916,8 +991,10 @@ function finish(key) {
   const k = c.steps.length;
   const before = rankOf(S.xp);
   const first = !S.cases[key];
-  let xp = 20 * c.d * k + 30 * st;
-  let coins = 5 * k + 5 * st;
+  run.finishedAt = Date.now();
+  const onTime = c.timed && timeLeft(key) >= 0;
+  let xp = Math.round((20 * c.d * k + 30 * st) * (onTime ? 1.25 : 1));
+  let coins = 5 * k + 5 * st + (onTime ? 15 : 0);
   const daily = key.startsWith('daily-');
   if (daily) {
     const y = new Date(Date.now() - 864e5);
@@ -932,7 +1009,7 @@ function finish(key) {
   S.xp += xp;
   S.coins += coins;
   run.done = true;
-  run.result = { stars: st, xp, coins, rankUp: rankOf(S.xp).index > before.index ? rankOf(S.xp).name : null };
+  run.result = { stars: st, xp, coins, onTime: Boolean(onTime), late: Boolean(c.timed && !onTime), rankUp: rankOf(S.xp).index > before.index ? rankOf(S.xp).name : null };
   if (campaignIndex(key) >= 0) S.cases[key] = { stars: Math.max(st, S.cases[key]?.stars || 0) };
   save();
   notify('success');
@@ -954,6 +1031,7 @@ function showResult(key, r) {
         <p>${esc(s.name)} aybini tan oldi. ${esc(capital(c.item))} egasiga qaytarildi.</p></div>
       ${outro ? `<p class="outro">${esc(outro)}</p>` : ''}
       <div class="gain"><span>⭐ +${r.xp} tajriba</span><span>🪙 +${r.coins}</span></div>
+      ${r.onTime ? '<p class="ontime">🚨 Shoshilinch ish vaqtida yopildi: +25% tajriba, +15 tanga!</p>' : r.late ? "<p class=\"ontime late\">⏱ Vaqt o'tib ketdi — bu safar qo'shimcha mukofot yo'q.</p>" : ''}
       ${r.rankUp ? `<div class="rankup">Yangi unvon!<b>${esc(r.rankUp)}</b></div>` : ''}
       ${outro && nextD ? `<p><b>Yangi tuman ochildi: «${esc(nextD.name)}»!</b></p>` : ''}
       <button class="big-btn dark" data-home>Agentlikka qaytish</button>
