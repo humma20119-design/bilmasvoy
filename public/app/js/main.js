@@ -1,7 +1,7 @@
 // Izquvar — detektivlik o'yini (Telegram Mini App). Hammasi telefonda ishlaydi, server kerak emas:
 // ishlar urug'dan tuziladi, natijalar Telegram bulutida (CloudStorage) va qurilmada saqlanadi.
-import { buildCase, randomSpec, SOLVERS } from './case.js';
-import { DISTRICTS, ALL_CASES, PUZZLES, REVEAL, RANKS, rankOf, COLORS, PLACE_IN, capital } from './content.js';
+import { buildCase, randomSpec, SOLVERS, fits } from './case.js';
+import { DISTRICTS, ALL_CASES, PUZZLES, REVEAL, RANKS, rankOf, COLORS, PLACE_IN, capital, TEMPERS } from './content.js';
 import { portrait, describe, room, LENS } from './art.js';
 import { shiftText, reverseWords } from './puzzles/cipher.js';
 import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
@@ -801,33 +801,110 @@ function glyph(c) {
 
 // ------------------------------------------------------------------ ayblash va natija
 
+// So'roq xonasi: har bir gumonlanuvchi o'zini oqlaydi. O'yinchi uni oqlaydigan (unga mos kelmaydigan)
+// dalilni topadi. Hech bir dalil oqlay olmaydigan odam — aybdor.
+const temperOf = (s) => TEMPERS.find((t) => t.id === s.temper) || TEMPERS[0];
+const pickLine = (arr, i) => arr[i % arr.length];
+
 function accuseScreen(el) {
   const c = caseOf(ui.key);
   const run = runOf(ui.key);
+  run.cleared = run.cleared || [];
+  const left = c.suspects.map((_, i) => i).filter((i) => !run.cleared.includes(i));
   el.innerHTML = `
-    ${topbar(c.title, 'Aybdorni toping')}
-    <section class="puzzle">
-      <p class="intro">Barcha dalillar qo'lingizda. Ularga mos kelmaydiganlarni ro'yxatdan chiqaring — bittasi qoladi. Gumonlanuvchini bosib, uni ayblang.</p>
+    ${topbar(c.title, "So'roq xonasi")}
+    <section class="puzzle interrogation">
+      <p class="intro">Har bir gumonlanuvchi o'zini oqlashga urinadi. Uni so'roq qiling va <b>oqlaydigan dalilni</b> toping — ya'ni unga mos kelmaydigan dalilni. Hech bir dalil oqlay olmaydigan odam — aybdor.</p>
       <ul class="clues-pinned">${c.steps.map((s) => `<li>${esc(s.clueText)}</li>`).join('')}</ul>
-      <div class="board">${c.suspects.map((s, i) => polaroid(s, i, run.crossed.includes(i))).join('')}</div>
-      <div class="feedback" data-fb>${run.wrong ? `Noto'g'ri ayblovlar: ${run.wrong}` : ''}</div>
+      <div class="lineup">${c.suspects
+        .map((s, i) => {
+          const t = temperOf(s);
+          const ok = run.cleared.includes(i);
+          return `<button class="suspect-row${ok ? ' cleared' : ''}" data-q="${i}">
+            <span class="mini">${portrait(s, { size: 64, crossed: false })}</span>
+            <span class="who"><b>${esc(s.name)}</b><small>${esc(s.job)} · ${t.icon} ${t.name}</small></span>
+            <span class="status">${ok ? '✓ Oqlandi' : "So'roq ›"}</span>
+          </button>`;
+        })
+        .join('')}</div>
+      <div class="feedback">${left.length === 1 ? `Faqat <b>${esc(c.suspects[left[0]].name)}</b> qoldi. Uni so'roq qiling!` : `Oqlanmaganlar: ${left.length}`}</div>
     </section>`;
-  el.querySelectorAll('[data-suspect]').forEach((b) => (b.onclick = () => suspectSheet(c, Number(b.dataset.suspect), true)));
+  el.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => interrogate(Number(b.dataset.q))));
+}
+
+function interrogate(i, reply = null) {
+  const c = caseOf(ui.key);
+  const run = runOf(ui.key);
+  const s = c.suspects[i];
+  const t = temperOf(s);
+  const cleared = run.cleared.includes(i);
+  const tried = (run.tried && run.tried[i]) || [];
+  const left = c.suspects.map((_, k) => k).filter((k) => !run.cleared.includes(k));
+  haptic('soft');
+  openSheet(
+    `<div class="interview">
+      <div class="polaroid">${portrait(s)}<b>${esc(s.name)}</b><small>${esc(s.job)}</small></div>
+      <div class="speech"><span class="temper">${t.icon} ${t.name}</span><q>${esc(reply || (cleared ? pickLine(t.cleared, i) : t.alibi(s.alibi)))}</q></div>
+    </div>
+    ${
+      cleared
+        ? `<p class="verdict-ok">✓ ${esc(s.name)} oqlandi.</p><button class="big-btn dark" data-close>Keyingi gumonlanuvchi</button>`
+        : `<div class="q">Qaysi dalil uni oqlaydi?</div>
+           <div class="choices">${c.steps
+             .map((st, k) => `<button class="choice${tried.includes(k) ? ' fits' : ''}" data-clue="${k}" ${tried.includes(k) ? 'disabled' : ''}>📌 ${esc(st.clueText)}${tried.includes(k) ? ' <small>— unga mos keladi</small>' : ''}</button>`)
+             .join('')}</div>
+           <button class="big-btn" data-blame>⚖️ ${esc(s.name)} — aybdor!</button>
+           ${left.length > 1 ? '<button class="ghost-btn" data-close>Keyinroq</button>' : ''}`
+    }`,
+    (sh) => {
+      sh.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => (closeSheet(), render())));
+      sh.querySelectorAll('[data-clue]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            const k = Number(b.dataset.clue);
+            if (!fits(s, c.steps[k].clue)) {
+              run.cleared = [...new Set([...run.cleared, i])];
+              save();
+              notify('success');
+              return interrogate(i, pickLine(t.cleared, i + k));
+            }
+            run.mistakes++;
+            run.tried = { ...(run.tried || {}), [i]: [...tried, k] };
+            save();
+            notify('warning');
+            interrogate(i, pickLine(t.protest, k));
+          }),
+      );
+      const blame = sh.querySelector('[data-blame]');
+      if (blame) blame.onclick = () => accuse(i);
+    },
+  );
 }
 
 function accuse(i) {
   const c = caseOf(ui.key);
   const run = runOf(ui.key);
-  closeSheet();
+  const s = c.suspects[i];
   if (i !== c.culprit) {
     run.wrong++;
-    run.crossed = [...new Set([...run.crossed, i])];
+    run.cleared = [...new Set([...(run.cleared || []), i])];
     save();
     notify('error');
-    toast(`${c.suspects[i].name} aybsiz ekan. Dalillarni yana bir solishtiring.`);
+    closeSheet();
+    toast(`${s.name} aybsiz ekan! Uning alibisi tasdiqlandi. Dalillarni yana solishtiring.`);
     return render();
   }
-  finish(ui.key);
+  // Tan olish sahnasi
+  const lines = temperOf(s).confess({ item: c.item, motive: c.motive });
+  openSheet(
+    `<div class="confession">
+      <div class="polaroid">${portrait(s)}<b>${esc(s.name)}</b><small>${esc(s.job)}</small><span class="guilty">AYBDOR</span></div>
+      ${lines.map((l, k) => `<q style="animation-delay:${0.5 + k * 0.9}s">${esc(l)}</q>`).join('')}
+      <button class="big-btn dark" data-done style="animation-delay:${0.6 + lines.length * 0.9}s">Ishni yopish</button>
+    </div>`,
+    (sh) => (sh.querySelector('[data-done]').onclick = () => (closeSheet(), finish(ui.key))),
+  );
+  notify('success');
 }
 
 function finish(key) {

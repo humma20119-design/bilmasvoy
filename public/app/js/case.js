@@ -4,7 +4,7 @@
 // bitta dalilni ochadi ("Aybdor ko'zoynak taqadi"). Dalillar birgalikda aybdorni yagona qilib ko'rsatadi,
 // va ularning har biri kerak: bittasini olib tashlasangiz, gumonlanuvchi ikkita qoladi.
 import { makeRng, seedOf } from './rng.js';
-import { MEN, WOMEN, JOBS, COLORS, BOOL_TRAITS, PLACES, PLACE_IN, ITEMS, RANDOM_STORIES, clueText, PUZZLES, typesForRank } from './content.js';
+import { MEN, WOMEN, JOBS, COLORS, BOOL_TRAITS, PLACES, PLACE_IN, ITEMS, RANDOM_STORIES, clueText, PUZZLES, typesForRank, TEMPERS, ALIBI_TIMES, ALIBI_PLACES, MOTIVES } from './content.js';
 import * as cipher from './puzzles/cipher.js';
 import * as witness from './puzzles/witness.js';
 import * as grid from './puzzles/grid.js';
@@ -120,6 +120,14 @@ export function buildCase(spec, seed = spec.id) {
     hair: rng.int(0, 3),
     face: rng.int(0, 2),
   }));
+  // Fe'l-atvor va alibi alohida urug'dan — jumboqlar o'zgarmasin.
+  const prng0 = rng.fork('persona');
+  const tempers = prng0.shuffle(TEMPERS.map((t) => t.id));
+  suspects.forEach((s, i) => {
+    s.temper = tempers[i % tempers.length];
+    s.alibi = { time: prng0.pick(ALIBI_TIMES), where: prng0.pick(ALIBI_PLACES), job: s.job };
+  });
+  const motive = prng0.pick(MOTIVES);
   const witnesses = folk.slice(spec.n).map((p) => p.name);
   const place = spec.place || rng.pick(PLACES);
   const order = rng.shuffle([...clues.keys()]);
@@ -155,6 +163,7 @@ export function buildCase(spec, seed = spec.id) {
     place,
     d: spec.d,
     boss: Boolean(spec.boss),
+    motive,
     suspects,
     culprit,
     steps,

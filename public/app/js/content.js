@@ -231,3 +231,78 @@ export const REVEAL = {
   sequence: (clue) => `Kod to'g'ri keldi — qulf ochildi. Ichida yozuv bor: «${clue}».`,
   matrix: (clue) => `Naqsh tugallandi va yashirin yozuv paydo bo'ldi: «${clue}».`,
 };
+
+// ---------------------------------------------------------------- gumonlanuvchilarning xarakteri
+
+/**
+ * Har bir gumonlanuvchining fe'l-atvori bor: u so'roqda o'zini shunga qarab tutadi.
+ * alibi — o'zini oqlash gapi; cleared — dalil uni oqlaganda; protest — dalil unga mos kelib qolganda;
+ * confess — aybdor bo'lsa, tan olishi.
+ */
+export const TEMPERS = [
+  {
+    id: 'nervous',
+    name: 'asabiy',
+    icon: '😰',
+    alibi: (a) => `M-men… ${a.time} ${a.where} edim! Ha, aniq o'sha yerda. Nega hamma menga qarayapti?!`,
+    cleared: ['Uh-h… Rahmat! Yuragim yorilib ketay dedi-ya.', "Ko'rdingizmi? Men aybsizman! Endi uyga ketsam bo'ladimi?"],
+    protest: ["Bu… bu hech narsani isbotlamaydi! Men… men shunchaki shunaqaman!", 'To\'g\'ri, lekin bunaqa odamlar shaharda ko\'p-ku!'],
+    confess: (c) => [`Bo'ldi, bo'ldi! Men oldim… ${c.item}ni men oldim!`, `${capital(c.motive)}. Kechiring… boshqa qilmayman!`],
+  },
+  {
+    id: 'calm',
+    name: 'xotirjam',
+    icon: '😌',
+    alibi: (a) => `Shoshilmang, detektiv. ${capital(a.time)} men ${a.where} edim. Buni tekshirishingiz mumkin.`,
+    cleared: ['Aytdim-ku. Haqiqat har doim yuzaga chiqadi.', 'Yaxshi ishlayapsiz, detektiv. Aybdorni topishingizga ishonaman.'],
+    protest: ['Bu dalil menga mos keladi, ha. Lekin u meni aybdor qilmaydi.', 'Mantiqan o\'ylang: bu faqat meni emas, boshqalarni ham anglatadi.'],
+    confess: (c) => [`Hmm. Siz o'ylaganimdan aqlliroq ekansiz.`, `Ha, ${c.item} — mening ishim. ${capital(c.motive)}.`],
+  },
+  {
+    id: 'proud',
+    name: 'maqtanchoq',
+    icon: '😏',
+    alibi: (a) => `Men?! Shaharning eng hurmatli ${a.job}ni gumon qilyapsizmi? ${capital(a.time)} men ${a.where} edim, hamma meni ko'rgan!`,
+    cleared: ['Albatta! Men bunday ishga hech qachon tushmayman.', 'Kechirim so\'rashingizni kutaman, detektiv.'],
+    protest: ['Bu dalil menga mos keladi? Xo\'sh, menga ko\'p narsa mos keladi — men mukammalman!', 'Pff. Bu hech narsani anglatmaydi.'],
+    confess: (c) => [`Qanday qilib… Mening rejam mukammal edi!`, `Mayli. ${capital(c.motive)}. ${capital(c.item)} menga ko'proq yarashardi.`],
+  },
+  {
+    id: 'scared',
+    name: "qo'rqoq",
+    icon: '😨',
+    alibi: (a) => `Iltimos, meni qamamang… ${a.time} ${a.where} edim, qorong'ida yolg'iz qolishdan qo'rqaman-ku…`,
+    cleared: ['Voy, xudoga shukur… Rahmat sizga!', "Endi qo'rqmasam ham bo'ladimi? Rahmat, detektiv!"],
+    protest: ['Yo\'q-yo\'q, bu tasodif! Iltimos, yana tekshiring!', 'Men… men hech narsa qilmadim… shekilli…'],
+    confess: (c) => [`Kechiring… qo'rqib ketgandim, nima qilayotganimni bilmay qoldim!`, `${capital(c.motive)}. ${capital(c.item)}ni qaytarib beraman, faqat qamamang…`],
+  },
+  {
+    id: 'cheerful',
+    name: 'quvnoq',
+    icon: '😄',
+    alibi: (a) => `Ha-ha, detektiv! ${capital(a.time)} men ${a.where} edim, do'stlarim bilan latifa aytib o'tirgandik!`,
+    cleared: ['Ana ko\'rdingizmi! Endi bitta latifa aytib beraymi?', 'Zo\'r! Bu kunni nishonlash kerak!'],
+    protest: ['He-he… bu dalil menga ham to\'g\'ri keladi-a? Qiziq…', 'Hazillashyapsizmi? Bu hammasi emas-ku!'],
+    confess: (c) => [`He-he… bu safar hazil chiqmadi, shekilli.`, `${capital(c.motive)}. ${capital(c.item)} — shu yerda, mana.`],
+  },
+  {
+    id: 'grumpy',
+    name: 'jahldor',
+    icon: '😠',
+    alibi: (a) => `Vaqtimni olmang! ${capital(a.time)} men ${a.where} edim. Boshqa savol yo'qmi?!`,
+    cleared: ['Hmph. Boshidanoq aytgandim.', 'Yaxshi. Endi ishimga qaytsam bo\'ladimi?'],
+    protest: ['Xo\'sh?! Menga mos kelsa nima bo\'pti?!', 'Bu dalil bilan meni ayblaysizmi? Kulgili!'],
+    confess: (c) => [`Eh, bo'ldi! Ha, men!`, `${capital(c.motive)}. ${capital(c.item)}ni olgan menman. Mamnunmisiz endi?`],
+  },
+];
+
+export const ALIBI_TIMES = ['kechqurun soat 7 da', 'soat 8 larda', 'tushdan keyin', 'ertalab soat 9 da', 'yarim tunda', 'kechki ovqat paytida'];
+export const ALIBI_PLACES = ['uyda', 'choyxonada', 'bozorda', 'kutubxonada', "bog'da", 'bekatda', "do'stimnikida", 'ishxonada'];
+export const MOTIVES = [
+  "qarzimni to'lashim kerak edi",
+  "Soya menga katta pul va'da qildi",
+  'uni bir ko\'rib, o\'zimga olib qo\'ygim keldi',
+  "egasidan o'ch olmoqchi edim — u meni xafa qilgan",
+  "uni sotib, o'z do'konimni ochmoqchi edim",
+  "Soya buni bajarmasam, sirimni ochaman dedi",
+];
