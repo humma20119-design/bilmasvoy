@@ -6,7 +6,7 @@ import { portrait, describe, room, LENS } from './art.js';
 import { shiftText, reverseWords } from './puzzles/cipher.js';
 import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
 import { sfx, setSound } from './audio.js';
-import { API } from './config.js';
+import { APIS } from './config.js';
 
 const tg = window.Telegram?.WebApp;
 const $ = (id) => document.getElementById(id);
@@ -83,25 +83,32 @@ function save() {
 
 let botUser = null;
 /** Serverga so'rov. Telegram'dan tashqarida yoki internet bo'lmasa — { error }. */
+let apiAt = 0; // oxirgi ishlagan manzil
 async function callApi(path, body, wait = 15000) {
   if (!tg?.initData) return { error: 'telegram' };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), wait);
-  try {
-    const r = await fetch(`${API}${path}`, {
-      method: 'POST',
-      headers: { 'content-type': 'text/plain' }, // oddiy so'rov — qo'shimcha "preflight"siz
-      body: JSON.stringify({ initData: tg.initData, ...body }),
-      signal: ctrl.signal,
-    });
-    const data = await r.json().catch(() => ({}));
-    if (data.bot) botUser = data.bot;
-    return r.ok ? data : { error: data.error || `server ${r.status}` };
-  } catch {
-    return { error: 'net' };
-  } finally {
-    clearTimeout(timer);
+  // Manzillarni ishlaganidan boshlab navbat bilan sinaymiz: biri tarmoqda uzilsa — keyingisi.
+  for (let n = 0; n < APIS.length; n++) {
+    const i = (apiAt + n) % APIS.length;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), APIS.length > 1 && n === 0 ? Math.min(wait, 10000) : wait);
+    try {
+      const r = await fetch(`${APIS[i]}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'text/plain' }, // oddiy so'rov — qo'shimcha "preflight"siz
+        body: JSON.stringify({ initData: tg.initData, ...body }),
+        signal: ctrl.signal,
+      });
+      const data = await r.json().catch(() => ({}));
+      apiAt = i;
+      if (data.bot) botUser = data.bot;
+      return r.ok ? data : { error: data.error || `server ${r.status}`, ...(data.reason ? { reason: data.reason } : {}), ...(data.pending ? { pending: true } : {}) };
+    } catch {
+      /* bu manzil ishlamadi — keyingisi */
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return { error: 'net' };
 }
 
 /** Natijalarni reytingga yuboradi (jim, xato bo'lsa keyinroq qayta yuboriladi). */
