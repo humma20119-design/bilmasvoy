@@ -1,0 +1,20 @@
+# Qo'lda ishga tushiriladi: oxirgi tekshiruvlar holati (Telegram ID ko'rsatilmaydi).
+name: Reyting tekshiruvi holati
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-audit --no-fund >/dev/null
+          id="$(npx wrangler d1 list --json | jq -r '.[] | select(.name=="bilmasvoy") | (.uuid // .id // .database_id)' | head -n1)"
+          sed -i "s/__D1_DATABASE_ID__/$id/" wrangler.toml
+          npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT key, rank, status, reason, ms, xp, stars, started_at, submitted_at, claimed_at FROM runs ORDER BY started_at DESC LIMIT 15" | jq -c '.[0].results[]'
+          npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT COUNT(*) AS players, SUM(xp) AS xp FROM scores" | jq -c '.[0].results[]'
