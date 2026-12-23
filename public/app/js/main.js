@@ -83,10 +83,10 @@ function save() {
 
 let botUser = null;
 /** Serverga so'rov. Telegram'dan tashqarida yoki internet bo'lmasa — { error }. */
-async function callApi(path, body) {
+async function callApi(path, body, wait = 15000) {
   if (!tg?.initData) return { error: 'telegram' };
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 9000);
+  const timer = setTimeout(() => ctrl.abort(), wait);
   try {
     const r = await fetch(`${API}${path}`, {
       method: 'POST',
@@ -133,7 +133,11 @@ async function startRun(key) {
   const camp = campaignIndex(key) >= 0;
   const res = await callApi('/api/run/start', camp ? { key } : { key, rank: run.rank });
   delete run.starting;
-  if (!res.ok) return; // internet yo'q — ish ekrani ochilganda qayta urinamiz
+  if (!res.ok) {
+    // Aloqa yo'q — ish hali boshlanmagan bo'lsa, birozdan keyin yana urinamiz.
+    if (!res.error || res.error === 'net' || /^server 5/.test(res.error)) setTimeout(() => startRun(key), 8000);
+    return;
+  }
   if (!camp && res.rank !== run.rank) {
     // Server boshqa (o'zi tasdiqlagan) unvon bo'yicha ish tuzadi. Hali boshlanmagan bo'lsa — shunga o'tamiz.
     if (!fresh()) {
@@ -166,16 +170,33 @@ function rankedText(run) {
   if (run.rankState === 'done') return run.rankXp ? `🏆 Server tekshirdi: reytingga +${run.rankXp} tajriba yozildi.` : '🏆 Server tekshirdi: natija reytingga yozildi.';
   if (run.rankState === 'rejected') return `Reytingga yozilmadi: ${esc(run.rankNote || '')}.`;
   if (run.rankState === 'sending') return 'Natija reytingga yuborilmoqda…';
+  if (run.rankState === 'retry') return "Server bilan aloqa bo'lmadi. Natija saqlandi — internet bo'lganda o'zi qayta yuboriladi.";
   return '';
 }
 
 let flushing = false;
+let retryTimer = null;
+let retryDelay = 10000;
+const updateLine = (key) => {
+  const line = document.querySelector(`[data-ranked="${CSS.escape(key)}"]`);
+  if (line && S.runs[key]) line.innerHTML = rankedText(S.runs[key]);
+};
+/** Yuborilmagan natijalarni yuboradi; aloqa bo'lmasa — 10 s, 20 s, … 2 daqiqadan keyin qayta. */
 async function flushPending() {
   if (flushing || !tg?.initData || !(S.pending || []).length) return;
   flushing = true;
+  clearTimeout(retryTimer);
+  retryTimer = null;
   for (const p of [...S.pending]) {
-    const res = await callApi('/api/run/finish', { run: p.sid, log: p.log });
-    if (res.error === 'net' || res.pending || /^server 5/.test(res.error || '')) break; // keyinroq qayta yuboramiz
+    const res = await callApi('/api/run/finish', { run: p.sid, log: p.log }, 25000);
+    if (res.error === 'net' || res.pending || /^server 5/.test(res.error || '')) {
+      for (const q of S.pending) if (S.runs[q.key]) (S.runs[q.key].rankState = 'retry'), updateLine(q.key);
+      save();
+      retryTimer = setTimeout(flushPending, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 120000);
+      break;
+    }
+    retryDelay = 10000;
     const run = S.runs[p.key];
     if (run) {
       if (res.ok) {
@@ -187,8 +208,7 @@ async function flushPending() {
       }
       delete run.answers;
       delete run.clearedBy;
-      const line = document.querySelector(`[data-ranked="${CSS.escape(p.key)}"]`);
-      if (line) line.innerHTML = rankedText(run);
+      updateLine(p.key);
     }
     if (res.score) S.score = res.score;
     S.pending = S.pending.filter((x) => x !== p);
@@ -1326,6 +1346,9 @@ $('splash').querySelector('.splash-lens').innerHTML = LENS;
   if (loaded?.v === 1) S = { ...fresh(), ...loaded };
   setSound(S.sound !== false);
   setTimeout(() => sync().then(flushPending), 1500);
+  // Ilovaga qaytilganda yoki internet tiklanganda — kutib turgan natijalarni darhol yuboramiz.
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && flushPending());
+  window.addEventListener('online', () => flushPending());
   render();
   setTimeout(() => $('splash').classList.add('gone'), Math.max(0, 1100 - (Date.now() - started)));
   if (!S.seenIntro) {
