@@ -4,15 +4,21 @@
 // bitta dalilni ochadi ("Aybdor ko'zoynak taqadi"). Dalillar birgalikda aybdorni yagona qilib ko'rsatadi,
 // va ularning har biri kerak: bittasini olib tashlasangiz, gumonlanuvchi ikkita qoladi.
 import { makeRng, seedOf } from './rng.js';
-import { MEN, WOMEN, JOBS, COLORS, BOOL_TRAITS, PLACES, PLACE_IN, ITEMS, RANDOM_STORIES, clueText, PUZZLES } from './content.js';
+import { MEN, WOMEN, JOBS, COLORS, BOOL_TRAITS, PLACES, PLACE_IN, ITEMS, RANDOM_STORIES, clueText, PUZZLES, typesForRank } from './content.js';
 import * as cipher from './puzzles/cipher.js';
 import * as witness from './puzzles/witness.js';
 import * as grid from './puzzles/grid.js';
 import * as timeline from './puzzles/timeline.js';
 import * as scene from './puzzles/scene.js';
 import * as map from './puzzles/map.js';
+import * as safe from './puzzles/safe.js';
+import * as diff from './puzzles/diff.js';
+import * as memory from './puzzles/memory.js';
+import * as scale from './puzzles/scale.js';
+import * as sequence from './puzzles/sequence.js';
+import * as matrix from './puzzles/matrix.js';
 
-export const SOLVERS = { cipher, witness, grid, timeline, scene, map };
+export const SOLVERS = { cipher, witness, grid, timeline, scene, map, safe, diff, memory, scale, sequence, matrix };
 
 /** Dalil gumonlanuvchiga mos keladimi. */
 export function fits(s, c) {
@@ -172,15 +178,16 @@ export function remaining(c, solvedSteps) {
 /** Kunlik va tasodifiy ishlar uchun spesifikatsiya. */
 export function randomSpec(seed, rankIndex, label) {
   const rng = makeRng(seedOf(`spec:${seed}`));
-  const d = Math.min(5, 1 + rankIndex);
-  const k = d <= 1 ? 2 : d <= 3 ? 3 : 4;
-  const steps = rng.sample(Object.keys(SOLVERS), k);
+  // Unvon oshgan sari: qiyinlik, jumboqlar soni, gumonlanuvchilar va jumboq turlari ko'payadi.
+  const d = Math.min(5, 1 + Math.floor(rankIndex * 0.7));
+  const k = Math.min(6, 2 + Math.floor(rankIndex / 1.4));
+  const steps = rng.sample(typesForRank(rankIndex), k);
   return {
     id: seed,
-    title: label || rng.pick(['Tungi mehmon', "G'oyib bo'lgan sovg'a", 'Ochiq qolgan eshik', 'Sirli qadam izlari', 'Yarim tundagi qo\'ng\'iroq', 'Unutilgan qo\'lqop']),
+    title: label || rng.pick(['Tungi mehmon', "G'oyib bo'lgan sovg'a", 'Ochiq qolgan eshik', 'Sirli qadam izlari', "Yarim tundagi qo'ng'iroq", "Unutilgan qo'lqop", 'Qorong\'i hovli', 'Ikkinchi kalit']),
     item: rng.pick(ITEMS),
     d,
-    n: Math.min(7, 4 + Math.floor(rankIndex / 1.5)),
+    n: Math.min(8, Math.max(k + 1, 4 + Math.floor(rankIndex / 1.2))),
     steps,
   };
 }

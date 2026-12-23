@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../public/app/js/rng.js';
 import { buildCase, randomSpec, remaining, fits, SOLVERS } from '../public/app/js/case.js';
-import { DISTRICT_1 } from '../public/app/js/content.js';
+import { ALL_CASES } from '../public/app/js/content.js';
 import * as cipher from '../public/app/js/puzzles/cipher.js';
 
 const NAMES = ['Ali', 'Vali', 'Lola', 'Sardor', 'Nodira'];
@@ -20,6 +20,17 @@ for (let d = 1; d <= 5; d++) {
   test(`jumboqlar, qiyinlik ${d}: yechim yagona, javob to'g'ri qabul qilinadi`, () => {
     for (let s = 0; s < 40; s++) {
       const rng = makeRng(1000 * d + s);
+      for (const t of ['safe', 'diff', 'memory', 'scale', 'sequence', 'matrix']) {
+        const p = SOLVERS[t].generate(rng, d);
+        assert.ok(SOLVERS[t].check(p, p.answer), `${t} d${d}`);
+        if (t === 'safe') assert.equal(SOLVERS.safe.countSolutions(p), 1);
+        if (t === 'diff') {
+          assert.equal(p.answer.length, p.k);
+          p.before.forEach((x, i) => assert.equal(x !== p.after[i], p.answer.includes(i)));
+        }
+        if (t === 'matrix') assert.equal(new Set(p.options.map((o) => JSON.stringify(o))).size, p.options.length);
+        if (t === 'memory') p.questions.forEach((q) => assert.equal(new Set(q.options).size, q.options.length));
+      }
       const w = SOLVERS.witness.generate(rng, d, { names: NAMES });
       assert.equal(SOLVERS.witness.countSolutions(w), 1);
       assert.ok(SOLVERS.witness.check(w, w.answer));
@@ -44,7 +55,7 @@ for (let d = 1; d <= 5; d++) {
 }
 
 test("kampaniya ishlari: dalillar aybdorni yagona ko'rsatadi, har bir dalil kerak, natija o'zgarmas", () => {
-  for (const spec of DISTRICT_1.cases) {
+  for (const spec of ALL_CASES) {
     const c = buildCase(spec);
     assert.equal(c.suspects.length, spec.n);
     assert.equal(c.steps.length, spec.steps.length);
@@ -70,4 +81,21 @@ test('tasodifiy va kunlik ishlar: 300 ta urug\'da ham shartlar bajariladi', () =
     assert.deepEqual(remaining(c, all), [c.culprit]);
     for (const j of all) assert.ok(remaining(c, all.filter((x) => x !== j)).length > 1);
   }
+});
+
+test("kampaniya qiyinligi bosqichma-bosqich oshadi va yangi turlar asta-sekin qo'shiladi", () => {
+  let prev = { d: 0, k: 0 };
+  const seen = new Set();
+  const firstAt = {};
+  ALL_CASES.forEach((c, i) => {
+    // Har tumanda qiyinlik va jumboqlar soni kamaymaydi (tuman boshida biroz pasayishi mumkin).
+    if (c.id.endsWith('c1')) prev = { d: 0, k: 0 };
+    assert.ok(c.d >= prev.d && c.steps.length >= prev.k, `${c.id}: qiyinlik pasaydi`);
+    prev = { d: c.d, k: c.steps.length };
+    const fresh = c.steps.filter((t) => !seen.has(t));
+    assert.ok(fresh.length <= 2, `${c.id}: bir ishda juda ko'p yangi tur`);
+    fresh.forEach((t) => ((firstAt[t] = i), seen.add(t)));
+  });
+  assert.equal(seen.size, Object.keys(SOLVERS).length, "barcha jumboq turlari kampaniyada bor");
+  assert.ok(ALL_CASES.at(-1).steps.length === 6 && ALL_CASES.at(-1).d === 5);
 });

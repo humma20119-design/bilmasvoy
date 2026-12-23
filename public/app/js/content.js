@@ -67,8 +67,9 @@ export const RANKS = [
   { xp: 700, name: 'Detektiv' },
   { xp: 1500, name: 'Inspektor' },
   { xp: 3000, name: 'Katta inspektor' },
-  { xp: 5500, name: 'Bosh detektiv' },
-  { xp: 9000, name: 'Afsonaviy izquvar' },
+  { xp: 5000, name: 'Bosh inspektor' },
+  { xp: 8000, name: 'Bosh detektiv' },
+  { xp: 12000, name: 'Afsonaviy izquvar' },
 ];
 
 export function rankOf(xp) {
@@ -85,121 +86,123 @@ export const PUZZLES = {
   timeline: { name: 'Voqealar tartibi', icon: '⏱️', short: 'Nima qachon bo\'ldi?' },
   scene: { name: 'Voqea joyi', icon: '🔍', short: 'Yolg\'onni top' },
   map: { name: 'Izdan borish', icon: '🗺️', short: 'Qochoq qayerda?' },
+  safe: { name: 'Seyf kodi', icon: '🔐', short: 'Kodni top' },
+  diff: { name: 'Kuzatuv kamerasi', icon: '📹', short: 'Nima o\'zgardi?' },
+  memory: { name: 'Guvoh xotirasi', icon: '🧠', short: 'Eslab qol' },
+  scale: { name: 'Tarozi', icon: '⚖️', short: 'Og\'irlikni top' },
+  sequence: { name: 'Kod qatori', icon: '🔢', short: 'Keyingi son?' },
+  matrix: { name: 'Soya naqshi', icon: '◆', short: 'Naqshni davom ettir' },
 };
 
-/**
- * 1-tuman: Eski shahar. Har bir ish — hikoya, jumboqlar zanjiri va oxirida aybdorni ko'rsatish.
- * steps — jumboq turlari (har biri bitta dalil ochadi), d — qiyinlik (1–5), n — gumonlanuvchilar soni.
- */
-export const DISTRICT_1 = {
-  id: 'd1',
-  name: 'Eski shahar',
-  intro:
-    "Eski shaharda g'alati voqealar ko'payib ketdi. Agentlik boshlig'i Inspektor Zufar sizni stajyorlikka oldi. Birinchi ishlar kichik, lekin har birida kimdir iz qoldirgan.",
-  cases: [
-    {
-      id: 'd1c1',
-      title: "Yo'qolgan kalit",
-      d: 1,
-      n: 4,
-      steps: ['cipher', 'witness'],
-      item: 'novvoyxona kaliti',
-      story:
-        "Ertalab novvoy Halim aka novvoyxona kalitini topolmadi. Eshik oldida kimdir qoldirgan g'alati xat va to'rtta gumonlanuvchi bor. Xatni oching, guvohlarni so'roq qiling.",
-    },
-    {
-      id: 'd1c2',
-      title: 'Novvoyxonadagi shovqin',
-      d: 1,
-      n: 4,
-      steps: ['scene', 'cipher'],
-      item: 'kassadagi pul qutisi',
-      story:
-        "Kechasi novvoyxonadan shovqin eshitildi. Ertalab pul qutisi joyida yo'q edi. Qorovul hammasini ko'rganini aytyapti — lekin u rost gapiryaptimi?",
-    },
-    {
-      id: 'd1c3',
-      title: 'Sirli xat',
-      d: 1,
-      n: 5,
-      steps: ['cipher', 'grid'],
-      item: 'kutubxonadagi eski kitob',
-      story:
-        "Kutubxonadan eng eski kitob g'oyib bo'ldi. Javonda shifrlangan xat qoldi. O'sha kuni kim qayerda bo'lganini aniqlang.",
-    },
-    {
-      id: 'd1c4',
-      title: 'Bozordagi soat',
-      d: 2,
-      n: 5,
-      steps: ['timeline', 'witness', 'scene'],
-      item: 'soatsozning oltin soati',
-      story:
-        "Soatsoz ustaning do'konidan oltin soat o'g'irlandi. Bozordagilar har xil gapiryapti. Avval voqealar qanday tartibda bo'lganini tiklang.",
-    },
-    {
-      id: 'd1c5',
-      title: 'Choyxona siri',
-      d: 2,
-      n: 5,
-      steps: ['grid', 'timeline', 'cipher'],
-      item: 'choyxonachining kumush choynagi',
-      story:
-        "Choyxonadagi kumush choynak kechki payt yo'qoldi. O'sha kechasi choyxonada beshta mehmon o'tirgan edi. Kim qaysi stolda bo'lganini toping.",
-    },
-    {
-      id: 'd1c6',
-      title: 'Qochoq',
-      d: 2,
-      n: 6,
-      steps: ['map', 'scene', 'witness'],
-      item: "pochtadagi qimmatbaho marka",
-      story:
-        "Pochtadan qimmatbaho marka o'g'irlandi, o'g'ri esa yugurib qochdi. Guvohlar uning yo'lini aytib berishdi — izdan boring!",
-    },
-    {
-      id: 'd1c7',
-      title: 'Rassomning surati',
-      d: 3,
-      n: 6,
-      steps: ['cipher', 'grid', 'map'],
-      item: "ko'rgazmadagi surat",
-      story:
-        "Ko'rgazma ochilishidan bir soat oldin eng chiroyli surat yo'qoldi. O'g'ri izlarini yashirishga urinibdi, lekin xatini unutib qoldiribdi.",
-    },
-    {
-      id: 'd1c8',
-      title: 'Bekatdagi chamadon',
-      d: 3,
-      n: 6,
-      steps: ['timeline', 'map', 'witness', 'scene'],
-      item: 'qora chamadon',
-      story:
-        "Bekatda bir sayyohning qora chamadoni almashtirib ketildi. Avtobus jo'nashidan oldin nimalar bo'lganini birma-bir tiklang.",
-    },
-    {
-      id: 'd1c9',
-      title: "Ko'prik ostida",
-      d: 4,
-      n: 7,
-      steps: ['grid', 'cipher', 'timeline', 'map'],
-      item: 'shahar xaritasi',
-      story:
-        "Hokimiyatdagi eski shahar xaritasi o'g'irlandi. Xaritada yer osti yo'llari belgilangan. Kimdir shaharning sirlarini bilib olmoqchi...",
-    },
-    {
-      id: 'd1c10',
-      title: 'Soya izi',
-      d: 4,
-      n: 7,
-      steps: ['witness', 'grid', 'scene', 'timeline', 'cipher'],
-      item: "agentlikdagi maxfiy papka",
-      boss: true,
-      story:
+// Kampaniya: uchta tuman, 30 ta ish. Qiyinlik bosqichma-bosqich oshadi:
+//   jumboqlar soni 2 → 6, qiyinlik d 1 → 5, gumonlanuvchilar 4 → 8, har tumanda yangi jumboq turlari.
+// steps — jumboq turlari (har biri bitta dalil ochadi), d — qiyinlik (1–5), n — gumonlanuvchilar soni.
+const c = (id, title, d, n, steps, item, story, extra = {}) => ({ id, title, d, n, steps, item, story, ...extra });
+
+export const DISTRICTS = [
+  {
+    id: 'd1',
+    name: 'Eski shahar',
+    intro:
+      "Eski shaharda g'alati voqealar ko'payib ketdi. Agentlik boshlig'i Inspektor Zufar sizni stajyorlikka oldi. Birinchi ishlar kichik, lekin har birida kimdir iz qoldirgan.",
+    cases: [
+      c('d1c1', "Yo'qolgan kalit", 1, 4, ['cipher', 'witness'], 'novvoyxona kaliti',
+        "Ertalab novvoy Halim aka novvoyxona kalitini topolmadi. Eshik oldida kimdir qoldirgan g'alati xat va to'rtta gumonlanuvchi bor. Xatni oching, guvohlarni so'roq qiling."),
+      c('d1c2', 'Novvoyxonadagi shovqin', 1, 4, ['scene', 'cipher'], 'pul qutisi',
+        "Kechasi novvoyxonadan shovqin eshitildi. Ertalab pul qutisi joyida yo'q edi. Qorovul hammasini ko'rganini aytyapti — lekin u rost gapiryaptimi?"),
+      c('d1c3', 'Sirli xat', 1, 5, ['grid', 'cipher'], 'eski kitob',
+        "Kutubxonadan eng eski kitob g'oyib bo'ldi. Javonda shifrlangan xat qoldi. O'sha kuni kim qayerda bo'lganini aniqlang."),
+      c('d1c4', 'Bozordagi soat', 2, 5, ['timeline', 'witness', 'scene'], 'oltin soat',
+        "Soatsoz ustaning do'konidan oltin soat o'g'irlandi. Bozordagilar har xil gapiryapti. Avval voqealar qanday tartibda bo'lganini tiklang."),
+      c('d1c5', 'Choyxona siri', 2, 5, ['grid', 'safe', 'timeline'], 'kumush choynak',
+        "Choyxonadagi seyf ochilgan, kumush choynak yo'q. O'g'ri seyf kodini topguncha bir necha marta adashgan — izlari qolgan."),
+      c('d1c6', 'Qochoq', 2, 6, ['map', 'scene', 'witness'], 'qimmatbaho marka',
+        "Pochtadan qimmatbaho marka o'g'irlandi, o'g'ri esa yugurib qochdi. Guvohlar uning yo'lini aytib berishdi — izdan boring!"),
+      c('d1c7', 'Rassomning surati', 3, 6, ['cipher', 'safe', 'map'], "ko'rgazmadagi surat",
+        "Ko'rgazma ochilishidan bir soat oldin eng chiroyli surat yo'qoldi. O'g'ri izlarini yashirishga urinibdi, lekin xatini unutib qoldiribdi."),
+      c('d1c8', 'Bekatdagi chamadon', 3, 6, ['timeline', 'map', 'witness', 'scene'], 'qora chamadon',
+        "Bekatda bir sayyohning qora chamadoni almashtirib ketildi. Avtobus jo'nashidan oldin nimalar bo'lganini birma-bir tiklang."),
+      c('d1c9', "Ko'prik ostida", 3, 7, ['grid', 'cipher', 'safe', 'map'], 'shahar xaritasi',
+        "Hokimiyatdagi eski shahar xaritasi o'g'irlandi. Xaritada yer osti yo'llari belgilangan. Kimdir shaharning sirlarini bilib olmoqchi..."),
+      c('d1c10', 'Soya izi', 4, 7, ['witness', 'grid', 'scene', 'timeline', 'safe'], 'maxfiy papka',
         "Agentlikning o'zidan maxfiy papka g'oyib bo'ldi! Stol ustida qora qog'ozga chizilgan soya rasmi qoldi. Bu shunchaki o'g'ri emas — bu Soya. Uning yordamchisini toping.",
-    },
-  ],
-};
+        { boss: true }),
+    ],
+    outro: "Soyaning yordamchisi qo'lga olindi. U so'roqda faqat bitta gapni aytdi: «Soya Katta bozorda kutyapti».",
+  },
+  {
+    id: 'd2',
+    name: 'Katta bozor',
+    intro:
+      "Katta bozor — shaharning eng gavjum joyi. Bu yerda kameralar, tarozilar va raqamli qulflar bor, demak dalillar ham boshqacha. Soyaning odamlari shu yerda yashirinmoqda.",
+    cases: [
+      c('d2c1', 'Kuzatuv kamerasi', 2, 5, ['diff', 'witness', 'cipher'], 'zargarning uzugi',
+        "Zargarlik do'konidan uzuk yo'qoldi. Kamera xonani kecha va bugun suratga olgan — nimalar o'zgarganini toping."),
+      c('d2c2', "Ziravorlar do'koni", 2, 5, ['memory', 'grid', 'scene'], 'zafaron xaltasi',
+        "Ziravorchi Salim aka eng qimmat zafaron xaltasini topolmayapti. Uning shogirdi stolda nimalar borligini bir lahza ko'rgan."),
+      c('d2c3', 'Tarozibon', 2, 6, ['scale', 'timeline', 'diff'], 'kumush tarozi toshi',
+        "Bozor tarozisining kumush toshi almashtirib qo'yilibdi. Qutilarni tortib, qaysi biri yengil ekanini aniqlang."),
+      c('d2c4', 'Raqamli qulf', 3, 6, ['sequence', 'safe', 'map'], "do'kon kassasi",
+        "Kassaning raqamli qulfi ochilgan. O'g'ri kodlarni qog'ozga qator qilib yozib yurgan ekan — qoidasini toping."),
+      c('d2c5', 'Gilamfurush', 3, 6, ['memory', 'cipher', 'witness', 'grid'], 'qadimiy gilam',
+        "Gilamfurushning qadimiy gilami tunda g'oyib bo'ldi. Bir nechta guvoh bor, lekin hammasi ham rost gapirmayapti."),
+      c('d2c6', 'Qalbaki tanga', 3, 6, ['scale', 'sequence', 'scene', 'timeline'], 'oltin tangalar',
+        "Bozorda qalbaki tangalar paydo bo'ldi, haqiqiylari esa xazinadan yo'qolgan. Tarozi yolg'on gapirmaydi."),
+      c('d2c7', 'Karvonsaroy', 3, 7, ['diff', 'map', 'safe', 'memory'], 'savdogarning sandig\'i',
+        "Karvonsaroyda savdogarning sandig'i ochilgan. Xonalar ko'p, yo'laklar chalkash — izdan adashmang."),
+      c('d2c8', 'Tungi bozor', 4, 7, ['grid', 'scale', 'witness', 'cipher', 'timeline'], 'bozor muhri',
+        "Tungi bozorda bozorning rasmiy muhri o'g'irlandi. Endi kimdir soxta hujjatlar yasashi mumkin. Vaqt kam!"),
+      c('d2c9', "Yo'qolgan karvon", 4, 7, ['map', 'sequence', 'memory', 'scene', 'safe'], 'karvon yuklari',
+        "Shaharga kelayotgan karvon yo'lda g'oyib bo'ldi. Faqat bitta haydovchi qaytib keldi va u nimanidir yashiryapti."),
+      c('d2c10', 'Bozor qiroli', 4, 8, ['diff', 'grid', 'scale', 'cipher', 'timeline', 'witness'], 'bozor kaliti',
+        "Bozorning bosh kalitini o'g'irlagan odam o'zini «Bozor qiroli» deb ataydi. U Soyaning eng ishonchli odami. Uni toping!",
+        { boss: true }),
+    ],
+    outro: "«Bozor qiroli» qo'lga olindi. Uning cho'ntagidan eski qal'aning chizmasi topildi. Soya o'sha yerda.",
+  },
+  {
+    id: 'd3',
+    name: "Eski qal'a",
+    intro:
+      "Shahar chetidagi eski qal'a — Soyaning uyasi. Bu yerda har bir eshik jumboq bilan qulflangan, guvohlar esa qo'rqib, chalkash gapiradi. Eng qiyin ishlar shu yerda.",
+    cases: [
+      c('d3c1', "Qal'a darvozasi", 3, 6, ['matrix', 'cipher', 'safe', 'witness'], 'darvoza kaliti',
+        "Qal'a darvozasida g'alati naqshlar chizilgan. Ular — Soyaning maxfiy belgilari. Naqshni davom ettirsangiz, darvoza ochiladi."),
+      c('d3c2', "Minoradagi qo'ng'iroq", 4, 6, ['timeline', 'matrix', 'scale', 'map'], "qo'ng'iroq tili",
+        "Qal'a minorasidagi qo'ng'iroq yarim tunda o'z-o'zidan chalindi, keyin uning tili yo'qoldi."),
+      c('d3c3', "Kutubxona yerto'lasi", 4, 7, ['cipher', 'memory', 'grid', 'sequence'], "qo'lyozma",
+        "Qal'a yerto'lasidagi kutubxonadan qadimiy qo'lyozma olib ketildi. Javonlar orasida shifrlar va raqamlar yozilgan."),
+      c('d3c4', 'Ko\'zgular zali', 4, 7, ['diff', 'matrix', 'witness', 'scene', 'safe'], 'kumush ko\'zgu',
+        "Ko'zgular zalida hamma narsa ikki karra ko'rinadi. Haqiqiysini aksidan ajrating."),
+      c('d3c5', 'Soat minorasi', 4, 7, ['timeline', 'sequence', 'scale', 'map', 'cipher'], 'minora soati mexanizmi',
+        "Qal'aning katta soati to'xtadi — kimdir uning mexanizmidan bir qismini olib ketgan. Har bir daqiqa muhim."),
+      c('d3c6', 'Yashirin yo\'lak', 5, 7, ['map', 'safe', 'matrix', 'memory', 'grid'], 'yashirin yo\'lak chizmasi',
+        "Qal'a devorlari ichida yashirin yo'lak bor. Uni topgan odam Soyaga yetib boradi."),
+      c('d3c7', 'Soyaning xatlari', 5, 8, ['cipher', 'witness', 'sequence', 'diff', 'timeline'], 'Soyaning kundaligi',
+        "Soya o'z odamlariga shifrlangan xatlar yuboradi. Bittasini qo'lga oldik — endi uni o'qish va jo'natuvchini topish kerak."),
+      c('d3c8', 'Qalbaki inspektor', 5, 8, ['witness', 'scene', 'grid', 'scale', 'matrix', 'safe'], 'inspektor guvohnomasi',
+        "Kimdir Inspektor Zufarning guvohnomasini o'g'irlab, o'zini inspektor deb tanishtiryapti. U agentlikning ichida!"),
+      c('d3c9', 'Oxirgi ogohlantirish', 5, 8, ['memory', 'map', 'cipher', 'timeline', 'sequence', 'diff'], 'shahar kaliti',
+        "Soya shaharga oxirgi ogohlantirish yubordi: «Ertaga shahar kaliti meniki bo'ladi». Uning rejasini buzing."),
+      c('d3c10', 'Soya', 5, 8, ['matrix', 'grid', 'safe', 'witness', 'scale', 'cipher'], 'shahar kaliti',
+        "Mana, oxirgi ish. Soya qal'aning eng baland xonasida. Uning atrofida sakkiz kishi — ulardan biri Soyaning o'zi. Barcha mahoratingizni ishga soling!",
+        { boss: true, final: true }),
+    ],
+    outro: "Soya qo'lga olindi! Shahar tinch. Inspektor Zufar sizga agentlikning eng yuqori nishonini topshirdi. Endi siz — afsonaviy izquvar.",
+  },
+];
+
+export const ALL_CASES = DISTRICTS.flatMap((d) => d.cases.map((cs) => ({ ...cs, district: d.id })));
+/** Eski kod bilan moslik uchun. */
+export const DISTRICT_1 = DISTRICTS[0];
+
+/** Unvon bo'yicha tasodifiy/kunlik ishlarda qaysi jumboq turlari chiqadi. */
+export function typesForRank(rankIndex) {
+  const base = ['cipher', 'witness', 'grid', 'timeline', 'scene', 'map', 'safe'];
+  if (rankIndex >= 4) return [...base, 'diff', 'memory', 'scale', 'sequence', 'matrix'];
+  if (rankIndex >= 2) return [...base, 'diff', 'memory', 'scale', 'sequence'];
+  return base;
+}
 
 /** Tasodifiy va kunlik ishlar uchun hikoya andozalari. */
 export const RANDOM_STORIES = [
@@ -221,4 +224,10 @@ export const REVEAL = {
   timeline: (clue) => `Voqealar tartibi tiklandi. Endi aniq: ${clue.charAt(0).toLowerCase()}${clue.slice(1)}.`,
   scene: (clue, who) => `${who}ning yolg'oni fosh bo'ldi. U tan oldi: «${clue}».`,
   map: (clue) => `Yashirin joyda qog'oz parchasi topildi: «${clue}».`,
+  safe: (clue) => `Seyf ochildi! Ichida xat bor ekan: «${clue}».`,
+  diff: (clue) => `Kamera surati kattalashtirildi. Unda o'g'rining qiyofasi ko'rindi: ${clue.charAt(0).toLowerCase()}${clue.slice(1)}.`,
+  memory: (clue) => `Guvoh hammasini esladi: «${clue}».`,
+  scale: (clue) => `Eng yengil qutining ichidan dalil chiqdi: «${clue}».`,
+  sequence: (clue) => `Kod to'g'ri keldi — qulf ochildi. Ichida yozuv bor: «${clue}».`,
+  matrix: (clue) => `Naqsh tugallandi va yashirin yozuv paydo bo'ldi: «${clue}».`,
 };

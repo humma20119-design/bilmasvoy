@@ -1,9 +1,10 @@
 // Izquvar — detektivlik o'yini (Telegram Mini App). Hammasi telefonda ishlaydi, server kerak emas:
 // ishlar urug'dan tuziladi, natijalar Telegram bulutida (CloudStorage) va qurilmada saqlanadi.
 import { buildCase, randomSpec, SOLVERS } from './case.js';
-import { DISTRICT_1, PUZZLES, REVEAL, RANKS, rankOf, COLORS, PLACE_IN, capital } from './content.js';
+import { DISTRICTS, ALL_CASES, PUZZLES, REVEAL, RANKS, rankOf, COLORS, PLACE_IN, capital } from './content.js';
 import { portrait, describe, room, LENS } from './art.js';
 import { shiftText, reverseWords } from './puzzles/cipher.js';
+import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
 
 const tg = window.Telegram?.WebApp;
 const $ = (id) => document.getElementById(id);
@@ -85,7 +86,7 @@ const today = () => {
 const cache = new Map();
 
 function specOf(key) {
-  const camp = DISTRICT_1.cases.find((c) => c.id === key);
+  const camp = ALL_CASES.find((c) => c.id === key);
   if (camp) return camp;
   const run = S.runs[key];
   const rank = run?.rank ?? rankOf(S.xp).index;
@@ -101,11 +102,20 @@ function runOf(key) {
   return S.runs[key];
 }
 function campaignIndex(key) {
-  return DISTRICT_1.cases.findIndex((c) => c.id === key);
+  return ALL_CASES.findIndex((c) => c.id === key);
 }
 function unlocked(i) {
-  return i === 0 || Boolean(S.cases[DISTRICT_1.cases[i - 1].id]);
+  return i === 0 || Boolean(S.cases[ALL_CASES[i - 1].id]);
 }
+/** Ish qaysi tumanda va tumandagi tartib raqami. */
+function placeOf(key) {
+  for (const d of DISTRICTS) {
+    const i = d.cases.findIndex((c) => c.id === key);
+    if (i >= 0) return { district: d, no: i + 1, last: i === d.cases.length - 1 };
+  }
+  return null;
+}
+const dots = (d) => `<span class="dots" aria-label="Qiyinlik ${d} / 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= d ? 'on' : ''}"></i>`).join('')}</span>`;
 
 // ------------------------------------------------------------------ yordamchilar
 
@@ -193,9 +203,9 @@ function homeScreen(el) {
   const r = rankOf(S.xp);
   const span = r.next ? r.next.xp - r.xp : 1;
   const pct = r.next ? Math.round(((S.xp - r.xp) / span) * 100) : 100;
-  const nextIdx = DISTRICT_1.cases.findIndex((c) => !S.cases[c.id]);
+  const nextIdx = ALL_CASES.findIndex((c) => !S.cases[c.id]);
   const current = Object.keys(S.runs).find((k) => !S.runs[k].done && S.runs[k].solved.length > 0 && (campaignIndex(k) >= 0 || k === S.randomKey || k === `daily-${today()}`));
-  const featuredKey = current || (nextIdx >= 0 ? DISTRICT_1.cases[nextIdx].id : null);
+  const featuredKey = current || (nextIdx >= 0 ? ALL_CASES[nextIdx].id : null);
   const featured = featuredKey ? caseOf(featuredKey) : null;
   const fRun = featuredKey ? S.runs[featuredKey] : null;
   const dailyKey = `daily-${today()}`;
@@ -219,12 +229,12 @@ function homeScreen(el) {
       featured
         ? `<button class="folder" data-tab="${fRun?.solved?.length ? 'DAVOM ETAYOTGAN ISH' : 'YANGI ISH'}" data-open="${featuredKey}">
             <span class="stamp">MAXFIY</span>
-            <div class="no">${campaignIndex(featuredKey) >= 0 ? `ISH № ${campaignIndex(featuredKey) + 1} · ${DISTRICT_1.name}` : featuredKey.startsWith('daily') ? 'KUN ISHI' : 'TASODIFIY ISH'}</div>
+            <div class="no">${placeOf(featuredKey) ? `ISH № ${placeOf(featuredKey).no} · ${placeOf(featuredKey).district.name.toUpperCase()}` : featuredKey.startsWith('daily') ? 'KUN ISHI' : 'TASODIFIY ISH'}</div>
             <h2>${esc(featured.title)}</h2>
             <p>${esc(featured.story)}</p>
             <span class="open">${fRun?.solved?.length ? `Davom etish · ${fRun.solved.length}/${featured.steps.length} dalil` : 'Ishni ochish'}</span>
           </button>`
-        : `<div class="folder" data-tab="TUMAN YOPILDI"><span class="stamp teal">BAJARILDI</span><h2>${DISTRICT_1.name} tinch</h2><p>Barcha ishlar yopildi. Kun ishi va tasodifiy ishlarni yeching — keyingi tuman tez orada ochiladi.</p></div>`
+        : `<div class="folder" data-tab="SHAHAR TINCH"><span class="stamp teal">BAJARILDI</span><h2>Soya qo'lga olindi</h2><p>Uchala tumandagi 30 ta ishning hammasi yopildi. Endi kun ishi va tasodifiy ishlar — har biri unvoningizga mos qiyinlikda.</p></div>`
     }
     <div class="tiles">
       <button class="tile" data-daily>
@@ -236,26 +246,41 @@ function homeScreen(el) {
       </button>
     </div>
     <h2 class="section-title">Ishlar xaritasi</h2>
-    <section class="district">
-      <h3>1. ${DISTRICT_1.name}</h3>
-      <p>${DISTRICT_1.intro}</p>
-      <ol class="trail">
-        ${DISTRICT_1.cases
-          .map((c, i) => {
-            const done = S.cases[c.id];
-            const open = unlocked(i);
-            return `<li class="${done ? 'solved' : open ? 'open' : 'locked'}${c.boss ? ' boss' : ''}">
-              <span class="pin">${c.boss ? '☠' : i + 1}</span>
-              <button class="case-row" ${open ? `data-open="${c.id}"` : 'disabled'}>
-                <b>${open ? esc(c.title) : 'Yopiq ish'}</b>
-                <small>${open ? `${c.steps.map((s) => PUZZLES[s].icon).join(' ')} · ${c.n} gumonlanuvchi` : 'Oldingi ishni yoping'}</small>
-                ${done ? stars(done.stars) : ''}
-              </button>
-            </li>`;
-          })
-          .join('')}
-      </ol>
-    </section>
+    ${DISTRICTS.map((dist, di) => {
+      const firstIdx = campaignIndex(dist.cases[0].id);
+      const open = unlocked(firstIdx);
+      const solved = dist.cases.filter((c) => S.cases[c.id]).length;
+      const fresh = [...new Set(dist.cases.flatMap((c) => c.steps))].filter((t) => !DISTRICTS.slice(0, di).some((p) => p.cases.some((c) => c.steps.includes(t))));
+      if (!open)
+        return `<section class="district locked">
+          <h3>${di + 1}. ${esc(dist.name)} 🔒</h3>
+          <p>«${esc(DISTRICTS[di - 1].name)}» tumanidagi barcha ishlarni yoping. Bu yerda ${dist.cases.length} ta ish${fresh.length ? ` va yangi jumboqlar kutyapti: ${fresh.map((t) => `${PUZZLES[t].icon} ${PUZZLES[t].name}`).join(', ')}` : ''}.</p>
+        </section>`;
+      const allDone = solved === dist.cases.length;
+      const starSum = dist.cases.reduce((t, c) => t + (S.cases[c.id]?.stars || 0), 0);
+      return `<section class="district">
+        <h3>${di + 1}. ${esc(dist.name)} <small>${solved}/${dist.cases.length}${allDone ? ` · ⭐ ${starSum}/${dist.cases.length * 3}` : ''}</small></h3>
+        ${allDone ? `<details><summary>Tuman tinch — barcha ishlar yopildi. Ishlarni ko'rish</summary>` : `<p>${esc(dist.intro)}</p>`}
+        <ol class="trail">
+          ${dist.cases
+            .map((c, i) => {
+              const gi = campaignIndex(c.id);
+              const done = S.cases[c.id];
+              const op = unlocked(gi);
+              return `<li class="${done ? 'solved' : op ? 'open' : 'locked'}${c.boss ? ' boss' : ''}">
+                <span class="pin">${c.boss ? '☠' : i + 1}</span>
+                <button class="case-row" ${op ? `data-open="${c.id}"` : 'disabled'}>
+                  <b>${op ? esc(c.title) : 'Yopiq ish'}</b>
+                  <small>${op ? `${c.steps.map((st) => PUZZLES[st].icon).join(' ')} · ${c.n} gumonlanuvchi` : 'Oldingi ishni yoping'}</small>
+                  <span class="row-meta">${dots(c.d)}${done ? stars(done.stars) : ''}</span>
+                </button>
+              </li>`;
+            })
+            .join('')}
+        </ol>
+        ${allDone ? '</details>' : ''}
+      </section>`;
+    }).join('')}
     <div class="soon"><b>👥 Guruh bo'lib o'ynash — tez orada.</b> Do'stlar bilan bitta ishni bo'lishib yechasiz: har kim faqat o'z dalillarini ko'radi.</div>
   `;
   el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openCase(b.dataset.open)));
@@ -280,8 +305,8 @@ function openCase(key) {
 function caseScreen(el) {
   const c = caseOf(ui.key);
   const run = runOf(ui.key);
-  const idx = campaignIndex(ui.key);
-  const label = idx >= 0 ? `Ish № ${idx + 1} · ${DISTRICT_1.name}` : ui.key.startsWith('daily') ? 'Kun ishi' : 'Tasodifiy ish';
+  const pl = placeOf(ui.key);
+  const label = pl ? `Ish № ${pl.no} · ${pl.district.name}` : ui.key.startsWith('daily') ? 'Kun ishi' : 'Tasodifiy ish';
   const all = run.solved.length === c.steps.length;
   el.innerHTML = `
     ${topbar(label, c.title)}
@@ -299,7 +324,7 @@ function caseScreen(el) {
             const solved = run.solved.includes(i);
             return `<li><button class="step${solved ? ' solved' : ''}" data-step="${i}">
               <span class="ic">${solved ? '✓' : PUZZLES[st.type].icon}</span>
-              <span><b>${PUZZLES[st.type].name}</b><small>${solved ? 'Dalil ochildi:' : PUZZLES[st.type].short}</small>${solved ? `<span class="clue">${esc(st.clueText)}</span>` : ''}</span>
+              <span><b>${PUZZLES[st.type].name}${!solved && !(S.typesSeen || []).includes(st.type) ? ' <em class="new">YANGI</em>' : ''}</b><small>${solved ? 'Dalil ochildi:' : PUZZLES[st.type].short}</small>${solved ? `<span class="clue">${esc(st.clueText)}</span>` : ''}</span>
               ${solved ? '' : '<span class="go">Ochish ›</span>'}
             </button></li>`;
           })
@@ -408,6 +433,7 @@ const wrongText = () => WRONG[Math.floor(Math.random() * WRONG.length)];
 function solve(c, run, i) {
   notify('success');
   run.solved = [...new Set([...run.solved, i])];
+  S.typesSeen = [...new Set([...(S.typesSeen || []), c.steps[i].type])];
   save();
   const st = c.steps[i];
   const p = st.puzzle;
@@ -590,7 +616,188 @@ const UI = {
     };
     draw();
   },
+
+  safe(body, p, submit) {
+    let code = '';
+    const draw = () => {
+      body.innerHTML = `
+        <ul class="safe-rows">${p.rows
+          .map((r) => `<li><span class="digits">${[...r.guess].map((x) => `<span>${x}</span>`).join('')}</span><span class="fb">${pips(r.fb)}<small>${esc(r.text)}</small></span></li>`)
+          .join('')}</ul>
+        <div class="code-slots" aria-label="Kod">${Array.from({ length: p.n }, (_, i) => `<span class="${i === code.length ? 'cur' : ''}">${code[i] ?? ''}</span>`).join('')}</div>
+        ${numKeys(true)}
+        <button class="big-btn dark" data-check ${code.length === p.n ? '' : 'disabled'}>🔓 Seyfni ochish</button>`;
+      bindKeys(body, (k) => {
+        if (k === 'del') code = code.slice(0, -1);
+        else if (code.length < p.n) code += k;
+        draw();
+      });
+      body.querySelector('[data-check]').onclick = () => submit(code);
+    };
+    draw();
+  },
+
+  diff(body, p, submit) {
+    let sel = [];
+    const grid = (cells, live) =>
+      `<div class="cam" style="grid-template-columns:repeat(${p.cols},1fr)">${cells
+        .map((x, i) => (live ? `<button class="cc${sel.includes(i) ? ' mark' : ''}" data-i="${i}" aria-label="${Math.floor(i / p.cols) + 1}-qator ${(i % p.cols) + 1}-ustun">${x}</button>` : `<span class="cc">${x}</span>`))
+        .join('')}</div>`;
+    const draw = () => {
+      body.innerHTML = `
+        <div class="cam-label">📹 Kecha</div>${grid(p.before, false)}
+        <div class="cam-label">📹 Bugun <small>— o'zgargan kataklarni bosing</small></div>${grid(p.after, true)}
+        <div class="q" style="text-align:center">Belgilandi: ${sel.length} / ${p.k}</div>
+        <button class="big-btn dark" data-check ${sel.length === p.k ? '' : 'disabled'}>Tekshirish</button>`;
+      body.querySelectorAll('[data-i]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            const i = +b.dataset.i;
+            sel = sel.includes(i) ? sel.filter((x) => x !== i) : sel.length < p.k ? [...sel, i] : sel;
+            haptic('soft');
+            draw();
+          }),
+      );
+      body.querySelector('[data-check]').onclick = () => submit(sel);
+    };
+    draw();
+  },
+
+  memory(body, p, submit) {
+    let phase = 'ready';
+    let picks = p.questions.map(() => null);
+    let timer = null;
+    const draw = () => {
+      clearInterval(timer);
+      if (phase === 'ready') {
+        body.innerHTML = `<div class="veil">🗄️<p>Stol mato bilan yopilgan.</p></div><button class="big-btn dark" data-look>👀 Stolga qarash (${p.seconds} soniya)</button>`;
+        body.querySelector('[data-look]').onclick = () => ((phase = 'show'), draw());
+        return;
+      }
+      if (phase === 'show') {
+        let left = p.seconds;
+        body.innerHTML = `<div class="table-top">${p.table.map((x) => `<span>${x}</span>`).join('')}</div>
+          <div class="countdown"><i style="animation-duration:${p.seconds}s"></i></div>
+          <div class="q" style="text-align:center" data-left>${left} soniya</div>
+          <button class="ghost-btn" data-done>Eslab qoldim</button>`;
+        timer = setInterval(() => {
+          left--;
+          const el = body.querySelector('[data-left]');
+          if (el) el.textContent = `${left} soniya`;
+          if (left <= 0) ((phase = 'ask'), draw());
+        }, 1000);
+        body.querySelector('[data-done]').onclick = () => ((phase = 'ask'), draw());
+        return;
+      }
+      body.innerHTML = `<div class="veil small">🗄️ Stol yopildi.</div>
+        ${p.questions
+          .map(
+            (q, qi) => `<div class="q">${q.text}</div><div class="choices two">${q.options
+              .map((o, oi) => `<button class="choice" data-q="${qi}" data-o="${oi}" aria-pressed="${picks[qi] === oi}">${esc(o)}</button>`)
+              .join('')}</div>`,
+          )
+          .join('')}
+        <button class="big-btn dark" data-check ${picks.every((x) => x !== null) ? '' : 'disabled'}>Javob berish</button>
+        <button class="ghost-btn" data-again>👀 Yana bir qarash</button>`;
+      body.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => ((picks[+b.dataset.q] = +b.dataset.o), haptic('soft'), draw())));
+      body.querySelector('[data-check]').onclick = () => submit(picks);
+      body.querySelector('[data-again]').onclick = () => ((phase = 'show'), (picks = p.questions.map(() => null)), draw());
+    };
+    draw();
+  },
+
+  scale(body, p, submit) {
+    let val = '';
+    const pan = (side) =>
+      side
+        .map((x) => (x.kg != null ? `<span class="kg">${x.kg} kg</span>` : `<span class="obj">${p.items[x.o].icon.repeat(x.n)}</span>`))
+        .join('<span class="plus">+</span>');
+    const draw = () => {
+      body.innerHTML = `
+        <div class="legend">${p.items.map((it) => `<span>${it.icon} ${esc(it.name)}</span>`).join('')}</div>
+        <div class="scales">${p.scales
+          .map((sc) => `<div class="balance"><div class="pans"><div class="pan">${pan(sc.left)}</div><div class="pan">${pan(sc.right)}</div></div><div class="beam"></div><div class="fulcrum"></div></div>`)
+          .join('')}</div>
+        <div class="q">Bitta ${p.items[p.ask].icon} ${esc(p.items[p.ask].name)} necha kilogramm?</div>
+        <div class="code-slots wide"><span class="cur">${val || '?'}</span><em>kg</em></div>
+        ${numKeys(true)}
+        <button class="big-btn dark" data-check ${val ? '' : 'disabled'}>Tekshirish</button>`;
+      bindKeys(body, (k) => {
+        if (k === 'del') val = val.slice(0, -1);
+        else if (val.length < 3) val = val === '0' ? k : val + k;
+        draw();
+      });
+      body.querySelector('[data-check]').onclick = () => submit(val);
+    };
+    draw();
+  },
+
+  sequence(body, p, submit) {
+    let val = '';
+    const draw = () => {
+      body.innerHTML = `
+        <div class="note-paper">${p.terms.map((t) => `<span>${t}</span>`).join('<i>→</i>')}<i>→</i><span class="ask">${val || '?'}</span></div>
+        ${numKeys(true, true)}
+        <button class="big-btn dark" data-check ${val && val !== '-' ? '' : 'disabled'}>Tekshirish</button>`;
+      bindKeys(body, (k) => {
+        if (k === 'del') val = val.slice(0, -1);
+        else if (k === '-') val = val.startsWith('-') ? val.slice(1) : `-${val}`;
+        else if (val.replace('-', '').length < 5) val += k;
+        draw();
+      });
+      body.querySelector('[data-check]').onclick = () => submit(val);
+    };
+    draw();
+  },
+
+  matrix(body, p, submit) {
+    let pick = null;
+    const draw = () => {
+      body.innerHTML = `
+        <div class="mgrid">${p.grid.map((c) => `<div class="mcell">${glyph(c)}</div>`).join('')}<div class="mcell ask">?</div></div>
+        <div class="q">Bo'sh katakka qaysi biri mos keladi?</div>
+        <div class="mopts" style="grid-template-columns:repeat(${p.options.length === 4 ? 2 : 3},1fr)">${p.options.map((o, i) => `<button class="mcell opt" data-o="${i}" aria-pressed="${pick === i}" aria-label="${i + 1}-variant">${glyph(o)}</button>`).join('')}</div>
+        <button class="big-btn dark" data-check ${pick === null ? 'disabled' : ''}>Tekshirish</button>`;
+      body.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => ((pick = +b.dataset.o), haptic('soft'), draw())));
+      body.querySelector('[data-check]').onclick = () => submit(pick);
+    };
+    draw();
+  },
 };
+
+// ------------------------------------------------------------------ yangi jumboqlar uchun yordamchilar
+
+/** Seyf javobi: ● — joyida, ○ — bor, lekin joyi boshqa. */
+function pips([exact, near]) {
+  const out = '<i class="pip on"></i>'.repeat(exact) + '<i class="pip half"></i>'.repeat(near);
+  return `<span class="pips" aria-hidden="true">${out || '<i class="pip none">✕</i>'}</span>`;
+}
+
+function numKeys(del = true, minus = false) {
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', minus ? '-' : '', '0', del ? 'del' : ''];
+  return `<div class="numpad">${keys
+    .map((k) => (k ? `<button class="nk" data-key="${k}" aria-label="${k === 'del' ? "O'chirish" : k === '-' ? 'Minus' : k}">${k === 'del' ? '⌫' : k === '-' ? '±' : k}</button>` : '<span></span>'))
+    .join('')}</div>`;
+}
+
+function bindKeys(root, fn) {
+  root.querySelectorAll('[data-key]').forEach((b) => (b.onclick = () => (haptic('soft'), fn(b.dataset.key))));
+}
+
+/** Naqsh katagi: shakl, soni, rangi, to'liq/bo'sh. */
+function glyph(c) {
+  const col = MCOLORS[c.color];
+  const fill = c.fill ? 'none' : col;
+  const one = (x) => {
+    const y = 20;
+    if (SHAPES[c.shape] === 'circle') return `<circle cx="${x}" cy="${y}" r="7.5" fill="${fill}" stroke="${col}" stroke-width="3"/>`;
+    if (SHAPES[c.shape] === 'square') return `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" rx="2" fill="${fill}" stroke="${col}" stroke-width="3"/>`;
+    return `<path d="M${x} ${y - 8} L${x + 8} ${y + 7} L${x - 8} ${y + 7} Z" fill="${fill}" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`;
+  };
+  const n = c.count + 1;
+  const xs = n === 1 ? [30] : n === 2 ? [21, 39] : [12, 30, 48];
+  return `<svg viewBox="0 0 60 40" aria-hidden="true">${xs.map(one).join('')}</svg>`;
+}
 
 // ------------------------------------------------------------------ ayblash va natija
 
@@ -659,15 +866,19 @@ function showResult(key, r) {
   const c = caseOf(key);
   const s = c.suspects[c.culprit];
   const boss = c.boss;
+  const pl = placeOf(key);
+  const outro = boss && pl?.last ? pl.district.outro : '';
+  const nextD = pl ? DISTRICTS[DISTRICTS.indexOf(pl.district) + 1] : null;
   openSheet(
     `<div class="result">
       <div class="verdict">ISH YOPILDI</div>
       <div class="big-stars">${stars(r.stars)}</div>
       <div class="suspect-big" style="text-align:left"><div class="polaroid">${portrait(s)}<b>${esc(s.name)}</b><small>${esc(s.job)}</small></div>
-        <p>${esc(s.name)} aybini tan oldi. ${esc(capital(c.item))} egasiga qaytarildi.${boss ? ' Lekin u faqat yordamchi ekan… Soya hali ham shaharda.' : ''}</p></div>
+        <p>${esc(s.name)} aybini tan oldi. ${esc(capital(c.item))} egasiga qaytarildi.</p></div>
+      ${outro ? `<p class="outro">${esc(outro)}</p>` : ''}
       <div class="gain"><span>⭐ +${r.xp} tajriba</span><span>🪙 +${r.coins}</span></div>
       ${r.rankUp ? `<div class="rankup">Yangi unvon!<b>${esc(r.rankUp)}</b></div>` : ''}
-      ${boss ? '<p><b>Keyingi tuman — «Yer osti yo\'llari» — tez orada ochiladi.</b></p>' : ''}
+      ${outro && nextD ? `<p><b>Yangi tuman ochildi: «${esc(nextD.name)}»!</b></p>` : ''}
       <button class="big-btn dark" data-home>Agentlikka qaytish</button>
     </div>`,
     (sh) =>
@@ -714,7 +925,7 @@ $('splash').querySelector('.splash-lens').innerHTML = LENS;
           (sh) =>
             (sh.querySelector('[data-go]').onclick = () => {
               closeSheet();
-              openCase(DISTRICT_1.cases[0].id);
+              openCase(ALL_CASES[0].id);
             }),
         ),
       1300,

@@ -10,15 +10,24 @@ gumonlanuvchi bor; jumboqlarni yechib dalil to'playdi va oxirida aybdorni ko'rsa
 - **Ish** — gumonlanuvchilar va dalillar zanjiri. Gumonlanuvchilarning ko'rinadigan belgilari bor: ko'zoynak,
   bosh kiyim (do'ppi yoki beret), sharf, kiyim rangi. Har bir jumboq bitta dalil ochadi ("Aybdor ko'zoynak
   taqadi"). Dalillar birgalikda aybdorni yagona qilib ko'rsatadi va ularning har biri kerak.
-- **6 xil jumboq** (`public/app/js/puzzles/`), qiyinlik 1–5, har birining yechimi yagonaligi to'liq tekshiriladi:
+- **12 xil jumboq** (`public/app/js/puzzles/`), qiyinlik 1–5, javoblari avtomatik tekshiriladi:
   - ✉️ shifrlangan xat — siljish g'ildiragi, raqamli yozuv, teskari yozuv, ikki qatlamli shifr;
   - 🗣️ guvohlar — kim rost gapiryapti;
   - ▦ alibi jadvali — kim qayerda edi;
   - ⏱️ voqealar tartibi;
   - 🔍 voqea joyi — rasmga qarab guvohning yolg'onini topish;
-  - 🗺️ izdan borish — xaritada qochoqning yo'li.
-- **1-tuman "Eski shahar"** — 10 ta ish (oxirgisi — "Soya" boss ishi), **kun ishi** (hamma uchun bir xil,
-  ketma-ket kunlarga bonus) va cheksiz **tasodifiy ishlar**.
+  - 🗺️ izdan borish — xaritada qochoqning yo'li;
+  - 🔐 seyf kodi — urinishlar va «nechta raqam joyida» belgilaridan kodni topish (yechim yagona);
+  - 📹 kuzatuv kamerasi — ikki suratdagi farqlar (qiyinida o'xshash narsalar: 🍎/🍏);
+  - 🧠 guvoh xotirasi — stolni bir necha soniya ko'rib, savollarga javob berish;
+  - ⚖️ tarozi — muvozanatdagi tarozilardan og'irlikni topish;
+  - 🔢 kod qatori — sonlar ketma-ketligining keyingi a'zosi;
+  - ◆ Soya naqshi — 3×3 jadvaldagi shakllar qoidasi.
+- **Kampaniya — 3 tuman, 30 ta ish**: Eski shahar → Katta bozor → Eski qal'a. Qiyinlik bosqichma-bosqich oshadi:
+  bir ishdagi jumboqlar 2 → 6 ta, qiyinlik 1 → 5, gumonlanuvchilar 4 → 8; har tumanda yangi jumboq turlari
+  (birinchi uchraganda «YANGI» belgisi). Har tuman boss ishi bilan tugaydi.
+- **Kun ishi** (hamma uchun bir xil, ketma-ket kunlarga bonus) va cheksiz **tasodifiy ishlar** — qiyinligi,
+  jumboqlar soni va turlari unvonga qarab oshadi.
 - Unvonlar (Stajyor → Afsonaviy izquvar), tajriba, tangalar (maslahat uchun), yulduzlar (xatosiz va
   maslahatsiz — 3 ⭐). Natijalar Telegram bulutida (CloudStorage) saqlanadi.
 - Ishlar urug'dan (seed) tuziladi: bir xil urug' — bir xil ish. Bu kun ishini hamma uchun bir xil qiladi va
