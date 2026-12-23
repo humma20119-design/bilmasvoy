@@ -71,4 +71,20 @@ CREATE TABLE IF NOT EXISTS vdaily (
 );
 CREATE INDEX IF NOT EXISTS vdaily_rank ON vdaily (day, stars DESC, ms ASC);
 
+-- ---------------------------------------------------------------- egasi uchun statistika
+-- Botga yozganlar: faqat Telegram ID va vaqtlar (ism saqlanmaydi).
+CREATE TABLE IF NOT EXISTS bot_users (
+  user_id INTEGER PRIMARY KEY,
+  first_seen INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL,
+  messages INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS bot_users_seen ON bot_users (last_seen);
+
+-- Sozlamalar: owner — /egasi buyrug'ini birinchi yuborgan odam (bot egasi).
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
 -- Eski Bilmasvoy jadvallari (sessions, images) bu yerda yaratilmaydi; ular bazada qolgan bo'lsa, ishlatilmaydi.

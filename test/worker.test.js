@@ -47,6 +47,39 @@ test('eski xabardagi tugma bosilsa — javob, eski tugmalar olinadi, yangi o\'yi
   );
 });
 
+test("egasi: /egasi bir marta belgilanadi, /statistika faqat egasiga ishlaydi", async () => {
+  const db = memDb();
+  const f = fakes();
+  const from = (id, text) => ({ message: { message_id: 1, chat: { id, type: 'private' }, from: { id, first_name: 'X' }, text } });
+  const NOW = Date.UTC(2026, 11, 23, 15, 0);
+  const deps = { telegram: f.telegram, appUrl: APP, store: db, now: NOW };
+  // Egasi yo'q paytda /statistika — oddiy salom
+  await processUpdate(from(10, '/statistika'), {}, deps);
+  assert.match(f.calls.at(-1).body.text, /detektivlik agentligi/);
+  await processUpdate(from(10, '/egasi'), {}, deps);
+  assert.match(f.calls.at(-1).body.text, /egasi/);
+  assert.ok(f.calls.some((c) => c.method === 'setMyCommands' && c.body.scope.chat_id === 10));
+  // Boshqa odam egalikni ololmaydi va statistikani ko'rmaydi
+  await processUpdate(from(20, '/egasi'), {}, deps);
+  assert.match(f.calls.at(-1).body.text, /detektivlik agentligi/);
+  await processUpdate(from(20, '/statistika'), {}, deps);
+  assert.doesNotMatch(f.calls.at(-1).body.text, /statistikasi/);
+  assert.equal(await db.getSetting('owner'), '10');
+  // O'yin ma'lumoti bilan statistika
+  await db.putNick(30, 'Agent <Tulki>', NOW);
+  await db.putSolved(30, 'd1c1', 3);
+  await db.addScore(30, 130, NOW);
+  await db.insertRun({ id: 'r1', user_id: 30, key: 'd1c1', rank: 0, started_at: NOW - 1000 });
+  await db.closeRun('r1', { status: 'done', submitted_at: NOW });
+  await processUpdate(from(10, '/statistika'), {}, deps);
+  const t = f.calls.at(-1).body.text;
+  assert.match(t, /Izquvar statistikasi/);
+  assert.match(t, /Jami foydalanuvchilar: <b>2<\/b>/, 'ism emas, faqat ID hisoblanadi');
+  assert.match(t, /Agent &lt;Tulki&gt; — 130 tajriba/);
+  assert.match(t, /Bugun ochilgan ishlar: 1, yopilgan: 1/);
+  assert.equal(db.botUsers.get(10).first_seen, NOW);
+});
+
 test('guruh chatlariga javob bermaydi', async () => {
   const f = fakes();
   await processUpdate(msg('/start', 'group'), {}, { telegram: f.telegram, appUrl: APP });

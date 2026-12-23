@@ -76,3 +76,11 @@ Source: **GitHub Actions**. `main` ga push qilinsa, hammasi avtomatik joylanadi.
 
 Mahalliy sinov: `npm install && npm run build:app && npm test`, keyin `public/app` ni istalgan statik server
 bilan oching.
+
+## Egasi uchun: /statistika
+
+Botga birinchi bo'lib **/egasi** yuborgan odam bot egasi bo'ladi (bir marta; keyin boshqalar ololmaydi).
+Egasi **/statistika** yuborsa: botga yozganlar soni (jami, bugun, 7 kun), serverga ulangan o'yinchilar,
+bugun ochilgan/yopilgan ishlar, rad etilgan natijalar, kun ishi va reyting top-5.
+Statistika uchun faqat Telegram ID va vaqt saqlanadi (`bot_users`), ism saqlanmaydi.
+Egasini almashtirish: Cloudflare → D1 → `settings` jadvalidagi `owner` qatorini o'chirish.

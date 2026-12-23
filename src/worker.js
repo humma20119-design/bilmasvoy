@@ -1,5 +1,6 @@
 // Izquvar boti — Cloudflare Worker. O'yinning o'zi Telegram Mini App'da (GitHub Pages) ishlaydi;
-// bot esa o'yinni ochadigan tugmani beradi. Hech qanday shaxsiy ma'lumot saqlanmaydi.
+// bot esa o'yinni ochadigan tugmani beradi. Ism-familiya saqlanmaydi: statistika uchun faqat Telegram ID va
+// vaqt, reyting uchun o'yinchi o'zi tanlagan laqab.
 // (SVU)
 
 import { keyKind, serverRank, caseFor, verifyLog, scoreOf, LIMITS } from './ranked.js';
@@ -23,7 +24,7 @@ export default {
     }
     try {
       // APP_URL — Mini App manzili (GitHub Pages). Deploy jarayoni uni sahifa ochilgandagina o'rnatadi.
-      await processUpdate(update, env, { appUrl: env.APP_URL || null });
+      await processUpdate(update, env, { appUrl: env.APP_URL || null, store: env.DB ? d1Store(env.DB) : null });
     } catch (err) {
       console.error('update failed', err && err.stack ? err.stack : err);
     }
@@ -67,12 +68,65 @@ export async function processUpdate(update, env, deps = {}) {
   const text = (msg.text || '').trim();
   const cmd = (text.match(/^\/(\w+)/) || [])[1]?.toLowerCase();
   const help = cmd === 'yordam' || cmd === 'help';
+  const db = deps.store || null;
+  const now = deps.now || Date.now();
+  const uid = msg.from && msg.from.id;
+  if (db && uid) await db.seenBotUser(uid, now).catch(() => {});
+
+  // Egasi uchun: /egasi (bir marta) va /statistika. Boshqalarga bu buyruqlar oddiy javob qaytaradi.
+  if (db && uid && (cmd === 'egasi' || cmd === 'statistika')) {
+    const owner = await db.getSetting('owner');
+    if (cmd === 'egasi' && !owner) {
+      await db.setSetting('owner', String(uid));
+      await tg('setMyCommands', {
+        scope: { type: 'chat', chat_id: msg.chat.id },
+        commands: [
+          { command: 'start', description: "O'yinni ochish" },
+          { command: 'statistika', description: "O'yin statistikasi (faqat siz uchun)" },
+          { command: 'yordam', description: "Qanday o'ynaladi" },
+        ],
+      }).catch(() => {});
+      return tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: "✅ Siz botning <b>egasi</b> sifatida belgilandingiz.\n\nEndi /statistika yuborsangiz, o'yin statistikasini ko'rasiz. Bu buyruq faqat sizga ishlaydi." });
+    }
+    if (owner === String(uid)) {
+      if (cmd === 'egasi') return tg('sendMessage', { chat_id: msg.chat.id, text: 'Siz allaqachon botning egasisiz. /statistika' });
+      return tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: await statsText(db, now) });
+    }
+  }
   await tg('sendMessage', {
     chat_id: msg.chat.id,
     text: (help ? HELP : WELCOME) + (appUrl ? '' : offline),
     parse_mode: 'HTML',
     ...button,
   });
+}
+
+// ------------------------------------------------------------------ egasi uchun statistika
+
+const TZ = 5 * 3600e3; // Toshkent vaqti (UTC+5)
+const dayStart = (now) => Math.floor((now + TZ) / 864e5) * 864e5 - TZ;
+const escHtml = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+
+export async function statsText(db, now) {
+  const today = dayStart(now);
+  const st = await db.stats({ today, week: today - 6 * 864e5, day: new Date(now + TZ).toISOString().slice(0, 10) });
+  const clock = new Date(now + TZ).toISOString().slice(0, 16).replace('T', ' ');
+  const top = st.top.length ? st.top.map((r, i) => `${i + 1}. ${escHtml(r.nick)} — ${r.xp} tajriba`).join('\n') : "hali hech kim yo'q";
+  return (
+    `📊 <b>Izquvar statistikasi</b> (${clock})\n\n` +
+    `👥 <b>Bot</b>\n` +
+    `Jami foydalanuvchilar: <b>${st.users}</b>\n` +
+    `Bugun yozganlar: ${st.usersToday} (yangi: ${st.newToday})\n` +
+    `Oxirgi 7 kunda: ${st.usersWeek}\n\n` +
+    `🕵️ <b>O'yin</b> (server ko'rgan qismi)\n` +
+    `Serverga ulangan o'yinchilar: ${st.players}\n` +
+    `Bugun ochilgan ishlar: ${st.runsToday}, yopilgan: ${st.doneToday}\n` +
+    `Jami tasdiqlangan ishlar: ${st.doneAll}\n` +
+    `Rad etilgan (aldash yoki xato): ${st.rejectedAll}\n` +
+    `Bugungi kun ishini yechganlar: ${st.dailyToday}\n\n` +
+    `🏆 <b>Reyting (top 5)</b>\n${top}\n\n` +
+    `<i>Eslatma: o'yinchilar progressi ularning telefonida saqlanadi. Tarmog'i serverga ulanmagan o'yinchilarning o'yini bu yerda ko'rinmaydi; botni menyu tugmasi orqali ochganlar ham «bot» qatorida hisoblanmaydi.</i>`
+  );
 }
 
 function telegram(token) {
@@ -325,6 +379,34 @@ function d1Store(DB) {
         id,
       );
       return one('SELECT * FROM scores WHERE user_id = ?', id);
+    },
+    seenBotUser: (id, now) =>
+      run(
+        'INSERT INTO bot_users (user_id, first_seen, last_seen, messages) VALUES (?, ?, ?, 1) ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen, messages = bot_users.messages + 1',
+        id,
+        now,
+        now,
+      ),
+    getSetting: async (k) => (await one('SELECT value FROM settings WHERE key = ?', k))?.value ?? null,
+    setSetting: (k, v) => run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, v),
+    async stats({ today, week, day }) {
+      const n = async (sql, ...a) => (await one(sql, ...a)).n;
+      const { results: top } = await DB.prepare(
+        'SELECT s.user_id, s.xp, p.nick FROM scores s LEFT JOIN players p ON p.user_id = s.user_id WHERE s.xp > 0 ORDER BY s.xp DESC LIMIT 5',
+      ).all();
+      return {
+        users: await n('SELECT COUNT(*) AS n FROM bot_users'),
+        usersToday: await n('SELECT COUNT(*) AS n FROM bot_users WHERE last_seen >= ?', today),
+        newToday: await n('SELECT COUNT(*) AS n FROM bot_users WHERE first_seen >= ?', today),
+        usersWeek: await n('SELECT COUNT(*) AS n FROM bot_users WHERE last_seen >= ?', week),
+        players: await n('SELECT COUNT(*) AS n FROM players'),
+        runsToday: await n('SELECT COUNT(*) AS n FROM runs WHERE started_at >= ?', today),
+        doneToday: await n("SELECT COUNT(*) AS n FROM runs WHERE status = 'done' AND submitted_at >= ?", today),
+        doneAll: await n("SELECT COUNT(*) AS n FROM runs WHERE status = 'done'"),
+        rejectedAll: await n("SELECT COUNT(*) AS n FROM runs WHERE status = 'rejected'"),
+        dailyToday: await n('SELECT COUNT(*) AS n FROM vdaily WHERE day = ?', day),
+        top: top.map((x) => ({ xp: x.xp, nick: x.nick || defaultNick(x.user_id) })),
+      };
     },
     putDaily: (d) => run('INSERT OR IGNORE INTO vdaily (day, user_id, stars, ms, at) VALUES (?, ?, ?, ?, ?)', d.day, d.user_id, d.stars, d.ms, d.at),
     async topAll(me) {

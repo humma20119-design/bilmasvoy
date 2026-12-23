@@ -7,7 +7,30 @@ export function memDb() {
   const runs = new Map();
   const solved = new Map();
   const vdaily = new Map();
+  const botUsers = new Map();
+  const settings = new Map();
   return {
+    botUsers,
+    seenBotUser: async (id, now) => botUsers.set(id, { first_seen: botUsers.get(id)?.first_seen ?? now, last_seen: now }),
+    getSetting: async (k) => settings.get(k) ?? null,
+    setSetting: async (k, v) => settings.set(k, v),
+    stats: async ({ today, week, day }) => {
+      const u = [...botUsers.values()];
+      const r = [...runs.values()];
+      return {
+        users: u.length,
+        usersToday: u.filter((x) => x.last_seen >= today).length,
+        newToday: u.filter((x) => x.first_seen >= today).length,
+        usersWeek: u.filter((x) => x.last_seen >= week).length,
+        players: players.size,
+        runsToday: r.filter((x) => x.started_at >= today).length,
+        doneToday: r.filter((x) => x.status === 'done' && x.submitted_at >= today).length,
+        doneAll: r.filter((x) => x.status === 'done').length,
+        rejectedAll: r.filter((x) => x.status === 'rejected').length,
+        dailyToday: [...vdaily.values()].filter((d) => d.day === day).length,
+        top: [...scores.values()].filter((x) => x.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 5).map((x) => ({ xp: x.xp, nick: players.get(x.user_id)?.nick || defaultNick(x.user_id) })),
+      };
+    },
     players,
     scores,
     runs,
