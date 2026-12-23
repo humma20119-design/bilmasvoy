@@ -28,6 +28,14 @@ gumonlanuvchi bor; jumboqlarni yechib dalil to'playdi va oxirida aybdorni ko'rsa
   (birinchi uchraganda «YANGI» belgisi). Har tuman boss ishi bilan tugaydi.
 - **Kun ishi** (hamma uchun bir xil, ketma-ket kunlarga bonus) va cheksiz **tasodifiy ishlar** — qiyinligi,
   jumboqlar soni va turlari unvonga qarab oshadi.
+- **So'roq xonasi** — oxirgi qadam: har bir gumonlanuvchining fe'l-atvori va alibisi bor; o'yinchi begunohni
+  uni oqlaydigan dalil bilan oqlaydi, aybdor esa tan oladi (sababini aytadi).
+- **Burilishlar** — soxta dalil (aybdor qoldirgan yolg'on dalilni topish kerak) va shoshilinch ishlar (taymer,
+  vaqtida yopilsa bonus).
+- **Ovoz va harakat** — Web Audio bilan sintez qilingan ovozlar (`js/audio.js`), animatsiyalar; ovozni o'chirish mumkin.
+- **Reyting** — umumiy (tajriba) va bugungi kun ishi (yulduz, vaqt); o'yinchi o'z laqabini tanlaydi (standart —
+  "Agent Tulki-27", haqiqiy ism emas); natijani do'stlarga ulashish. API — `src/worker.js` (`/api/sync`,
+  `/api/board`), Telegram imzosi bilan; jadvallar — `schema.sql`.
 - Unvonlar (Stajyor → Afsonaviy izquvar), tajriba, tangalar (maslahat uchun), yulduzlar (xatosiz va
   maslahatsiz — 3 ⭐). Natijalar Telegram bulutida (CloudStorage) saqlanadi.
 - Ishlar urug'dan (seed) tuziladi: bir xil urug' — bir xil ish. Bu kun ishini hamma uchun bir xil qiladi va

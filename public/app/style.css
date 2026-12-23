@@ -295,6 +295,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ontime { font-weight: 800; color: var(--teal); }
 .ontime.late { color: var(--ink-soft); }
 
+/* ---------- reyting ---------- */
+.board-tile { margin: 12px 16px 0; width: calc(100% - 32px); }
+.board-tile .ic { font-size: 30px; }
+.board-tile b { display: block; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--paper-2); padding: 4px; border-radius: 14px; margin-bottom: 12px; }
+.tabs button { border: 0; background: transparent; border-radius: 10px; padding: 10px 6px; font-weight: 800; font-size: 14px; color: var(--ink-soft); }
+.tabs button[aria-selected='true'] { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+.me-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14.5px; margin-bottom: 10px; }
+.ghost-btn.small { width: auto; display: inline-block; margin: 0; padding: 7px 12px; font-size: 13.5px; white-space: nowrap; flex: none; }
+.board-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.board-list li { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 9px 12px; }
+.board-list li.me { border-color: var(--brass); background: #FFF7E2; }
+.board-list .place { font-family: var(--type); font-size: 20px; text-align: center; }
+.board-list .nick { font-weight: 800; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-list .nick em { font-style: normal; font-size: 11px; color: #fff; background: var(--brass); border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
+.board-list .val { font-weight: 800; white-space: nowrap; }
+.board-list .val small { font-weight: 700; color: var(--ink-soft); }
+.mine { text-align: center; font-weight: 800; margin: 10px 0 0; }
+.nick-input { width: 100%; border: 2px solid var(--line); border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 18px; font-weight: 800; color: var(--ink); background: #fff; }
+
 /* ---------- ovoz va harakat ---------- */
 .icon-round { border: 0; background: var(--night-2); width: 40px; height: 40px; border-radius: 50%; font-size: 18px; display: grid; place-items: center; flex: none; }
 .solved-flash { animation: solved .45s ease; }

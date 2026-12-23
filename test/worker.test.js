@@ -85,3 +85,84 @@ test("Telegram Mini App imzosi to'g'ri tekshiriladi", async () => {
   assert.equal(await verifyInitData(initData().replace('Ali', 'Vali'), TOKEN, NOW), null);
   assert.equal(await verifyInitData(initData(undefined, Math.floor(NOW / 1000) - 2 * 86400), TOKEN, NOW), null);
 });
+
+// ---------------------------------------------------------------- reyting API
+import { api, defaultNick, cleanNick } from '../src/worker.js';
+
+function memDb() {
+  const players = new Map();
+  const daily = new Map();
+  return {
+    players,
+    daily,
+    getPlayer: async (id) => players.get(id) || null,
+    putPlayer: async (p) => players.set(p.user_id, { ...p }),
+    putDaily: async (d) => {
+      const k = `${d.day}:${d.user_id}`;
+      const old = daily.get(k);
+      if (!old || d.stars > old.stars || (d.stars === old.stars && d.ms < old.ms)) daily.set(k, { ...d });
+    },
+    topAll: async (me) => {
+      const rows = [...players.values()].sort((a, b) => b.xp - a.xp);
+      const i = rows.findIndex((r) => r.user_id === me);
+      return { rows: rows.slice(0, 30), mine: i >= 0 ? i + 1 : null };
+    },
+    topDaily: async (day, me) => {
+      const rows = [...daily.values()].filter((d) => d.day === day).sort((a, b) => b.stars - a.stars || a.ms - b.ms).map((d) => ({ ...d, nick: players.get(d.user_id)?.nick || defaultNick(d.user_id) }));
+      const i = rows.findIndex((r) => r.user_id === me);
+      return { rows, mine: i >= 0 ? i + 1 : null };
+    },
+  };
+}
+
+const TOKEN2 = '999:API-test';
+const NOW2 = Date.UTC(2026, 11, 23, 9, 0);
+function signed(id) {
+  const p = new URLSearchParams({ auth_date: String(Math.floor(NOW2 / 1000)), user: JSON.stringify({ id, first_name: 'Ali' }) });
+  const check = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+  const secret = createHmac('sha256', 'WebAppData').update(TOKEN2).digest();
+  p.set('hash', createHmac('sha256', secret).update(check).digest('hex'));
+  return p.toString();
+}
+const call = (path, body, store) =>
+  api(new Request(`https://x${path}`, { method: 'POST', body: JSON.stringify(body) }), { TELEGRAM_BOT_TOKEN: TOKEN2 }, { store, now: NOW2, bot: 'izquvar_bot' }).then((r) => r.json().then((j) => ({ status: r.status, ...j })));
+
+test("reyting: imzosiz so'rov rad etiladi, laqab standart holda haqiqiy ism emas", async () => {
+  const db = memDb();
+  assert.equal((await call('/api/sync', { initData: 'user=1&hash=x', xp: 5 }, db)).status, 401);
+  const r = await call('/api/sync', { initData: signed(42), xp: 300, stars: 7, cases: 3 }, db);
+  assert.equal(r.ok, true);
+  assert.match(r.nick, /^Agent /);
+  assert.doesNotMatch(r.nick, /Ali/);
+  assert.equal(r.bot, 'izquvar_bot');
+});
+
+test('reyting: tajriba kamaymaydi, qiymatlar chegaralanadi, laqab tekshiriladi', async () => {
+  const db = memDb();
+  await call('/api/sync', { initData: signed(1), xp: 900, stars: 12, cases: 4 }, db);
+  await call('/api/sync', { initData: signed(1), xp: 100, stars: 999, cases: 99 }, db);
+  const p = db.players.get(1);
+  assert.equal(p.xp, 900);
+  assert.equal(p.stars, 90);
+  assert.equal(p.cases, 30);
+  assert.equal((await call('/api/sync', { initData: signed(1), nick: 'https://spam' }, db)).status, 400);
+  assert.equal((await call('/api/sync', { initData: signed(1), nick: "Detektiv Lola" }, db)).nick, 'Detektiv Lola');
+  assert.equal(cleanNick('@kanal'), null);
+  assert.equal(cleanNick("O'tkir izquvar"), "O'tkir izquvar");
+});
+
+test("reyting: umumiy va kun ishi — tartib va o'z o'rni", async () => {
+  const db = memDb();
+  await call('/api/sync', { initData: signed(1), xp: 500, daily: { day: '2026-12-23', stars: 2, ms: 60000 } }, db);
+  await call('/api/sync', { initData: signed(2), xp: 900, daily: { day: '2026-12-23', stars: 3, ms: 90000 } }, db);
+  await call('/api/sync', { initData: signed(3), xp: 100, daily: { day: '2026-12-23', stars: 3, ms: 50000 } }, db);
+  const all = await call('/api/board', { initData: signed(1), kind: 'all' }, db);
+  assert.deepEqual(all.rows.map((r) => r.xp), [900, 500, 100]);
+  assert.equal(all.mine, 2);
+  assert.ok(all.rows[1].me && !all.rows[0].me);
+  assert.equal(all.rows[0].user_id, undefined, 'Telegram ID tashqariga chiqmaydi');
+  const day = await call('/api/board', { initData: signed(1), kind: 'daily', day: '2026-12-23' }, db);
+  assert.deepEqual(day.rows.map((r) => r.stars), [3, 3, 2]);
+  assert.equal(day.rows[0].ms, 50000);
+  assert.equal(day.mine, 3);
+});

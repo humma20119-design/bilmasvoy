@@ -6,6 +6,7 @@ import { portrait, describe, room, LENS } from './art.js';
 import { shiftText, reverseWords } from './puzzles/cipher.js';
 import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
 import { sfx, setSound } from './audio.js';
+import { API } from './config.js';
 
 const tg = window.Telegram?.WebApp;
 const $ = (id) => document.getElementById(id);
@@ -76,6 +77,42 @@ function save() {
       save();
     }
   });
+}
+
+// ------------------------------------------------------------------ reyting serveri
+
+let botUser = null;
+/** Serverga so'rov. Telegram'dan tashqarida yoki internet bo'lmasa — { error }. */
+async function callApi(path, body) {
+  if (!tg?.initData) return { error: 'telegram' };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9000);
+  try {
+    const r = await fetch(`${API}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' }, // oddiy so'rov — qo'shimcha "preflight"siz
+      body: JSON.stringify({ initData: tg.initData, ...body }),
+      signal: ctrl.signal,
+    });
+    const data = await r.json().catch(() => ({}));
+    if (data.bot) botUser = data.bot;
+    return r.ok ? data : { error: data.error || `server ${r.status}` };
+  } catch {
+    return { error: 'net' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Natijalarni reytingga yuboradi (jim, xato bo'lsa keyinroq qayta yuboriladi). */
+async function sync(extra = {}) {
+  const totalStars = Object.values(S.cases).reduce((t, c) => t + (c.stars || 0), 0);
+  const res = await callApi('/api/sync', { xp: S.xp, stars: totalStars, cases: Object.keys(S.cases).length, ...extra });
+  if (res.nick) {
+    S.nick = res.nick;
+    save();
+  }
+  return res;
 }
 
 // ------------------------------------------------------------------ ishlar
@@ -165,6 +202,7 @@ function go(next) {
 function back() {
   haptic('soft');
   if (ui.screen === 'puzzle' || ui.screen === 'accuse') return go({ screen: 'case', key: ui.key });
+  if (ui.screen === 'board') return go({ screen: 'home' });
   return go({ screen: 'home' });
 }
 
@@ -220,7 +258,7 @@ function render() {
   } catch {
     /* eski Telegram */
   }
-  const screens = { home: homeScreen, case: caseScreen, puzzle: puzzleScreen, accuse: accuseScreen };
+  const screens = { home: homeScreen, case: caseScreen, puzzle: puzzleScreen, accuse: accuseScreen, board: boardScreen };
   app.innerHTML = '';
   const el = document.createElement('div');
   el.className = 'screen';
@@ -277,6 +315,7 @@ function homeScreen(el) {
         <span class="ic">🎲</span><b>Tasodifiy ish</b><small>${randomOpen ? 'Cheksiz ishlar — unvoningizga mos qiyinlikda' : "3-ishni yopgach ochiladi"}</small>
       </button>
     </div>
+    <button class="tile wide board-tile" data-board><span class="ic">🏆</span><span><b>Reyting</b><small>Eng zo'r izquvarlar va bugungi kun ishi bellashuvi${S.nick ? ` · siz — ${esc(S.nick)}` : ''}</small></span></button>
     <h2 class="section-title">Ishlar xaritasi</h2>
     ${DISTRICTS.map((dist, di) => {
       const firstIdx = campaignIndex(dist.cases[0].id);
@@ -317,6 +356,7 @@ function homeScreen(el) {
   `;
   el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openCase(b.dataset.open)));
   el.querySelector('[data-daily]').onclick = () => openCase(dailyKey);
+  el.querySelector('[data-board]').onclick = () => (haptic(), go({ screen: 'board', tab: 'all' }));
   el.querySelector('[data-sound]').onclick = () => {
     S.sound = S.sound === false;
     setSound(S.sound);
@@ -338,6 +378,7 @@ function openCase(key) {
   haptic();
   sfx('page');
   const run = runOf(key);
+  if (!run.openedAt) run.openedAt = Date.now();
   if (caseOf(key).timed && !run.started && !run.done) run.started = Date.now();
   save();
   go({ screen: 'case', key });
@@ -1036,6 +1077,8 @@ function finish(key) {
   S.xp += xp;
   S.coins += coins;
   run.done = true;
+  if (daily) sync({ daily: { day: key.slice(6), stars: st, ms: Date.now() - (run.openedAt || Date.now() - 6e5) } });
+  else sync();
   run.result = { stars: st, xp, coins, onTime: Boolean(onTime), late: Boolean(c.timed && !onTime), rankUp: rankOf(S.xp).index > before.index ? rankOf(S.xp).name : null };
   if (campaignIndex(key) >= 0) S.cases[key] = { stars: Math.max(st, S.cases[key]?.stars || 0) };
   save();
@@ -1063,13 +1106,105 @@ function showResult(key, r) {
       ${r.onTime ? '<p class="ontime">🚨 Shoshilinch ish vaqtida yopildi: +25% tajriba, +15 tanga!</p>' : r.late ? "<p class=\"ontime late\">⏱ Vaqt o'tib ketdi — bu safar qo'shimcha mukofot yo'q.</p>" : ''}
       ${r.rankUp ? `<div class="rankup">Yangi unvon!<b>${esc(r.rankUp)}</b></div>` : ''}
       ${outro && nextD ? `<p><b>Yangi tuman ochildi: «${esc(nextD.name)}»!</b></p>` : ''}
+      <button class="ghost-btn" data-share>📤 Do'stlarga maqtanish</button>
       <button class="big-btn dark" data-home>Agentlikka qaytish</button>
     </div>`,
-    (sh) =>
-      (sh.querySelector('[data-home]').onclick = () => {
+    (sh) => {
+      sh.querySelector('[data-home]').onclick = () => {
         closeSheet();
         go({ screen: 'home' });
-      }),
+      };
+      sh.querySelector('[data-share]').onclick = () =>
+        share(`🕵️ Men Izquvar'da «${c.title}» ishini ${'⭐'.repeat(r.stars)} bilan yopdim! Aybdor — ${s.name}. Sen topa olarmiding?`);
+    },
+  );
+}
+
+// ------------------------------------------------------------------ reyting
+
+function share(text) {
+  const link = botUser ? `https://t.me/${botUser}` : '';
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link || 'Izquvar')}&text=${encodeURIComponent(text)}`;
+  haptic();
+  try {
+    if (tg?.openTelegramLink) return tg.openTelegramLink(url);
+  } catch {
+    /* eski Telegram */
+  }
+  window.open(url, '_blank');
+}
+
+function boardScreen(el) {
+  const tab = ui.tab || 'all';
+  el.innerHTML = `
+    <div class="topbar"><button class="back" data-act="back" aria-label="Orqaga">${BACK}</button><div class="where"><small>Izquvar</small><b>Reyting</b></div>${coinsHtml()}</div>
+    <section class="puzzle board-page">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="${tab === 'all'}" data-tab="all">🏆 Umumiy</button>
+        <button role="tab" aria-selected="${tab === 'daily'}" data-tab="daily">📰 Bugungi kun ishi</button>
+      </div>
+      <div class="me-card"><span>Sizning laqabingiz: <b>${esc(S.nick || '—')}</b></span><button class="ghost-btn small" data-nick>✏️ O'zgartirish</button></div>
+      <div data-list><p class="intro">Yuklanmoqda…</p></div>
+      <button class="big-btn dark" data-invite>📤 Do'stlarni bellashuvga chaqirish</button>
+    </section>`;
+  el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => (haptic('soft'), go({ screen: 'board', tab: b.dataset.tab }))));
+  el.querySelector('[data-invite]').onclick = () => share(`🕵️ Izquvar — detektivlik o'yini! Men «${rankOf(S.xp).name}» unvonidaman (${S.xp} tajriba). Meni quvib o'ta olasanmi?`);
+  el.querySelector('[data-nick]').onclick = nickSheet;
+  loadBoard(el.querySelector('[data-list]'), tab);
+}
+
+async function loadBoard(box, tab) {
+  if (!tg?.initData) {
+    box.innerHTML = '<p class="intro">Reyting faqat Telegram ichida ishlaydi — o\'yinni bot orqali oching.</p>';
+    return;
+  }
+  await sync();
+  const res = await callApi('/api/board', tab === 'daily' ? { kind: 'daily', day: today() } : { kind: 'all' });
+  if (!box.isConnected) return;
+  if (res.error) {
+    box.innerHTML = `<p class="intro">Reytingni yuklab bo'lmadi${res.error === 'net' ? ' — internet aloqasini tekshiring' : ''}. <button class="ghost-btn small" data-retry>Qayta urinish</button></p>`;
+    box.querySelector('[data-retry]').onclick = () => loadBoard(box, tab);
+    return;
+  }
+  if (res.nick && res.nick !== S.nick) {
+    S.nick = res.nick;
+    save();
+  }
+  if (!res.rows.length) {
+    box.innerHTML = `<p class="intro">${tab === 'daily' ? "Bugungi kun ishini hali hech kim yechmadi. Birinchi bo'ling!" : "Hali hech kim yo'q. Birinchi bo'ling!"}</p>`;
+    return;
+  }
+  const medal = (i) => ['🥇', '🥈', '🥉'][i] || `${i + 1}`;
+  box.innerHTML = `<ol class="board-list">${res.rows
+    .map(
+      (r, i) => `<li class="${r.me ? 'me' : ''}"><span class="place">${medal(i)}</span><span class="nick">${esc(r.nick)}${r.me ? ' <em>siz</em>' : ''}</span>
+        <span class="val">${tab === 'daily' ? `${'⭐'.repeat(r.stars)} <small>${mmss(Math.round(r.ms / 1000))}</small>` : `${r.xp} <small>tajriba</small>`}</span></li>`,
+    )
+    .join('')}</ol>
+    ${res.mine && res.mine > res.rows.length ? `<p class="mine">Sizning o'rningiz: <b>${res.mine}</b></p>` : ''}
+    ${!res.mine && tab === 'daily' ? '<p class="mine">Bugungi kun ishini yeching — reytingga tushasiz!</p>' : ''}`;
+}
+
+function nickSheet() {
+  openSheet(
+    `<h2>Agent laqabi</h2><p>Reytingda boshqalar shu laqabni ko'radi. Haqiqiy ismingizni yozish shart emas.</p>
+     <input class="nick-input" maxlength="20" value="${esc(S.nick || '')}" aria-label="Laqab">
+     <div class="feedback bad" data-fb></div>
+     <button class="big-btn dark" data-ok>Saqlash</button><button class="ghost-btn" data-close>Bekor qilish</button>`,
+    (sh) => {
+      const input = sh.querySelector('input');
+      sh.querySelector('[data-close]').onclick = closeSheet;
+      sh.querySelector('[data-ok]').onclick = async () => {
+        const res = await sync({ nick: input.value });
+        if (res.error) {
+          sh.querySelector('[data-fb]').textContent = res.error === 'net' ? "Internet yo'q — keyinroq urinib ko'ring." : res.error === 'telegram' ? 'Faqat Telegram ichida.' : res.error;
+          return;
+        }
+        closeSheet();
+        render();
+      };
+      setTimeout(() => input.focus(), 100);
+    },
   );
 }
 
@@ -1094,6 +1229,7 @@ $('splash').querySelector('.splash-lens').innerHTML = LENS;
   const loaded = await load();
   if (loaded?.v === 1) S = { ...fresh(), ...loaded };
   setSound(S.sound !== false);
+  setTimeout(() => sync(), 1500);
   render();
   setTimeout(() => $('splash').classList.add('gone'), Math.max(0, 1100 - (Date.now() - started)));
   if (!S.seenIntro) {
