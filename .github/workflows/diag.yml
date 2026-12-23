@@ -14,7 +14,7 @@ jobs:
           node-version: '22'
       - name: DNS (ECH bormi)
         run: |
-          for h in bilmasvoy.humma20119.workers.dev humma20119-design.github.io; do echo "== $h"; dig +short HTTPS $h @1.1.1.1; done
+          for h in bilmasvoy.humma20119.workers.dev humma20119-design.github.io nextjs.vercel.app vercel.com app.netlify.com example.deno.dev; do echo "== $h"; dig +short HTTPS $h @1.1.1.1; done
       - run: |
           npm install --no-audit --no-fund >/dev/null
           id="$(npx wrangler d1 list --json | jq -r '.[] | select(.name=="bilmasvoy") | (.uuid // .id // .database_id)' | head -n1)"
