@@ -5,6 +5,7 @@ import { DISTRICTS, ALL_CASES, PUZZLES, REVEAL, RANKS, rankOf, COLORS, PLACE_IN,
 import { portrait, describe, room, LENS } from './art.js';
 import { shiftText, reverseWords } from './puzzles/cipher.js';
 import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
+import { sfx, setSound } from './audio.js';
 
 const tg = window.Telegram?.WebApp;
 const $ = (id) => document.getElementById(id);
@@ -125,9 +126,8 @@ const stars = (n, total = 3) =>
   `<span class="stars" aria-label="${n} yulduz">${Array.from({ length: total }, (_, i) => `<svg viewBox="0 0 24 24" class="${i < n ? 'on' : 'off'}">${STAR}</svg>`).join('')}</span>`;
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg>';
 
-function sfx() {}
-
 function haptic(kind = 'light') {
+  if (kind === 'soft') sfx('tap');
   try {
     tg?.HapticFeedback?.impactOccurred(kind);
   } catch {
@@ -248,6 +248,7 @@ function homeScreen(el) {
     <div class="hq-head">
       <div class="hq-logo">${LENS}</div>
       <div class="hq-name"><div class="t">IZQUVAR</div><div class="s">${name ? `Detektiv ${esc(name)}` : 'Detektivlik agentligi'}</div></div>
+      <button class="icon-round" data-sound aria-label="${S.sound === false ? 'Ovozni yoqish' : "Ovozni o'chirish"}">${S.sound === false ? '🔇' : '🔊'}</button>
       ${coinsHtml()}
     </div>
     <div class="badge">
@@ -316,6 +317,13 @@ function homeScreen(el) {
   `;
   el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openCase(b.dataset.open)));
   el.querySelector('[data-daily]').onclick = () => openCase(dailyKey);
+  el.querySelector('[data-sound]').onclick = () => {
+    S.sound = S.sound === false;
+    setSound(S.sound);
+    save();
+    sfx('good');
+    render();
+  };
   el.querySelector('[data-random]').onclick = () => {
     if (!randomOpen) return toast('Tasodifiy ishlar 3-ishdan keyin ochiladi');
     if (!S.randomKey || S.runs[S.randomKey]?.done) {
@@ -328,6 +336,7 @@ function homeScreen(el) {
 
 function openCase(key) {
   haptic();
+  sfx('page');
   const run = runOf(key);
   if (caseOf(key).timed && !run.started && !run.done) run.started = Date.now();
   save();
@@ -438,6 +447,7 @@ function puzzleScreen(el) {
     run.mistakes++;
     save();
     notify('error');
+    sfx('bad');
     fb.className = 'feedback bad';
     fb.textContent = wrongText();
     body.classList.remove('shake');
@@ -465,6 +475,16 @@ const wrongText = () => WRONG[Math.floor(Math.random() * WRONG.length)];
 
 function solve(c, run, i) {
   notify('success');
+  const kind = c.steps[i].type;
+  sfx(kind === 'safe' || kind === 'sequence' ? 'unlock' : 'good');
+  document.querySelector('.puzzle')?.classList.add('solved-flash');
+  setTimeout(() => revealClue(c, run, i), 420);
+}
+
+const REVEAL_ICON = { cipher: '✉️', witness: '🗣️', grid: '▦', timeline: '⏱️', scene: '🔍', map: '🗺️', safe: '🔓', diff: '📹', memory: '🧠', scale: '⚖️', sequence: '🔓', matrix: '◆' };
+
+function revealClue(c, run, i) {
+  sfx('clue');
   run.solved = [...new Set([...run.solved, i])];
   S.typesSeen = [...new Set([...(S.typesSeen || []), c.steps[i].type])];
   save();
@@ -477,8 +497,9 @@ function solve(c, run, i) {
   const text = st.type === 'grid' ? REVEAL.grid(st.clueText, who, p.places[p.crime]) : REVEAL[st.type](st.clueText, who);
   const left = c.steps.length - run.solved.length;
   openSheet(
-    `<h2>Dalil topildi!</h2><p>${esc(text)}</p>
-     <p style="font-family:var(--type);color:var(--red);font-size:20px;margin:14px 0">📌 ${esc(st.clueText)}</p>
+    `<div class="reveal-ico" aria-hidden="true">${REVEAL_ICON[st.type] || '📌'}</div>
+     <h2>Dalil topildi!</h2><p>${esc(text)}</p>
+     <p class="clue-card">📌 ${esc(st.clueText)}</p>
      <p>${left ? `Yana ${left} ta dalil qoldi.` : "Barcha dalillar qo'lingizda. Endi aybdorni ko'rsating!"}</p>
      <button class="big-btn dark" data-ok>${left ? 'Ish papkasiga qaytish' : '⚖️ Aybdorni ko\'rsatish'}</button>`,
     (sh) =>
@@ -888,7 +909,7 @@ function fakeScreen(el, c, run) {
           run.fakeMsg = '';
           save();
           notify('success');
-          sfx('reveal');
+          sfx('clue');
           openSheet(
             `<h2>Soxta dalil fosh bo'ldi!</h2><p>«${esc(c.steps[k].clueText)}» — bu yolg'on. Aybdor uni ataylab qoldirgan. Usiz qolgan dalillar aynan bitta odamni ko'rsatadi.</p><button class="big-btn dark" data-ok>So'roqni boshlash</button>`,
             (sh) => (sh.querySelector('[data-ok]').onclick = () => (closeSheet(), render())),
@@ -941,12 +962,14 @@ function interrogate(i, reply = null) {
               run.cleared = [...new Set([...run.cleared, i])];
               save();
               notify('success');
+              sfx('clear');
               return interrogate(i, pickLine(t.cleared, i + k));
             }
             run.mistakes++;
             run.tried = { ...(run.tried || {}), [i]: [...tried, k] };
             save();
             notify('warning');
+            sfx('bad');
             interrogate(i, pickLine(t.protest, k));
           }),
       );
@@ -965,6 +988,7 @@ function accuse(i) {
     run.cleared = [...new Set([...(run.cleared || []), i])];
     save();
     notify('error');
+    sfx('bad');
     closeSheet();
     toast(`${s.name} aybsiz ekan! Uning alibisi tasdiqlandi. Dalillarni yana solishtiring.`);
     return render();
@@ -979,7 +1003,10 @@ function accuse(i) {
     </div>`,
     (sh) => (sh.querySelector('[data-done]').onclick = () => (closeSheet(), finish(ui.key))),
   );
+  $('sheet').querySelector('.sheet-card').classList.add('quake');
   notify('success');
+  sfx('stamp');
+  setTimeout(() => sfx('confess'), 450);
 }
 
 function finish(key) {
@@ -1017,6 +1044,8 @@ function finish(key) {
 }
 
 function showResult(key, r) {
+  for (let k = 0; k < r.stars; k++) setTimeout(() => sfx('star'), 450 + k * 260);
+  if (r.rankUp) setTimeout(() => sfx('rankup'), 450 + r.stars * 260 + 200);
   const c = caseOf(key);
   const s = c.suspects[c.culprit];
   const boss = c.boss;
@@ -1064,6 +1093,7 @@ $('splash').querySelector('.splash-lens').innerHTML = LENS;
   const started = Date.now();
   const loaded = await load();
   if (loaded?.v === 1) S = { ...fresh(), ...loaded };
+  setSound(S.sound !== false);
   render();
   setTimeout(() => $('splash').classList.add('gone'), Math.max(0, 1100 - (Date.now() - started)));
   if (!S.seenIntro) {
