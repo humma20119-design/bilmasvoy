@@ -160,8 +160,8 @@ jobs:
               {"command": "yordam", "description": "Qanday o\u02bbynaladi"}
             ]}' | jq -e '.ok == true'
           curl -sS "$api/setMyName" --data-urlencode "name=Izquvar" | jq -r '.description // "nom: ok"' || true
-          curl -sS "$api/setMyShortDescription" --data-urlencode "short_description=Izquvar — detektivlik agentligi. Jumboqlarni yeching, dalil to'plang, aybdorni toping 🕵️ (SVU)" | jq -e '.ok == true'
-          curl -sS "$api/setMyDescription" --data-urlencode "description=🕵️ Izquvar — mantiqiy detektiv o'yini. Shifrlangan xatlar, guvohlar, alibi jadvali, voqea joyi va izdan borish. Har kuni yangi kun ishi! (SVU)" | jq -e '.ok == true'
+          curl -sS --retry 3 --retry-all-errors "$api/setMyShortDescription" --data-urlencode "short_description=Izquvar — detektivlik agentligi. Jumboqlarni yeching, dalil to'plang, aybdorni toping 🕵️ (SVU)" | jq -e '.ok == true' || echo "::warning::Qisqa tavsif yangilanmadi (keyingi deployda qayta)"
+          curl -sS --retry 3 --retry-all-errors "$api/setMyDescription" --data-urlencode "description=🕵️ Izquvar — mantiqiy detektiv o'yini. Shifrlangan xatlar, guvohlar, alibi jadvali, voqea joyi va izdan borish. Har kuni yangi kun ishi! (SVU)" | jq -e '.ok == true' || echo "::warning::Tavsif yangilanmadi (keyingi deployda qayta)"
           echo "✅ Izquvar boti ishga tushdi: $URL"
 
       - name: Mini App tugmasi (GitHub Pages ishlasa)
