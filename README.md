@@ -34,8 +34,22 @@ gumonlanuvchi bor; jumboqlarni yechib dalil to'playdi va oxirida aybdorni ko'rsa
   vaqtida yopilsa bonus).
 - **Ovoz va harakat** — Web Audio bilan sintez qilingan ovozlar (`js/audio.js`), animatsiyalar; ovozni o'chirish mumkin.
 - **Reyting** — umumiy (tajriba) va bugungi kun ishi (yulduz, vaqt); o'yinchi o'z laqabini tanlaydi (standart —
-  "Agent Tulki-27", haqiqiy ism emas); natijani do'stlarga ulashish. API — `src/worker.js` (`/api/sync`,
-  `/api/board`), Telegram imzosi bilan; jadvallar — `schema.sql`.
+  "Agent Tulki-27", haqiqiy ism emas); natijani do'stlarga ulashish.
+- **Aldashga qarshi himoya** — reyting ballini telefon emas, server hisoblaydi (`src/ranked.js`):
+  - ish ochilganda server vaqtni o'z soati bo'yicha belgilaydi (`/api/run/start`);
+  - ish yopilganda telefon faqat javoblarni yuboradi (`/api/run/finish`): server ishni o'sha urug'dan qayta tuzib,
+    har bir jumboq javobini, soxta dalilni va kim qaysi dalil bilan oqlanganini tekshiradi;
+  - juda tez yechilgan ish (inson buncha tez yecha olmaydi) rad etiladi; shoshilinch ish vaqti ham server soatidan;
+  - yurish ishi bir marta, kun ishi kuniga bir marta (birinchi urinish), tasodifiy ishlar kuniga 15 tagacha
+    hisoblanadi; tasodifiy ish qiyinligi serverdagi tasdiqlangan unvondan oshmaydi;
+  - bir ishni ikki marta yuborish yoki boshqa o'yinchining ishini yopish mumkin emas.
+
+  Chegarasi: o'yin kodi ochiq, shuning uchun jumboqlarni o'zi yechadigan dastur yozgan odam baribir "odamday tez"
+  o'ynay oladi, xato/maslahat sonini ham kamaytirib ko'rsata oladi. Sovg'ali bellashuvda g'oliblar natijasini
+  (`runs` jadvalidagi vaqtlar) qo'lda ko'rib chiqish yoki finalni jonli o'tkazish kerak.
+
+  Jadvallar — `schema.sql` (`runs`, `solved`, `scores`, `vdaily`). Eski `players.xp` va `daily` raqamlari
+  (telefon o'zi yuborgan) o'chirilmagan, lekin reytingda ko'rsatilmaydi.
 - Unvonlar (Stajyor → Afsonaviy izquvar), tajriba, tangalar (maslahat uchun), yulduzlar (xatosiz va
   maslahatsiz — 3 ⭐). Natijalar Telegram bulutida (CloudStorage) saqlanadi.
 - Ishlar urug'dan (seed) tuziladi: bir xil urug' — bir xil ish. Bu kun ishini hamma uchun bir xil qiladi va
@@ -47,7 +61,8 @@ gumonlanuvchi bor; jumboqlarni yechib dalil to'playdi va oxirida aybdorni ko'rsa
 | --- | --- |
 | `public/app/` | Mini App: `index.html`, `style.css`, `js/main.js` (ekranlar), `js/case.js` (ish tuzuvchi), `js/art.js` (portretlar, xona rasmi) |
 | `public/app/js/puzzles/` | Jumboq tuzuvchilari va tekshiruvchilari |
-| `src/worker.js` | Telegram bot (Cloudflare Worker): o'yinni ochadigan tugma, `/yordam` |
+| `src/worker.js` | Telegram bot (Cloudflare Worker): o'yinni ochadigan tugma, `/yordam`; reyting API |
+| `src/ranked.js` | Natijani serverda tekshirish: ishni qayta tuzish, javoblar, vaqt, ball |
 | `test/` | `npm test` — jumboqlar, ishlar va bot testlari |
 | `.github/workflows/deploy.yml` | Test → GitHub Pages (Mini App) → Cloudflare (bot), webhook, buyruqlar, menyu tugmasi |
 

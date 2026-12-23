@@ -20,4 +20,55 @@ CREATE TABLE IF NOT EXISTS daily (
 );
 CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, stars DESC, ms ASC);
 
+-- ---------------------------------------------------------------- server tekshirgan natijalar
+-- Ballni telefon emas, server hisoblaydi. Yuqoridagi players.xp/stars/cases va daily — eski
+-- (telefon o'zi yuborgan) raqamlar; ular o'chirilmaydi, lekin reytingda endi ko'rsatilmaydi.
+
+-- Har bir ochilgan ish: server vaqti, tekshiruv natijasi.
+CREATE TABLE IF NOT EXISTS runs (
+  id TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  key TEXT NOT NULL,
+  rank INTEGER NOT NULL DEFAULT 0,
+  started_at INTEGER NOT NULL,
+  submitted_at INTEGER,
+  claimed_at INTEGER,
+  status TEXT NOT NULL DEFAULT 'open',
+  stars INTEGER,
+  xp INTEGER,
+  ms INTEGER,
+  reason TEXT,
+  UNIQUE (user_id, key)
+);
+CREATE INDEX IF NOT EXISTS runs_user_time ON runs (user_id, started_at);
+
+-- Yurish ishlari: har biri bir marta hisoblanadi, eng yaxshi yulduz saqlanadi.
+CREATE TABLE IF NOT EXISTS solved (
+  user_id INTEGER NOT NULL,
+  case_id TEXT NOT NULL,
+  stars INTEGER NOT NULL,
+  PRIMARY KEY (user_id, case_id)
+);
+
+-- Tasdiqlangan umumiy natija (reyting shundan tuziladi).
+CREATE TABLE IF NOT EXISTS scores (
+  user_id INTEGER PRIMARY KEY,
+  xp INTEGER NOT NULL DEFAULT 0,
+  stars INTEGER NOT NULL DEFAULT 0,
+  cases INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS scores_xp ON scores (xp DESC);
+
+-- Tasdiqlangan kun ishi: har kim uchun kuniga faqat birinchi urinish.
+CREATE TABLE IF NOT EXISTS vdaily (
+  day TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  stars INTEGER NOT NULL,
+  ms INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (day, user_id)
+);
+CREATE INDEX IF NOT EXISTS vdaily_rank ON vdaily (day, stars DESC, ms ASC);
+
 -- Eski Bilmasvoy jadvallari (sessions, images) bu yerda yaratilmaydi; ular bazada qolgan bo'lsa, ishlatilmaydi.

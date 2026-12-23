@@ -32,14 +32,35 @@ function allCodes(n) {
 }
 const CODES = { 3: allCodes(3), 4: allCodes(4) };
 
+// Tez tekshirish uchun har bir kod oldindan raqamlar va bitmaska ko'rinishida saqlanadi.
+// Raqamlar takrorlanmagani uchun: joyi boshqa = umumiy raqamlar − o'z joyidagilar.
+const encode = (c) => ({ s: c, d: [...c].map(Number), m: [...c].reduce((m, x) => m | (1 << Number(x)), 0) });
+const ENC = { 3: CODES[3].map(encode), 4: CODES[4].map(encode) };
+const popcount = (x) => {
+  let n = 0;
+  for (; x; x &= x - 1) n++;
+  return n;
+};
+function fbFast(c, g) {
+  let exact = 0;
+  for (let i = 0; i < c.d.length; i++) if (c.d[i] === g.d[i]) exact++;
+  return [exact, popcount(c.m & g.m) - exact];
+}
+
 function solutions(n, rows, limit = 2) {
+  const rs = rows.map((r) => ({ g: encode(r.guess), e: r.fb[0], x: r.fb[1] }));
   const out = [];
-  for (const c of CODES[n]) {
-    if (rows.every((r) => {
-      const [e, x] = feedback(c, r.guess);
-      return e === r.fb[0] && x === r.fb[1];
-    })) {
-      out.push(c);
+  for (const c of ENC[n]) {
+    let ok = true;
+    for (const r of rs) {
+      const [e, x] = fbFast(c, r.g);
+      if (e !== r.e || x !== r.x) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) {
+      out.push(c.s);
       if (out.length >= limit) break;
     }
   }

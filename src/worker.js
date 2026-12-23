@@ -2,6 +2,8 @@
 // bot esa o'yinni ochadigan tugmani beradi. Hech qanday shaxsiy ma'lumot saqlanmaydi.
 // (SVU)
 
+import { keyKind, serverRank, caseFor, verifyLog, scoreOf, LIMITS } from './ranked.js';
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -161,7 +163,6 @@ export function cleanNick(nick) {
   if (/https?|www|t\.me|@/i.test(t)) return null;
   return t;
 }
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 
 export async function api(request, env, deps = {}) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -178,39 +179,89 @@ export async function api(request, env, deps = {}) {
   const path = new URL(request.url).pathname;
   const now = deps.now || Date.now();
 
+  // Laqab. Ballarni telefon endi yubormaydi — ularni server o'zi hisoblaydi (/api/run/*).
   if (path === '/api/sync') {
     const prev = await db.getPlayer(user.id);
-    const nick = cleanNick(body.nick) || prev?.nick || defaultNick(user.id);
     if (body.nick !== undefined && body.nick !== null && !cleanNick(body.nick)) return json({ error: "Laqab 2–20 harf bo'lsin (havola va @ mumkin emas)" }, 400);
-    const player = {
-      user_id: user.id,
-      nick,
-      xp: Math.max(prev?.xp || 0, clamp(body.xp, 0, 200000)),
-      stars: Math.max(prev?.stars || 0, clamp(body.stars, 0, 90)),
-      cases: Math.max(prev?.cases || 0, clamp(body.cases, 0, 30)),
-      updated_at: now,
-    };
-    await db.putPlayer(player);
-    if (body.daily && /^\d{4}-\d{2}-\d{2}$/.test(body.daily.day)) {
-      await db.putDaily({ day: body.daily.day, user_id: user.id, stars: clamp(body.daily.stars, 1, 3), ms: clamp(body.daily.ms, 1000, 864e5), at: now });
+    const nick = cleanNick(body.nick) || prev?.nick || defaultNick(user.id);
+    if (!prev || prev.nick !== nick) await db.putNick(user.id, nick, now);
+    const sc = await db.getScore(user.id);
+    return json({ ok: true, nick, score: publicScore(sc), bot: await botName(env, deps) });
+  }
+
+  // Ish ochildi: server vaqtni o'z soati bo'yicha belgilaydi.
+  if (path === '/api/run/start') {
+    const kind = keyKind(body.key, now);
+    if (!kind) return json({ error: 'Ish topilmadi' }, 400);
+    const old = await db.getRun(user.id, body.key);
+    if (old) return json({ ok: true, run: old.id, rank: old.rank, status: old.status });
+    if ((await db.countStarts(user.id, now - 3600e3)) >= LIMITS.startsPerHour) return json({ error: "Juda ko'p ish ochildi — birozdan keyin" }, 429);
+    const sc = await db.getScore(user.id);
+    const top = serverRank(sc?.xp);
+    const asked = Number.isInteger(body.rank) && body.rank >= 0 ? body.rank : top;
+    const run = { id: crypto.randomUUID(), user_id: user.id, key: body.key, rank: kind === 'campaign' ? 0 : Math.min(asked, top), started_at: now };
+    try {
+      await db.insertRun(run);
+    } catch {
+      const again = await db.getRun(user.id, body.key); // bir vaqtda ikki marta ochilgan
+      if (again) return json({ ok: true, run: again.id, rank: again.rank, status: again.status });
+      throw new Error('run insert failed');
     }
-    return json({ ok: true, nick: player.nick, bot: await botName(env, deps) });
+    if (!(await db.getPlayer(user.id))) await db.putNick(user.id, defaultNick(user.id), now);
+    return json({ ok: true, run: run.id, rank: run.rank, status: 'open' });
+  }
+
+  // Ish yopildi: javoblarni tekshirib, ballni hisoblaymiz.
+  if (path === '/api/run/finish') {
+    const run = typeof body.run === 'string' ? await db.getRunById(body.run) : null;
+    if (!run || run.user_id !== user.id) return json({ error: 'Ish topilmadi' }, 404);
+    if (run.status === 'done') return json({ ok: true, xp: run.xp, stars: run.stars, score: publicScore(await db.getScore(user.id)) });
+    if (run.status === 'rejected') return json({ ok: false, reason: run.reason });
+    // Ishni "tekshirilmoqda" deb band qilamiz: bir vaqtda kelgan ikkinchi so'rov ball qo'sha olmaydi.
+    // Birinchi kelgan vaqt saqlanadi — tekshiruv uzilib qolib, qayta yuborilsa ham vaqt o'zgarmaydi.
+    const claimed = await db.claimRun(run.id, now);
+    if (!claimed) return json({ ok: false, pending: true, reason: 'Tekshirilmoqda' }, 409);
+    const elapsed = claimed.submitted_at - run.started_at;
+    const reject = async (reason) => (await db.closeRun(run.id, { status: 'rejected', reason, ms: elapsed }), json({ ok: false, reason }));
+    if (elapsed > LIMITS.maxAgeMs) return reject('Ish juda eskirgan');
+    const kind = keyKind(run.key, run.started_at);
+    let c;
+    try {
+      c = caseFor(run.key, run.rank);
+    } catch {
+      return reject('Ish tuzilmadi');
+    }
+    const v = verifyLog(c, body.log, elapsed);
+    if (!v.ok) return reject(v.reason);
+    let { stars, xp } = scoreOf(c, body.log, elapsed);
+    if (kind === 'campaign') {
+      const prev = await db.getSolved(user.id, run.key);
+      if (prev) xp = 0; // yurish ishi bir marta hisoblanadi
+      if (!prev || stars > prev.stars) await db.putSolved(user.id, run.key, stars);
+    }
+    if (kind === 'random' && (await db.countRandom(user.id, now - 864e5)) >= LIMITS.randomPerDay) xp = 0;
+    if (kind === 'daily') await db.putDaily({ day: run.key.slice(6), user_id: user.id, stars, ms: elapsed, at: now });
+    await db.closeRun(run.id, { status: 'done', stars, xp, ms: elapsed });
+    const score = await db.addScore(user.id, xp, now);
+    return json({ ok: true, xp, stars, score: publicScore(score) });
   }
 
   if (path === '/api/board') {
     const me = await db.getPlayer(user.id);
+    const extra = { nick: me?.nick || defaultNick(user.id), score: publicScore(await db.getScore(user.id)), bot: await botName(env, deps) };
     if (body.kind === 'daily') {
       const day = /^\d{4}-\d{2}-\d{2}$/.test(body.day) ? body.day : null;
       if (!day) return json({ error: 'Kun noto\'g\'ri' }, 400);
       const { rows, mine } = await db.topDaily(day, user.id);
-      return json({ rows: rows.map(publicRow(user.id)), mine, nick: me?.nick || defaultNick(user.id), bot: await botName(env, deps) });
+      return json({ rows: rows.map(publicRow(user.id)), mine, ...extra });
     }
     const { rows, mine } = await db.topAll(user.id);
-    return json({ rows: rows.map(publicRow(user.id)), mine, nick: me?.nick || defaultNick(user.id), bot: await botName(env, deps) });
+    return json({ rows: rows.map(publicRow(user.id)), mine, ...extra });
   }
   return json({ error: 'Topilmadi' }, 404);
 }
 
+const publicScore = (s) => ({ xp: s?.xp || 0, stars: s?.stars || 0, cases: s?.cases || 0 });
 const publicRow = (me) => (r) => ({ nick: r.nick, xp: r.xp, stars: r.stars, cases: r.cases, ms: r.ms, me: r.user_id === me });
 
 let cachedBot = null;
@@ -228,45 +279,72 @@ async function botName(env, deps) {
 }
 
 function d1Store(DB) {
+  const one = (sql, ...a) => DB.prepare(sql).bind(...a).first();
+  const run = (sql, ...a) => DB.prepare(sql).bind(...a).run();
   return {
-    getPlayer: (id) => DB.prepare('SELECT * FROM players WHERE user_id = ?').bind(id).first(),
-    putPlayer: (p) =>
-      DB.prepare(
-        'INSERT INTO players (user_id, nick, xp, stars, cases, updated_at) VALUES (?, ?, ?, ?, ?, ?) ' +
-          'ON CONFLICT(user_id) DO UPDATE SET nick = excluded.nick, xp = excluded.xp, stars = excluded.stars, cases = excluded.cases, updated_at = excluded.updated_at',
-      )
-        .bind(p.user_id, p.nick, p.xp, p.stars, p.cases, p.updated_at)
-        .run(),
-    putDaily: (d) =>
-      DB.prepare(
-        'INSERT INTO daily (day, user_id, stars, ms, at) VALUES (?, ?, ?, ?, ?) ' +
-          'ON CONFLICT(day, user_id) DO UPDATE SET stars = MAX(daily.stars, excluded.stars), ' +
-          'ms = CASE WHEN excluded.stars > daily.stars OR (excluded.stars = daily.stars AND excluded.ms < daily.ms) THEN excluded.ms ELSE daily.ms END',
-      )
-        .bind(d.day, d.user_id, d.stars, d.ms, d.at)
-        .run(),
+    getPlayer: (id) => one('SELECT * FROM players WHERE user_id = ?', id),
+    putNick: (id, nick, now) =>
+      run(
+        'INSERT INTO players (user_id, nick, xp, stars, cases, updated_at) VALUES (?, ?, 0, 0, 0, ?) ON CONFLICT(user_id) DO UPDATE SET nick = excluded.nick',
+        id,
+        nick,
+        now,
+      ),
+    getScore: (id) => one('SELECT * FROM scores WHERE user_id = ?', id),
+    getRun: (id, key) => one('SELECT * FROM runs WHERE user_id = ? AND key = ?', id, key),
+    getRunById: (id) => one('SELECT * FROM runs WHERE id = ?', id),
+    insertRun: (r) => run("INSERT INTO runs (id, user_id, key, rank, started_at, status) VALUES (?, ?, ?, ?, ?, 'open')", r.id, r.user_id, r.key, r.rank, r.started_at),
+    countStarts: async (id, since) => (await one('SELECT COUNT(*) AS n FROM runs WHERE user_id = ? AND started_at > ?', id, since)).n,
+    countRandom: async (id, since) =>
+      (await one("SELECT COUNT(*) AS n FROM runs WHERE user_id = ? AND key LIKE 'rand-%' AND status = 'done' AND xp > 0 AND submitted_at > ?", id, since)).n,
+    async claimRun(id, now) {
+      const r = await run(
+        "UPDATE runs SET status = 'checking', claimed_at = ?, submitted_at = COALESCE(submitted_at, ?) WHERE id = ? AND (status = 'open' OR (status = 'checking' AND claimed_at < ?))",
+        now,
+        now,
+        id,
+        now - 30000,
+      );
+      return r.meta && r.meta.changes ? one('SELECT * FROM runs WHERE id = ?', id) : null;
+    },
+    closeRun: (id, f) => run('UPDATE runs SET status = ?, stars = ?, xp = ?, ms = ?, reason = ? WHERE id = ?', f.status, f.stars ?? null, f.xp ?? null, f.ms ?? null, f.reason ?? null, id),
+    getSolved: (id, caseId) => one('SELECT * FROM solved WHERE user_id = ? AND case_id = ?', id, caseId),
+    putSolved: (id, caseId, stars) =>
+      run('INSERT INTO solved (user_id, case_id, stars) VALUES (?, ?, ?) ON CONFLICT(user_id, case_id) DO UPDATE SET stars = MAX(solved.stars, excluded.stars)', id, caseId, stars),
+    async addScore(id, xp, now) {
+      await run(
+        'INSERT INTO scores (user_id, xp, stars, cases, updated_at) VALUES (?, ?, 0, 0, ?) ON CONFLICT(user_id) DO UPDATE SET xp = scores.xp + excluded.xp, updated_at = excluded.updated_at',
+        id,
+        xp,
+        now,
+      );
+      await run(
+        'UPDATE scores SET stars = (SELECT COALESCE(SUM(stars), 0) FROM solved WHERE user_id = ?), cases = (SELECT COUNT(*) FROM solved WHERE user_id = ?) WHERE user_id = ?',
+        id,
+        id,
+        id,
+      );
+      return one('SELECT * FROM scores WHERE user_id = ?', id);
+    },
+    putDaily: (d) => run('INSERT OR IGNORE INTO vdaily (day, user_id, stars, ms, at) VALUES (?, ?, ?, ?, ?)', d.day, d.user_id, d.stars, d.ms, d.at),
     async topAll(me) {
-      const { results } = await DB.prepare('SELECT * FROM players ORDER BY xp DESC, updated_at ASC LIMIT 30').all();
-      const p = await DB.prepare('SELECT xp, updated_at FROM players WHERE user_id = ?').bind(me).first();
+      const { results } = await DB.prepare(
+        'SELECT s.user_id, s.xp, s.stars, s.cases, s.updated_at, p.nick FROM scores s LEFT JOIN players p ON p.user_id = s.user_id WHERE s.xp > 0 ORDER BY s.xp DESC, s.updated_at ASC LIMIT 30',
+      ).all();
+      const p = await one('SELECT xp, updated_at FROM scores WHERE user_id = ? AND xp > 0', me);
       let mine = null;
-      if (p) {
-        const r = await DB.prepare('SELECT COUNT(*) AS n FROM players WHERE xp > ? OR (xp = ? AND updated_at < ?)').bind(p.xp, p.xp, p.updated_at).first();
-        mine = r.n + 1;
-      }
-      return { rows: results, mine };
+      if (p) mine = (await one('SELECT COUNT(*) AS n FROM scores WHERE xp > ? OR (xp = ? AND updated_at < ?)', p.xp, p.xp, p.updated_at)).n + 1;
+      return { rows: results.map((x) => ({ ...x, nick: x.nick || defaultNick(x.user_id) })), mine };
     },
     async topDaily(day, me) {
       const { results } = await DB.prepare(
-        'SELECT d.user_id, d.stars, d.ms, p.nick, p.xp FROM daily d LEFT JOIN players p ON p.user_id = d.user_id WHERE d.day = ? ORDER BY d.stars DESC, d.ms ASC LIMIT 30',
+        'SELECT d.user_id, d.stars, d.ms, p.nick FROM vdaily d LEFT JOIN players p ON p.user_id = d.user_id WHERE d.day = ? ORDER BY d.stars DESC, d.ms ASC LIMIT 30',
       )
         .bind(day)
         .all();
-      const m = await DB.prepare('SELECT stars, ms FROM daily WHERE day = ? AND user_id = ?').bind(day, me).first();
+      const m = await one('SELECT stars, ms FROM vdaily WHERE day = ? AND user_id = ?', day, me);
       let mine = null;
-      if (m) {
-        const r = await DB.prepare('SELECT COUNT(*) AS n FROM daily WHERE day = ? AND (stars > ? OR (stars = ? AND ms < ?))').bind(day, m.stars, m.stars, m.ms).first();
-        mine = r.n + 1;
-      }
+      if (m) mine = (await one('SELECT COUNT(*) AS n FROM vdaily WHERE day = ? AND (stars > ? OR (stars = ? AND ms < ?))', day, m.stars, m.stars, m.ms)).n + 1;
       return { rows: results.map((x) => ({ ...x, nick: x.nick || defaultNick(x.user_id) })), mine };
     },
   };

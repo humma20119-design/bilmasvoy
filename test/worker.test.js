@@ -88,32 +88,8 @@ test("Telegram Mini App imzosi to'g'ri tekshiriladi", async () => {
 
 // ---------------------------------------------------------------- reyting API
 import { api, defaultNick, cleanNick } from '../src/worker.js';
-
-function memDb() {
-  const players = new Map();
-  const daily = new Map();
-  return {
-    players,
-    daily,
-    getPlayer: async (id) => players.get(id) || null,
-    putPlayer: async (p) => players.set(p.user_id, { ...p }),
-    putDaily: async (d) => {
-      const k = `${d.day}:${d.user_id}`;
-      const old = daily.get(k);
-      if (!old || d.stars > old.stars || (d.stars === old.stars && d.ms < old.ms)) daily.set(k, { ...d });
-    },
-    topAll: async (me) => {
-      const rows = [...players.values()].sort((a, b) => b.xp - a.xp);
-      const i = rows.findIndex((r) => r.user_id === me);
-      return { rows: rows.slice(0, 30), mine: i >= 0 ? i + 1 : null };
-    },
-    topDaily: async (day, me) => {
-      const rows = [...daily.values()].filter((d) => d.day === day).sort((a, b) => b.stars - a.stars || a.ms - b.ms).map((d) => ({ ...d, nick: players.get(d.user_id)?.nick || defaultNick(d.user_id) }));
-      const i = rows.findIndex((r) => r.user_id === me);
-      return { rows, mine: i >= 0 ? i + 1 : null };
-    },
-  };
-}
+import { LIMITS } from '../src/ranked.js';
+import { memDb } from './memdb.js';
 
 const TOKEN2 = '999:API-test';
 const NOW2 = Date.UTC(2026, 11, 23, 9, 0);
@@ -124,45 +100,160 @@ function signed(id) {
   p.set('hash', createHmac('sha256', secret).update(check).digest('hex'));
   return p.toString();
 }
-const call = (path, body, store) =>
-  api(new Request(`https://x${path}`, { method: 'POST', body: JSON.stringify(body) }), { TELEGRAM_BOT_TOKEN: TOKEN2 }, { store, now: NOW2, bot: 'izquvar_bot' }).then((r) => r.json().then((j) => ({ status: r.status, ...j })));
+const call = (path, body, store, now = NOW2) =>
+  api(new Request(`https://x${path}`, { method: 'POST', body: JSON.stringify(body) }), { TELEGRAM_BOT_TOKEN: TOKEN2 }, { store, now, bot: 'izquvar_bot' }).then((r) => r.json().then((j) => ({ status: r.status, ...j })));
+
+// Halol o'yinchi: ishni xuddi telefon kabi tuzib, to'g'ri javoblarni yuboradi.
+import { caseFor, minMs } from '../src/ranked.js';
+import { fits } from '../public/app/js/case.js';
+function honestLog(c, extra = {}) {
+  const clears = {};
+  c.suspects.forEach((s, i) => {
+    if (i === c.culprit) return;
+    clears[i] = c.steps.findIndex((st) => !st.fake && !fits(s, st.clue));
+  });
+  return { answers: Object.fromEntries(c.steps.map((st, i) => [i, st.puzzle.answer])), fake: c.fake ? c.steps.findIndex((s) => s.fake) : null, clears, mistakes: 0, hints: 0, wrong: 0, ...extra };
+}
+async function play(db, id, key, { after = 10 * 60e3, log, rank } = {}) {
+  const st = await call('/api/run/start', { initData: signed(id), key, rank }, db);
+  const c = caseFor(key, st.rank);
+  const fin = await call('/api/run/finish', { initData: signed(id), run: st.run, log: log ? log(c) : honestLog(c) }, db, NOW2 + after);
+  return { st, fin, c };
+}
 
 test("reyting: imzosiz so'rov rad etiladi, laqab standart holda haqiqiy ism emas", async () => {
   const db = memDb();
-  assert.equal((await call('/api/sync', { initData: 'user=1&hash=x', xp: 5 }, db)).status, 401);
-  const r = await call('/api/sync', { initData: signed(42), xp: 300, stars: 7, cases: 3 }, db);
+  assert.equal((await call('/api/sync', { initData: 'user=1&hash=x' }, db)).status, 401);
+  const r = await call('/api/sync', { initData: signed(42) }, db);
   assert.equal(r.ok, true);
   assert.match(r.nick, /^Agent /);
   assert.doesNotMatch(r.nick, /Ali/);
   assert.equal(r.bot, 'izquvar_bot');
-});
-
-test('reyting: tajriba kamaymaydi, qiymatlar chegaralanadi, laqab tekshiriladi', async () => {
-  const db = memDb();
-  await call('/api/sync', { initData: signed(1), xp: 900, stars: 12, cases: 4 }, db);
-  await call('/api/sync', { initData: signed(1), xp: 100, stars: 999, cases: 99 }, db);
-  const p = db.players.get(1);
-  assert.equal(p.xp, 900);
-  assert.equal(p.stars, 90);
-  assert.equal(p.cases, 30);
   assert.equal((await call('/api/sync', { initData: signed(1), nick: 'https://spam' }, db)).status, 400);
-  assert.equal((await call('/api/sync', { initData: signed(1), nick: "Detektiv Lola" }, db)).nick, 'Detektiv Lola');
+  assert.equal((await call('/api/sync', { initData: signed(1), nick: 'Detektiv Lola' }, db)).nick, 'Detektiv Lola');
   assert.equal(cleanNick('@kanal'), null);
   assert.equal(cleanNick("O'tkir izquvar"), "O'tkir izquvar");
 });
 
-test("reyting: umumiy va kun ishi — tartib va o'z o'rni", async () => {
+test("himoya: telefon o'zi yuborgan ball reytingga yozilmaydi", async () => {
   const db = memDb();
-  await call('/api/sync', { initData: signed(1), xp: 500, daily: { day: '2026-12-23', stars: 2, ms: 60000 } }, db);
-  await call('/api/sync', { initData: signed(2), xp: 900, daily: { day: '2026-12-23', stars: 3, ms: 90000 } }, db);
-  await call('/api/sync', { initData: signed(3), xp: 100, daily: { day: '2026-12-23', stars: 3, ms: 50000 } }, db);
+  const r = await call('/api/sync', { initData: signed(1), xp: 999999, stars: 90, cases: 30, daily: { day: '2026-12-23', stars: 3, ms: 1000 } }, db);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.score, { xp: 0, stars: 0, cases: 0 });
+  assert.equal((await call('/api/board', { initData: signed(1), kind: 'all' }, db)).rows.length, 0);
+  assert.equal((await call('/api/board', { initData: signed(1), kind: 'daily', day: '2026-12-23' }, db)).rows.length, 0);
+});
+
+test("himoya: halol yechilgan ish tekshiriladi va ball server tomonidan hisoblanadi", async () => {
+  const db = memDb();
+  const { fin, c } = await play(db, 1, 'd1c1');
+  assert.equal(fin.ok, true, fin.reason);
+  assert.equal(fin.stars, 3);
+  assert.equal(fin.xp, 20 * c.d * c.steps.length + 90);
+  assert.deepEqual(fin.score, { xp: fin.xp, stars: 3, cases: 1 });
+  // Bir xil ishni qayta yuborish ball qo'shmaydi
+  const st = await call('/api/run/start', { initData: signed(1), key: 'd1c1' }, db);
+  assert.equal(st.status, 'done');
+  const again = await call('/api/run/finish', { initData: signed(1), run: st.run, log: honestLog(c) }, db, NOW2 + 20 * 60e3);
+  assert.equal(again.score.xp, fin.xp);
   const all = await call('/api/board', { initData: signed(1), kind: 'all' }, db);
-  assert.deepEqual(all.rows.map((r) => r.xp), [900, 500, 100]);
-  assert.equal(all.mine, 2);
-  assert.ok(all.rows[1].me && !all.rows[0].me);
+  assert.equal(all.rows[0].xp, fin.xp);
   assert.equal(all.rows[0].user_id, undefined, 'Telegram ID tashqariga chiqmaydi');
-  const day = await call('/api/board', { initData: signed(1), kind: 'daily', day: '2026-12-23' }, db);
-  assert.deepEqual(day.rows.map((r) => r.stars), [3, 3, 2]);
-  assert.equal(day.rows[0].ms, 50000);
-  assert.equal(day.mine, 3);
+});
+
+test("himoya: soxta javob, juda tez yechish, soxta dalil va so'roqsiz yakun rad etiladi", async () => {
+  const cases = ['d1c3', 'd2c3', 'd2c7', 'd3c5'];
+  const bad = {
+    "noto'g'ri javob": (c) => honestLog(c, { answers: { ...honestLog(c).answers, 0: 'xato' } }),
+    "javob yo'q": (c) => honestLog(c, { answers: {} }),
+    'ichki ro\'yxat': (c) => honestLog(c, { answers: { ...honestLog(c).answers, 1: [[1, 2]] } }),
+    "so'roqsiz": (c) => honestLog(c, { clears: {} }),
+    'aybdorni oqlash': (c) => honestLog(c, { clears: { ...honestLog(c).clears, [c.culprit === 0 ? 1 : 0]: 99 } }),
+    'manfiy xato': (c) => honestLog(c, { mistakes: -5 }),
+  };
+  for (const [name, log] of Object.entries(bad)) {
+    const db = memDb();
+    const { fin } = await play(db, 5, cases[0], { log });
+    assert.equal(fin.ok, false, name);
+    assert.equal((db.scores.get(5)?.xp || 0), 0, name);
+  }
+  // Juda tez
+  const db = memDb();
+  const fast = await play(db, 5, 'd1c3', { after: 3000 });
+  assert.equal(fast.fin.ok, false);
+  assert.match(fast.fin.reason, /tez/);
+  // Soxta dalilli ishda soxtasini ko'rsatmaslik
+  const fk = await play(memDb(), 5, 'd2c3', { log: (c) => honestLog(c, { fake: null }) });
+  assert.equal(fk.c.fake, true);
+  assert.equal(fk.fin.ok, false);
+  // Rad etilgan ishni qayta yuborib bo'lmaydi
+  const st = await call('/api/run/start', { initData: signed(5), key: 'd1c3' }, db);
+  const retry = await call('/api/run/finish', { initData: signed(5), run: st.run, log: honestLog(caseFor('d1c3', 0)) }, db, NOW2 + 3600e3);
+  assert.equal(retry.ok, false);
+  // Barcha boshqa yurish ishlari halol yo'l bilan o'tadi
+  for (const k of cases) assert.equal((await play(memDb(), 9, k)).fin.ok, true, k);
+});
+
+test("himoya: boshqa o'yinchining ishini yopib bo'lmaydi, bir vaqtda ikki so'rov ballni ikki marta qo'shmaydi", async () => {
+  const db = memDb();
+  const st = await call('/api/run/start', { initData: signed(1), key: 'd1c2' }, db);
+  const c = caseFor('d1c2', 0);
+  assert.equal((await call('/api/run/finish', { initData: signed(2), run: st.run, log: honestLog(c) }, db, NOW2 + 6e5)).status, 404);
+  const [a, b] = await Promise.all([
+    call('/api/run/finish', { initData: signed(1), run: st.run, log: honestLog(c) }, db, NOW2 + 6e5),
+    call('/api/run/finish', { initData: signed(1), run: st.run, log: honestLog(c) }, db, NOW2 + 6e5),
+  ]);
+  // Ikkinchisi yo "tekshirilmoqda" (409) oladi, yo saqlangan natijani — lekin ball bir marta qo'shiladi.
+  const won = [a, b].find((r) => r.ok && r.xp > 0);
+  assert.ok(won);
+  assert.equal(db.scores.get(1).xp, won.xp);
+  assert.equal(db.runs.get(st.run).status, 'done');
+  // Tekshiruv o'rtasida uzilib qolgan ish: 30 soniya ichida band, keyin qayta tekshirsa bo'ladi
+  const st2 = await call('/api/run/start', { initData: signed(1), key: 'd1c4' }, db);
+  Object.assign(db.runs.get(st2.run), { status: 'checking', claimed_at: NOW2 + 6e5, submitted_at: NOW2 + 6e5 });
+  const busy = await call('/api/run/finish', { initData: signed(1), run: st2.run, log: honestLog(caseFor('d1c4', 0)) }, db, NOW2 + 6e5 + 5000);
+  assert.equal(busy.status, 409);
+  const later = await call('/api/run/finish', { initData: signed(1), run: st2.run, log: honestLog(caseFor('d1c4', 0)) }, db, NOW2 + 6e5 + 60e3);
+  assert.equal(later.ok, true);
+  assert.equal(db.runs.get(st2.run).ms, 6e5, "vaqt birinchi yuborilgan paytdan olinadi");
+});
+
+test("himoya: unvon serverdagi tajribadan oshmaydi, tasodifiy ishlar kuniga cheklangan", async () => {
+  const db = memDb();
+  const st = await call('/api/run/start', { initData: signed(3), key: 'rand-abc', rank: 7 }, db);
+  assert.equal(st.rank, 0, "yangi o'yinchi eng qiyin ishni tanlay olmaydi");
+  let counted = 0;
+  for (let i = 0; i < LIMITS.randomPerDay + 2; i++) {
+    const { fin } = await play(db, 4, `rand-k${i}`);
+    assert.equal(fin.ok, true, fin.reason);
+    if (fin.xp > 0) counted++;
+  }
+  assert.equal(counted, LIMITS.randomPerDay);
+  assert.equal((await call('/api/run/start', { initData: signed(4), key: 'rand-../../x' }, db)).status, 400);
+  assert.equal((await call('/api/run/start', { initData: signed(4), key: 'daily-2026-12-01' }, db)).status, 400, 'eski kun ishi');
+});
+
+test('himoya: kun ishi — faqat birinchi urinish, tartib yulduz va server vaqti bo\'yicha', async () => {
+  const db = memDb();
+  const day = 'daily-2026-12-23';
+  await play(db, 1, day, { after: 9 * 60e3, log: (c) => honestLog(c, { mistakes: 3 }) }); // 2 yulduz
+  await play(db, 2, day, { after: 12 * 60e3 });
+  await play(db, 3, day, { after: 7 * 60e3 });
+  const board = await call('/api/board', { initData: signed(1), kind: 'daily', day: '2026-12-23' }, db);
+  assert.deepEqual(board.rows.map((r) => [r.stars, r.ms]), [[3, 7 * 60e3], [3, 12 * 60e3], [2, 9 * 60e3]]);
+  assert.equal(board.mine, 3);
+  // Qayta ochish o'sha ishni qaytaradi — vaqtni yangidan boshlab bo'lmaydi
+  const again = await call('/api/run/start', { initData: signed(1), key: day }, db, NOW2 + 3600e3);
+  assert.equal(again.status, 'done');
+});
+
+test('himoya: eng kam vaqt odam uchun yetarli, server bir ishni 10 ms ichida tekshiradi', async () => {
+  const { ALL_CASES } = await import('../public/app/js/content.js');
+  for (const s of ALL_CASES) {
+    const c = caseFor(s.id, 0);
+    assert.ok(minMs(c) <= 90e3, `${s.id}: ${minMs(c)}`);
+  }
+  const t = performance.now();
+  for (const s of ALL_CASES) caseFor(s.id + '', 0);
+  assert.ok(performance.now() - t < 50, 'kesh ishlaydi');
 });

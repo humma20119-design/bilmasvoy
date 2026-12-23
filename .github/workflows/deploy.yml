@@ -125,10 +125,15 @@ jobs:
           # Imzosiz so'rov 401 qaytarishi kerak (API ishlayapti, himoya joyida).
           for i in 1 2 3 4 5 6; do
             code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/api/board" -H 'content-type: text/plain' -d '{"initData":"x"}' || true)"
-            [ "$code" = "401" ] && { echo "✅ Reyting API ishlayapti"; exit 0; }
+            [ "$code" = "401" ] && break
             sleep 10
           done
-          echo "::warning::Reyting API javob bermadi (kod: $code)"
+          [ "$code" = "401" ] || { echo "::warning::Reyting API javob bermadi (kod: $code)"; exit 0; }
+          for path in run/start run/finish sync; do
+            c="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/api/$path" -H 'content-type: text/plain' -d '{"initData":"x","xp":999999}' || true)"
+            [ "$c" = "401" ] || { echo "::error::/api/$path imzosiz so'rovni rad etmadi (kod: $c)"; exit 1; }
+          done
+          echo "✅ Reyting API ishlayapti: imzosiz so'rovlar rad etiladi, ballni server hisoblaydi"
 
       - name: Telegram webhook va buyruqlar
         if: steps.check.outputs.ready == 'true'

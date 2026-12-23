@@ -294,6 +294,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .clues-pinned li em { font-style: normal; text-decoration: none; display: inline-block; font-size: 12px; color: #fff; background: var(--red); border-radius: 4px; padding: 0 5px; margin-left: 4px; }
 .ontime { font-weight: 800; color: var(--teal); }
 .ontime.late { color: var(--ink-soft); }
+.ranked { font-size: 13.5px; color: var(--ink-soft); margin: 6px 0; }
+.ranked:empty { display: none; }
 
 /* ---------- reyting ---------- */
 .board-tile { margin: 12px 16px 0; width: calc(100% - 32px); }
@@ -312,6 +314,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .board-list .nick em { font-style: normal; font-size: 11px; color: #fff; background: var(--brass); border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
 .board-list .val { font-weight: 800; white-space: nowrap; }
 .board-list .val small { font-weight: 700; color: var(--ink-soft); }
+.board-note { font-size: 13px; color: var(--ink-soft); margin: 0 0 12px; line-height: 1.4; }
 .mine { text-align: center; font-weight: 800; margin: 10px 0 0; }
 .nick-input { width: 100%; border: 2px solid var(--line); border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 18px; font-weight: 800; color: var(--ink); background: #fff; }
 

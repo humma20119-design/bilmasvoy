@@ -106,13 +106,95 @@ async function callApi(path, body) {
 
 /** Natijalarni reytingga yuboradi (jim, xato bo'lsa keyinroq qayta yuboriladi). */
 async function sync(extra = {}) {
-  const totalStars = Object.values(S.cases).reduce((t, c) => t + (c.stars || 0), 0);
-  const res = await callApi('/api/sync', { xp: S.xp, stars: totalStars, cases: Object.keys(S.cases).length, ...extra });
+  const res = await callApi('/api/sync', extra);
   if (res.nick) {
     S.nick = res.nick;
+    if (res.score) S.score = res.score;
     save();
   }
   return res;
+}
+
+// ------------------------------------------------------------------ server tekshiruvi
+//
+// Reyting ballini server o'zi hisoblaydi: ish ochilganda server vaqtni belgilaydi, ish yopilganda
+// telefon javoblarni yuboradi, server ishni o'sha urug'dan qayta tuzib, har bir javobni tekshiradi.
+
+/** Ish boshlanganini serverga bildiradi. Internetsiz boshlangan ish reytingga yozilmaydi. */
+async function startRun(key) {
+  const run = S.runs[key];
+  if (!tg?.initData || !run || run.sid || run.done || run.unranked || run.starting) return;
+  const fresh = () => !run.solved.length && !run.mistakes && !(run.fakeTried || []).length;
+  if (!fresh()) {
+    run.unranked = true;
+    return save();
+  }
+  run.starting = true;
+  const camp = campaignIndex(key) >= 0;
+  const res = await callApi('/api/run/start', camp ? { key } : { key, rank: run.rank });
+  delete run.starting;
+  if (!res.ok) return; // internet yo'q — ish ekrani ochilganda qayta urinamiz
+  if (!camp && res.rank !== run.rank) {
+    // Server boshqa (o'zi tasdiqlagan) unvon bo'yicha ish tuzadi. Hali boshlanmagan bo'lsa — shunga o'tamiz.
+    if (!fresh()) {
+      run.unranked = true;
+      return save();
+    }
+    run.rank = res.rank;
+    cache.delete(key);
+    if (ui.key === key && ui.screen === 'case') render();
+  }
+  run.sid = res.run;
+  save();
+}
+
+/** Server tekshiradigan jurnal: har bir jumboq javobi, soxta dalil, kim qaysi dalil bilan oqlangani. */
+function logOf(run) {
+  return {
+    answers: run.answers || {},
+    fake: run.fakePick ?? null,
+    clears: run.clearedBy || {},
+    mistakes: run.mistakes,
+    hints: Object.values(run.hints).reduce((a, b) => a + b, 0),
+    wrong: run.wrong,
+  };
+}
+
+function rankedText(run) {
+  if (!tg?.initData || !run) return '';
+  if (run.unranked) return "Bu ish internetsiz boshlangani uchun reytingga yozilmaydi.";
+  if (run.rankState === 'done') return run.rankXp ? `🏆 Server tekshirdi: reytingga +${run.rankXp} tajriba yozildi.` : '🏆 Server tekshirdi: natija reytingga yozildi.';
+  if (run.rankState === 'rejected') return `Reytingga yozilmadi: ${esc(run.rankNote || '')}.`;
+  if (run.rankState === 'sending') return 'Natija reytingga yuborilmoqda…';
+  return '';
+}
+
+let flushing = false;
+async function flushPending() {
+  if (flushing || !tg?.initData || !(S.pending || []).length) return;
+  flushing = true;
+  for (const p of [...S.pending]) {
+    const res = await callApi('/api/run/finish', { run: p.sid, log: p.log });
+    if (res.error === 'net' || res.pending || /^server 5/.test(res.error || '')) break; // keyinroq qayta yuboramiz
+    const run = S.runs[p.key];
+    if (run) {
+      if (res.ok) {
+        run.rankState = 'done';
+        run.rankXp = res.xp;
+      } else {
+        run.rankState = 'rejected';
+        run.rankNote = res.reason || res.error || 'xato';
+      }
+      delete run.answers;
+      delete run.clearedBy;
+      const line = document.querySelector(`[data-ranked="${CSS.escape(p.key)}"]`);
+      if (line) line.innerHTML = rankedText(run);
+    }
+    if (res.score) S.score = res.score;
+    S.pending = S.pending.filter((x) => x !== p);
+    save();
+  }
+  flushing = false;
 }
 
 // ------------------------------------------------------------------ ishlar
@@ -381,12 +463,14 @@ function openCase(key) {
   if (!run.openedAt) run.openedAt = Date.now();
   if (caseOf(key).timed && !run.started && !run.done) run.started = Date.now();
   save();
+  startRun(key);
   go({ screen: 'case', key });
 }
 
 function caseScreen(el) {
   const c = caseOf(ui.key);
   const run = runOf(ui.key);
+  if (!run.sid && !run.done) startRun(ui.key);
   const pl = placeOf(ui.key);
   const label = pl ? `Ish № ${pl.no} · ${pl.district.name}` : ui.key.startsWith('daily') ? 'Kun ishi' : 'Tasodifiy ish';
   const all = run.solved.length === c.steps.length;
@@ -484,7 +568,11 @@ function puzzleScreen(el) {
   const fb = el.querySelector('[data-fb]');
   const submit = (input) => {
     if (solved) return;
-    if (SOLVERS[st.type].check(p, input)) return solve(c, run, ui.step);
+    if (SOLVERS[st.type].check(p, input)) {
+      // Javob saqlanadi — ish yopilganda server uni o'zi qayta tekshiradi.
+      run.answers = { ...(run.answers || {}), [ui.step]: input instanceof Set ? [...input] : Array.isArray(input) ? [...input] : input };
+      return solve(c, run, ui.step);
+    }
     run.mistakes++;
     save();
     notify('error');
@@ -947,6 +1035,7 @@ function fakeScreen(el, c, run) {
         const k = Number(b.dataset.fake);
         if (c.steps[k].fake) {
           run.fakeFound = true;
+          run.fakePick = k;
           run.fakeMsg = '';
           save();
           notify('success');
@@ -1001,6 +1090,7 @@ function interrogate(i, reply = null) {
             const k = Number(b.dataset.clue);
             if (!fits(s, c.steps[k].clue)) {
               run.cleared = [...new Set([...run.cleared, i])];
+              run.clearedBy = { ...(run.clearedBy || {}), [i]: k };
               save();
               notify('success');
               sfx('clear');
@@ -1077,13 +1167,16 @@ function finish(key) {
   S.xp += xp;
   S.coins += coins;
   run.done = true;
-  if (daily) sync({ daily: { day: key.slice(6), stars: st, ms: Date.now() - (run.openedAt || Date.now() - 6e5) } });
-  else sync();
+  if (run.sid && !run.unranked) {
+    S.pending = [...(S.pending || []).filter((p) => p.key !== key), { key, sid: run.sid, log: logOf(run) }];
+    run.rankState = 'sending';
+  }
   run.result = { stars: st, xp, coins, onTime: Boolean(onTime), late: Boolean(c.timed && !onTime), rankUp: rankOf(S.xp).index > before.index ? rankOf(S.xp).name : null };
   if (campaignIndex(key) >= 0) S.cases[key] = { stars: Math.max(st, S.cases[key]?.stars || 0) };
   save();
   notify('success');
   showResult(key, run.result);
+  flushPending();
 }
 
 function showResult(key, r) {
@@ -1106,6 +1199,7 @@ function showResult(key, r) {
       ${r.onTime ? '<p class="ontime">🚨 Shoshilinch ish vaqtida yopildi: +25% tajriba, +15 tanga!</p>' : r.late ? "<p class=\"ontime late\">⏱ Vaqt o'tib ketdi — bu safar qo'shimcha mukofot yo'q.</p>" : ''}
       ${r.rankUp ? `<div class="rankup">Yangi unvon!<b>${esc(r.rankUp)}</b></div>` : ''}
       ${outro && nextD ? `<p><b>Yangi tuman ochildi: «${esc(nextD.name)}»!</b></p>` : ''}
+      <p class="ranked" data-ranked="${esc(key)}">${rankedText(S.runs[key])}</p>
       <button class="ghost-btn" data-share>📤 Do'stlarga maqtanish</button>
       <button class="big-btn dark" data-home>Agentlikka qaytish</button>
     </div>`,
@@ -1144,6 +1238,7 @@ function boardScreen(el) {
         <button role="tab" aria-selected="${tab === 'daily'}" data-tab="daily">📰 Bugungi kun ishi</button>
       </div>
       <div class="me-card"><span>Sizning laqabingiz: <b>${esc(S.nick || '—')}</b></span><button class="ghost-btn small" data-nick>✏️ O'zgartirish</button></div>
+      <p class="board-note">Reytingda faqat server tekshirgan natijalar hisoblanadi: har bir yurish ishi bir marta, kun ishi — kuniga bir marta (birinchi urinish).</p>
       <div data-list><p class="intro">Yuklanmoqda…</p></div>
       <button class="big-btn dark" data-invite>📤 Do'stlarni bellashuvga chaqirish</button>
     </section>`;
@@ -1159,6 +1254,7 @@ async function loadBoard(box, tab) {
     return;
   }
   await sync();
+  await flushPending();
   const res = await callApi('/api/board', tab === 'daily' ? { kind: 'daily', day: today() } : { kind: 'all' });
   if (!box.isConnected) return;
   if (res.error) {
@@ -1229,7 +1325,7 @@ $('splash').querySelector('.splash-lens').innerHTML = LENS;
   const loaded = await load();
   if (loaded?.v === 1) S = { ...fresh(), ...loaded };
   setSound(S.sound !== false);
-  setTimeout(() => sync(), 1500);
+  setTimeout(() => sync().then(flushPending), 1500);
   render();
   setTimeout(() => $('splash').classList.add('gone'), Math.max(0, 1100 - (Date.now() - started)));
   if (!S.seenIntro) {
