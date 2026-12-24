@@ -104,3 +104,10 @@ CREATE TABLE IF NOT EXISTS looks (
   look TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+-- O'yinchining telefonidagi tangalar soni (o'zi xabar beradi, server tekshirmaydi) — egasining ro'yxati uchun.
+CREATE TABLE IF NOT EXISTS coins (
+  user_id INTEGER PRIMARY KEY,
+  coins INTEGER NOT NULL,
+  at INTEGER NOT NULL
+);

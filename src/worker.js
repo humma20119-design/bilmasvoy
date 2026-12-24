@@ -150,8 +150,13 @@ export async function processUpdate(update, env, deps = {}) {
   if (update.inline_query) return answerCard(update.inline_query, env, deps, tg, appUrl);
 
   if (update.callback_query) {
-    // Eski xabarlardagi tugmalar (oldingi versiyadan qolgan) — yangi o'yinga yo'naltiramiz.
     const cq = update.callback_query;
+    // Egasining «Barcha o'yinchilar» tugmasi
+    if (cq.data === 'oyinchilar' && deps.store && cq.from && (await deps.store.getSetting('owner')) === String(cq.from.id)) {
+      await tg('answerCallbackQuery', { callback_query_id: cq.id }).catch(() => {});
+      return sendPlayers(tg, deps.store, cq.message.chat.id, deps.now || Date.now());
+    }
+    // Eski xabarlardagi tugmalar (oldingi versiyadan qolgan) — yangi o'yinga yo'naltiramiz.
     await tg('answerCallbackQuery', { callback_query_id: cq.id, text: "Bu tugma eskirgan. Izquvar'ni oching 🕵️" }).catch(() => {});
     if (cq.message && cq.message.chat.type === 'private') {
       await tg('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
@@ -170,7 +175,7 @@ export async function processUpdate(update, env, deps = {}) {
   if (db && uid) await db.seenBotUser(uid, now).catch(() => {});
 
   // Egasi uchun: /egasi (bir marta) va /statistika. Boshqalarga bu buyruqlar oddiy javob qaytaradi.
-  if (db && uid && (cmd === 'egasi' || cmd === 'statistika')) {
+  if (db && uid && (cmd === 'egasi' || cmd === 'statistika' || cmd === 'oyinchilar')) {
     const owner = await db.getSetting('owner');
     if (cmd === 'egasi' && !owner) {
       await db.setSetting('owner', String(uid));
@@ -179,6 +184,7 @@ export async function processUpdate(update, env, deps = {}) {
         commands: [
           { command: 'start', description: "O'yinni ochish" },
           { command: 'statistika', description: "O'yin statistikasi (faqat siz uchun)" },
+          { command: 'oyinchilar', description: "Barcha o'yinchilar va tangalari (faqat siz uchun)" },
           { command: 'yordam', description: "Qanday o'ynaladi" },
         ],
       }).catch(() => {});
@@ -187,8 +193,10 @@ export async function processUpdate(update, env, deps = {}) {
     if (owner === String(uid)) {
       if (cmd === 'egasi') return tg('sendMessage', { chat_id: msg.chat.id, text: 'Siz allaqachon botning egasisiz. /statistika' });
       // Egasi uchun sinov tugmasi: ikkinchi o'yin (Ipak yo'li karvoni) Izquvar tugashini kutmasdan ochiladi.
-      const kvBtn = appUrl ? { reply_markup: { inline_keyboard: [[{ text: "🔭 Sinov rejimi: hamma o'yinlar ochiq", web_app: { url: `${appUrl}${appUrl.includes('?') ? '&' : '?'}karvon=1` } }]] } } : {};
-      return tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: await statsText(db, now), ...kvBtn });
+      if (cmd === 'oyinchilar') return sendPlayers(tg, db, msg.chat.id, now);
+      const rows = [[{ text: "👥 Barcha o'yinchilar va tangalar", callback_data: 'oyinchilar' }]];
+      if (appUrl) rows.push([{ text: "🔭 Sinov rejimi: hamma o'yinlar ochiq", web_app: { url: `${appUrl}${appUrl.includes('?') ? '&' : '?'}karvon=1` } }]);
+      return tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: await statsText(db, now), reply_markup: { inline_keyboard: rows } });
     }
   }
   await tg('sendMessage', {
@@ -198,6 +206,47 @@ export async function processUpdate(update, env, deps = {}) {
     link_preview_options: { is_disabled: true },
     ...button,
   });
+}
+
+// ------------------------------------------------------------------ egasi uchun: barcha o'yinchilar
+
+const escH = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Hamma o'yinchilar ro'yxati (tajriba bo'yicha), bir nechta xabarga bo'lib yuboriladi. Telegram ID ko'rsatilmaydi. */
+async function sendPlayers(tg, db, chatId, now) {
+  const list = await db.allPlayers();
+  const owner = Number(await db.getSetting('owner'));
+  const tz = (ms) => new Date(ms + 5 * 3600e3); // Toshkent vaqti
+  const when = (ms) => {
+    if (!ms) return '—';
+    const d = tz(ms);
+    const today = tz(now).toISOString().slice(0, 10);
+    const hm = d.toISOString().slice(11, 16);
+    return d.toISOString().slice(0, 10) === today ? `bugun ${hm}` : `${d.toISOString().slice(8, 10)}.${d.toISOString().slice(5, 7)} ${hm}`;
+  };
+  const totalCoins = list.reduce((t, p) => t + (p.coins || 0), 0);
+  const head =
+    `👥 <b>Barcha o'yinchilar</b> — ${list.length} ta\n` +
+    `Jami tangalar: ${totalCoins} 🪙\n\n` +
+    `<i>⭐ tajriba (server tekshirgan) · 🔍 yechilgan ishlar · 🐫 Ipak yo'li · 🔭 Rasadxona · 🪙 tangalar (telefonidagi, oxirgi kirganda) · 🕑 oxirgi faollik</i>\n`;
+  const lines = list.map(
+    (p, i) =>
+      `\n${i + 1}. <b>${escH(p.nick || 'Nomsiz')}</b>${p.user_id === owner ? ' (siz)' : ''}\n` +
+      `   ⭐ ${p.xp} · 🔍 ${p.iq} · 🐫 ${p.kv} · 🔭 ${p.rs} · 🪙 ${p.coins ?? '—'} · 🕑 ${when(p.last)}`,
+  );
+  const parts = [];
+  let cur = head;
+  for (const l of lines) {
+    if (cur.length + l.length > 3800) {
+      parts.push(cur);
+      cur = '';
+    }
+    cur += l;
+  }
+  if (!list.length) cur += "\nHali hech kim o'ynamagan.";
+  parts.push(cur);
+  if (list.some((p) => p.coins == null)) parts[parts.length - 1] += "\n\n🪙 «—» — bu o'yinchi yangi versiyani hali ochmagan, tangalari keyingi kirishida ko'rinadi.";
+  for (const text of parts) await tg('sendMessage', { chat_id: chatId, parse_mode: 'HTML', text });
 }
 
 // ------------------------------------------------------------------ egasi uchun statistika
@@ -341,6 +390,7 @@ export async function api(request, env, deps = {}) {
   // Laqab. Ballarni telefon endi yubormaydi — ularni server o'zi hisoblaydi (/api/run/*).
   if (path === '/api/sync') {
     const healed = await healSoroq(db, user.id, now);
+    if (Number.isInteger(body.coins) && body.coins >= 0 && body.coins < 1e7) await db.putCoins(user.id, body.coins, now);
     const prev = await db.getPlayer(user.id);
     if (body.nick !== undefined && body.nick !== null && !cleanNick(body.nick)) return json({ error: "Laqab 2–20 harf bo'lsin (havola va @ mumkin emas)" }, 400);
     const nick = cleanNick(body.nick) || prev?.nick || defaultNick(user.id);
@@ -571,6 +621,19 @@ function d1Store(DB) {
       );
       return one('SELECT * FROM scores WHERE user_id = ?', id);
     },
+    putCoins: (id, coins, now) => run('INSERT INTO coins (user_id, coins, at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET coins = excluded.coins, at = excluded.at', id, coins, now),
+    allPlayers: async () =>
+      (
+        await DB.prepare(
+          `SELECT p.user_id, p.nick, COALESCE(s.xp, 0) AS xp, c.coins AS coins,
+             MAX(COALESCE(s.updated_at, 0), COALESCE(c.at, 0), p.updated_at) AS last,
+             (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id NOT LIKE 'kv-%') AS iq,
+             (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id LIKE 'kv-%' AND v.case_id NOT LIKE 'kv-rs-%') AS kv,
+             (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id LIKE 'kv-rs-%') AS rs
+           FROM players p LEFT JOIN scores s ON s.user_id = p.user_id LEFT JOIN coins c ON c.user_id = p.user_id
+           ORDER BY xp DESC, last DESC LIMIT 1000`,
+        ).all()
+      ).results,
     seenBotUser: (id, now) =>
       run(
         'INSERT INTO bot_users (user_id, first_seen, last_seen, messages) VALUES (?, ?, ?, 1) ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen, messages = bot_users.messages + 1',

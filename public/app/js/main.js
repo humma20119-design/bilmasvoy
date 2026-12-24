@@ -152,6 +152,8 @@ async function sync(extra = {}) {
   if (S.nickPending && extra.nick === undefined) extra = { ...extra, nick: S.nickPending };
   const look = S.lookPending;
   if (look) extra = { ...extra, look };
+  // Tangalar egasining ro'yxati uchun (server tekshirmaydi, faqat ko'rsatadi)
+  if (Number.isInteger(S.coins)) extra = { ...extra, coins: S.coins };
   const res = await callApi('/api/sync', extra);
   if (res.nick && S.nickPending && res.nick === S.nickPending) delete S.nickPending;
   if (res.nick && look && S.lookPending === look) delete S.lookPending;

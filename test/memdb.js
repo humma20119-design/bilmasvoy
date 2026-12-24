@@ -11,10 +11,23 @@ export function memDb() {
   const botUsers = new Map();
   const settings = new Map();
   const hintLog = new Map();
+  const coinsT = new Map();
   return {
     hintLog,
     logHints: async (runId, game, hints, at) => hintLog.has(runId) || hintLog.set(runId, { game, hints, at }),
     botUsers,
+    putCoins: async (id, c, now) => coinsT.set(id, { coins: c, at: now }),
+    allPlayers: async () => {
+      const ids = [...players.keys()];
+      return ids
+        .map((id) => {
+          const ks = [...solved.keys()].filter((k) => k.startsWith(`${id}:`)).map((k) => k.slice(String(id).length + 1));
+          const s = scores.get(id);
+          const c = coinsT.get(id);
+          return { user_id: id, nick: players.get(id).nick, xp: s?.xp || 0, coins: c ? c.coins : null, last: Math.max(s?.updated_at || 0, c?.at || 0, players.get(id).updated_at || 0), iq: ks.filter((k) => !k.startsWith('kv-')).length, kv: ks.filter((k) => k.startsWith('kv-') && !k.startsWith('kv-rs-')).length, rs: ks.filter((k) => k.startsWith('kv-rs-')).length };
+        })
+        .sort((a, b) => b.xp - a.xp || b.last - a.last);
+    },
     seenBotUser: async (id, now) => botUsers.set(id, { first_seen: botUsers.get(id)?.first_seen ?? now, last_seen: now }),
     getSetting: async (k) => settings.get(k) ?? null,
     setSetting: async (k, v) => settings.set(k, v),

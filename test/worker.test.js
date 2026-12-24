@@ -74,7 +74,22 @@ test("egasi: /egasi bir marta belgilanadi, /statistika faqat egasiga ishlaydi", 
   await processUpdate(from(10, '/statistika'), {}, deps);
   const t = f.calls.at(-1).body.text;
   assert.match(t, /Izquvar statistikasi/);
-  assert.match(f.calls.at(-1).body.reply_markup.inline_keyboard[0][0].web_app.url, /\?karvon=1$/, 'egasiga ikkinchi o\'yin sinov tugmasi');
+  assert.equal(f.calls.at(-1).body.reply_markup.inline_keyboard[0][0].callback_data, 'oyinchilar');
+  assert.match(f.calls.at(-1).body.reply_markup.inline_keyboard[1][0].web_app.url, /\?karvon=1$/, 'egasiga ikkinchi o\'yin sinov tugmasi');
+  // Barcha o'yinchilar: buyruq va tugma (faqat egasiga)
+  await db.putCoins(30, 145, NOW);
+  await processUpdate(from(10, '/oyinchilar'), {}, deps);
+  const pl = f.calls.at(-1).body.text;
+  assert.match(pl, /Barcha o'yinchilar/);
+  assert.match(pl, /Agent &lt;Tulki&gt;/);
+  assert.match(pl, /⭐ 130 · 🔍 1 · 🐫 0 · 🔭 0 · 🪙 145/);
+  assert.doesNotMatch(pl, /\b30\b.*Tulki/, 'Telegram ID ko\'rsatilmaydi');
+  await processUpdate({ callback_query: { id: 'q2', data: 'oyinchilar', from: { id: 20 }, message: { message_id: 5, chat: { id: 20, type: 'private' } } } }, {}, deps);
+  assert.doesNotMatch(f.calls.at(-1).body.text || '', /Barcha o'yinchilar/, 'boshqalarga ko\'rinmaydi');
+  await processUpdate({ callback_query: { id: 'q3', data: 'oyinchilar', from: { id: 10 }, message: { message_id: 5, chat: { id: 10, type: 'private' } } } }, {}, deps);
+  assert.match(f.calls.at(-1).body.text, /Barcha o'yinchilar/);
+  await processUpdate(from(20, '/oyinchilar'), {}, deps);
+  assert.doesNotMatch(f.calls.at(-1).body.text, /Barcha o'yinchilar/);
   assert.match(t, /Jami foydalanuvchilar: <b>2<\/b>/, 'ism emas, faqat ID hisoblanadi');
   assert.match(t, /Agent &lt;Tulki&gt; — 130 tajriba/);
   assert.match(t, /Bugun ochilgan ishlar: 1, yopilgan: 1/);
