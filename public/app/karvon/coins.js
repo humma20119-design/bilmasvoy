@@ -108,16 +108,21 @@ let rand = Math.random;
 /** Testlar uchun: tasodif manbasini almashtirish. */
 export const setRandom = (f) => (rand = f);
 
-/** Raqib: eng noqulay natijani tanlaydi — qolgan tortishlarda yechib bo'lmaydiganini, bo'lmasa farazlari ko'pini. */
+/** Raqib uchun "eng noqulay" natijalar: qolgan tortishlarda yechib bo'lmaydiganlari, bo'lmasa farazlari eng ko'plari. */
+export function worstOutcomes(st, left, right, mLeft) {
+  const opts = ['E', 'L', 'R']
+    .map((res) => {
+      const next = apply(st, left, right, res);
+      return { res, next, hyp: hypotheses(next), dead: !solvable(next, mLeft) };
+    })
+    .filter((o) => o.hyp > 0);
+  opts.sort((a, b) => Number(b.dead) - Number(a.dead) || b.hyp - a.hyp);
+  return opts.filter((o) => o.dead === opts[0].dead && o.hyp === opts[0].hyp);
+}
+
+/** Raqib: eng noqulay natijalardan biri (teng bo'lsa — tasodifan, tarozi har xil og'adi). */
 export function adversary(st, left, right, mLeft) {
-  const opts = ['E', 'L', 'R'].map((res) => {
-    const next = apply(st, left, right, res);
-    return { res, next, hyp: hypotheses(next), dead: !solvable(next, mLeft) };
-  });
-  const possible = opts.filter((o) => o.hyp > 0);
-  possible.sort((a, b) => Number(b.dead) - Number(a.dead) || b.hyp - a.hyp);
-  // Teng darajada noqulay natijalar orasidan tasodifan — tarozi har xil og'adi
-  const top = possible.filter((o) => o.dead === possible[0].dead && o.hyp === possible[0].hyp);
+  const top = worstOutcomes(st, left, right, mLeft);
   return top[Math.floor(rand() * top.length)];
 }
 

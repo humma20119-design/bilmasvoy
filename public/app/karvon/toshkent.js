@@ -91,6 +91,7 @@ export function playScale(el, ctx, levelId) {
   let log = [];
   let answering = false;
   let busy = false;
+  let lastAnswer = null;
 
   const kindText = level.kind === 'heavy' ? "Soxta tanga og'irroq" : level.kind === 'light' ? 'Soxta tanga yengilroq' : "Soxta tanga og'irmi yoki yengilmi — noma'lum";
   const ui = shell(el, ctx, {
@@ -118,6 +119,7 @@ export function playScale(el, ctx, levelId) {
       <div class="ts-table" data-table style="--n:${total}"></div>`,
     dockExtra: `<div class="ts-row"><button class="kv-btn ghost" data-clear>Pallalarni bo'shatish</button><button class="kv-btn ghost" data-answer>Javob berish</button></div>`,
     action: { label: 'Tortish', run: weigh },
+    record: () => ({ moves: log.map((x) => ({ left: x.left, right: x.right, res: x.res })), answer: lastAnswer }),
     hint,
     reset,
     solution: () => strategy(initial(level), level.k, ''),
@@ -235,6 +237,7 @@ export function playScale(el, ctx, levelId) {
   function finish(i, heavy) {
     const j = judge(level, st, i, heavy);
     if (j.ok) {
+      lastAnswer = { coin: i, heavy };
       coins[i].classList.add('fake');
       return ui.win(`<p>Siz ${used} tortishda aniq isbotladingiz: ${i + 1}-tanga soxta${level.kind === 'unknown' ? ` va ${heavy ? "og'irroq" : 'yengilroq'}` : ''}.</p>`);
     }

@@ -90,6 +90,7 @@ export function playCarts(el, ctx, levelId) {
   let busy = false;
   let history = [];
   let queue = [];
+  let dirs = []; // server tekshiruvi uchun: bajarilgan qadamlar
 
   const ui = shell(el, ctx, {
     city: 'Xiva',
@@ -121,6 +122,7 @@ export function playCarts(el, ctx, levelId) {
       </div>`,
     dockExtra: `<div class="xv-pad">${['left', 'up', 'down', 'right'].map((d) => `<button class="kv-btn ghost" data-dir="${d}" aria-label="${DIR_UZ[d]}"><svg viewBox="0 0 24 24"><path d="${ARROW[d]}"/></svg></button>`).join('')}</div>`,
     action: { label: 'Bekor qilish', run: undo },
+    record: () => ({ moves: dirs }),
     hint,
     reset,
     solution: () => {
@@ -189,6 +191,7 @@ export function playCarts(el, ctx, levelId) {
       return false;
     }
     history.push({ st, carts: carts.map((c) => c.at) });
+    dirs.push(dir);
     st = r.state;
     syncCarts(r);
     ui.step();
@@ -253,6 +256,7 @@ export function playCarts(el, ctx, levelId) {
   function undo() {
     const h = history.pop();
     if (!h) return;
+    dirs.pop();
     queue = [];
     st = h.st;
     carts.forEach((c, i) => {
@@ -266,6 +270,7 @@ export function playCarts(el, ctx, levelId) {
     queue = [];
     st = map.start;
     history = [];
+    dirs = [];
     carts.forEach((c, i) => {
       c.at = map.start.boxes[i];
       c.node.classList.remove('stuck');

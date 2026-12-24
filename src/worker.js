@@ -4,6 +4,7 @@
 // (SVU)
 
 import { keyKind, serverRank, caseFor, verifyLog, scoreOf, LIMITS } from './ranked.js';
+import { verifyKarvon } from './karvon-verify.js';
 
 export default {
   async fetch(request, env) {
@@ -255,7 +256,7 @@ export async function api(request, env, deps = {}) {
     const sc = await db.getScore(user.id);
     const top = serverRank(sc?.xp);
     const asked = Number.isInteger(body.rank) && body.rank >= 0 ? body.rank : top;
-    const run = { id: crypto.randomUUID(), user_id: user.id, key: body.key, rank: kind === 'campaign' ? 0 : Math.min(asked, top), started_at: now };
+    const run = { id: crypto.randomUUID(), user_id: user.id, key: body.key, rank: kind === 'campaign' || kind === 'karvon' ? 0 : Math.min(asked, top), started_at: now };
     try {
       await db.insertRun(run);
     } catch {
@@ -281,6 +282,17 @@ export async function api(request, env, deps = {}) {
     const reject = async (reason) => (await db.closeRun(run.id, { status: 'rejected', reason, ms: elapsed }), json({ ok: false, reason }));
     if (elapsed > LIMITS.maxAgeMs) return reject('Ish juda eskirgan');
     const kind = keyKind(run.key, run.started_at);
+    if (kind === 'karvon') {
+      // Ipak yo'li: harakatlarni qayta o'ynab tekshiramiz; har bir jumboq bir marta hisoblanadi
+      const v = verifyKarvon(run.key, body.log, elapsed);
+      if (!v.ok) return reject(v.reason);
+      const prev = await db.getSolved(user.id, run.key);
+      const xp = prev ? 0 : v.xp;
+      if (!prev || v.stars > prev.stars) await db.putSolved(user.id, run.key, v.stars);
+      await db.closeRun(run.id, { status: 'done', stars: v.stars, xp, ms: elapsed });
+      const score = await db.addScore(user.id, xp, now);
+      return json({ ok: true, xp, stars: v.stars, score: publicScore(score) });
+    }
     let c;
     try {
       c = caseFor(run.key, run.rank);

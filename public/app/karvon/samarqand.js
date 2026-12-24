@@ -157,6 +157,7 @@ export function playRiver(el, ctx, levelId) {
       <div class="kv-raft at-0" data-raft style="--cap:${level.cap}"><div class="kv-deck" data-deck></div>${RAFT(level.cap)}<div class="kv-reflect">${RAFT(level.cap)}</div></div>
       <div class="kv-bank near" data-bank="0"></div>`,
     action: { label: 'Suzish', run: go },
+    record: () => ({ moves: history.map((h) => h.raft) }),
     hint,
     reset,
     solution: () => solve(level).map((rs, i) => `${rs.map((id) => level.cast[id].name).join(' + ')} → ${i % 2 === 0 ? "narigi qirg'oqqa" : 'orqaga'}`),

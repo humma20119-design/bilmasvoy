@@ -109,6 +109,7 @@ export function playBridge(el, ctx, levelId) {
       <div class="qq-dark" data-dark></div>
       <div class="qq-oil" data-oil><span class="qq-oil-bar"><i></i></span><b data-oil-text></b></div>`,
     action: { label: "O'tish", run: go },
+    record: () => ({ moves: history.map((h) => h.deck) }),
     hint,
     reset,
     solution: () => {

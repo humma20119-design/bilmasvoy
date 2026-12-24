@@ -5,6 +5,7 @@
 
 import { DEFS } from './art.js';
 import { stars3 } from './common.js';
+import { rewardOf } from './score.js';
 import { playRiver, LEVELS as RIVER } from './samarqand.js';
 import { playJugs, LEVELS as JUGS } from './buxoro.js';
 import { playCarts, LEVELS as CARTS } from './xiva.js';
@@ -69,14 +70,14 @@ export function karvon(ctx) {
     if (!first) return '';
     const ci = CITIES.findIndex((c) => c.levels.some((l) => l.id === levelId));
     const li = CITIES[ci].levels.findIndex((l) => l.id === levelId);
-    const xp = Math.round((70 + ci * 25 + li * 12) * [0.5, 0.8, 1, 1.25][starsN]);
-    const coins = 10 + starsN * 5;
+    const { xp, coins } = rewardOf(ci, li, starsN);
     ctx.award(xp, coins);
     return `<p class="kv-reward">+${xp} tajriba · +${coins} tanga</p>`;
   }
   const sub = {
     ...ctx,
     reward,
+    done: (id, log) => ctx.kvDone?.(id, log),
     progress,
     saveProgress,
     nextLevel,
@@ -232,6 +233,7 @@ export function karvon(ctx) {
   function playScreen(el, ui) {
     ensureDefs();
     const c = cityOf(ui.level);
+    ctx.kvStart?.(ui.level, Boolean(progress(ui.level)?.done));
     c.play(el, sub, ui.level);
   }
 

@@ -190,6 +190,8 @@ const updateLine = (key) => {
   if (line && S.runs[key]) line.innerHTML = rankedText(S.runs[key]);
 };
 /** Yuborilmagan natijalarni yuboradi; aloqa bo'lmasa — 10 s, 20 s, … 2 daqiqadan keyin qayta. */
+const kvWaiting = new Map();
+
 async function flushPending() {
   if (flushing || !tg?.initData || !(S.pending || []).length) return;
   flushing = true;
@@ -525,6 +527,32 @@ const kv = karvon({
   closeSheet,
   esc,
   topbar,
+  // Reyting: Ipak yo'li jumbog'i ham serverda tekshiriladi (birinchi yechilishi hisoblanadi)
+  async kvStart(id, solved) {
+    if (!tg?.initData || solved) return;
+    S.kvRuns ||= {};
+    if (S.kvRuns[id]) return;
+    for (let i = 0; i < 3; i++) {
+      const res = await callApi('/api/run/start', { key: `kv-${id}` });
+      if (res.ok) {
+        if (res.status === 'open') S.kvRuns[id] = res.run;
+        save();
+        const wait = kvWaiting.get(id); // jumboq server javobidan oldin yechilgan bo'lsa
+        if (wait) kvWaiting.delete(id), this.kvDone(id, wait);
+        return;
+      }
+      if (res.error !== 'net' && !/^server 5/.test(res.error || '')) return;
+      await new Promise((r) => setTimeout(r, 6000));
+    }
+  },
+  kvDone(id, log) {
+    const sid = S.kvRuns?.[id];
+    if (!sid) return void kvWaiting.set(id, log);
+    delete S.kvRuns[id];
+    S.pending = [...(S.pending || []).filter((p) => p.key !== `kv-${id}`), { key: `kv-${id}`, sid, log }];
+    save();
+    flushPending();
+  },
   award(xp, coins) {
     const before = rankOf(S.xp).index;
     S.xp += xp;

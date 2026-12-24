@@ -6,6 +6,7 @@
 
 import { buildCase, randomSpec, fits, SOLVERS } from '../public/app/js/case.js';
 import { ALL_CASES, rankOf } from '../public/app/js/content.js';
+import { isKarvonKey } from './karvon-verify.js';
 
 export const LIMITS = {
   startsPerHour: 60, // bir soatda ochiladigan ishlar
@@ -29,6 +30,7 @@ export function keyKind(key, now) {
   const m = key.match(DAY);
   if (m) return [now - 864e5, now, now + 864e5].map(isoDay).includes(m[1]) ? 'daily' : null;
   if (RAND.test(key)) return 'random';
+  if (isKarvonKey(key)) return 'karvon';
   return null;
 }
 

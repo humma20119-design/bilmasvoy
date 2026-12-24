@@ -1,6 +1,8 @@
 // Karvon — umumiy qism: o'yin ekrani qobig'i (panel, qoidalar, shart, taymer, maslahat, yechim, g'alaba, xato),
 // yulduzlar va g'alaba effekti. Har bir shahar faqat o'z sahnasi va mantig'ini beradi. (SVU)
 
+import { starsFor } from './score.js';
+
 const STAR = '<path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/>';
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg>';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -9,13 +11,7 @@ export function stars3(n) {
   return [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="kv-star${i < n ? ' on' : ''}" style="--i:${i}">${STAR}</svg>`).join('');
 }
 
-/** Yulduzlar: yechim ko'rilgan — 0; eng qisqa yo'l va maslahatsiz — 3; yaqin (≤ best+4) va ≤1 maslahat — 2; aks holda 1. */
-export function starsFor({ steps, best, hints, sawSolution }) {
-  if (sawSolution) return 0;
-  if (hints === 0 && steps <= best) return 3;
-  if (steps <= best + 4 && hints <= 1) return 2;
-  return 1;
-}
+export { starsFor };
 
 export const fx = {
   confetti(scene) {
@@ -149,6 +145,7 @@ export function shell(el, ctx, o) {
       const sec = Math.round((Date.now() - startedAt) / 1000);
       const n = starsFor({ steps, best, hints, sawSolution });
       const prev = ctx.progress(level.id);
+      ctx.done?.(level.id, { ...(o.record?.() || {}), steps, hints, saw: sawSolution });
       const rewardHtml = ctx.reward?.(level.id, n, !prev?.done) || '';
       ctx.saveProgress(level.id, { stars: Math.max(n, prev?.stars || 0), steps: Math.min(steps, prev?.steps || Infinity), done: true });
       ctx.sfx('confess');

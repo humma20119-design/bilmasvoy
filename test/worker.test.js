@@ -291,3 +291,80 @@ test('himoya: eng kam vaqt odam uchun yetarli, server bir ishni 10 ms ichida tek
   for (const s of ALL_CASES) caseFor(s.id + '', 0);
   assert.ok(performance.now() - t < 50, 'kesh ishlaydi');
 });
+
+// ------------------------------------------------------------------ Ipak yo'li reytingi
+import * as KR from '../public/app/karvon/river.js';
+import * as KJ from '../public/app/karvon/jugs.js';
+import * as KC from '../public/app/karvon/carts.js';
+import * as KB from '../public/app/karvon/bridge.js';
+import * as KT from '../public/app/karvon/coins.js';
+
+function honestKarvon(id) {
+  const find = (m) => m.LEVELS.find((l) => l.id === id);
+  if (find(KR)) return { moves: KR.solve(find(KR)) };
+  if (find(KJ)) return { moves: KJ.solve(find(KJ)) };
+  if (find(KC)) return { moves: KC.solve(find(KC).map) };
+  if (find(KB)) return { moves: KB.solve(find(KB)).path };
+  const l = find(KT);
+  KT.setRandom(() => 0.5);
+  let st = KT.initial(l);
+  const moves = [];
+  for (let m = l.k; m > 0; m--) {
+    const w = KT.nextWeighing(st, m);
+    if (!w) break;
+    const a = KT.adversary(st, w.left, w.right, m - 1);
+    moves.push({ ...w, res: a.res });
+    st = a.next;
+  }
+  KT.setRandom(Math.random);
+  const coin = st.findIndex((s) => s !== 'g');
+  return { moves, answer: { coin, heavy: st[coin] === 'h' || (st[coin] === 'u' ? true : false) } };
+}
+async function playKv(db, uid, id, log, after = 30 * 60e3) {
+  const st = await call('/api/run/start', { initData: signed(uid), key: `kv-${id}` }, db);
+  return call('/api/run/finish', { initData: signed(uid), run: st.run, log }, db, NOW2 + after);
+}
+
+test("Ipak yo'li: 35 ta jumboqning hammasi halol yechim bilan serverdan o'tadi va reytingga yoziladi", async () => {
+  const db = memDb();
+  let xp = 0;
+  for (const m of [KR, KJ, KC, KB, KT])
+    for (const l of m.LEVELS) {
+      const log = honestKarvon(l.id);
+      const r = await playKv(db, 7, l.id, { ...log, steps: log.moves.length, hints: 0, saw: false });
+      assert.equal(r.ok, true, `${l.id}: ${r.reason}`);
+      assert.equal(r.stars, 3, l.id);
+      xp += r.xp;
+    }
+  assert.equal(db.scores.get(7).xp, xp);
+  assert.equal(db.scores.get(7).cases, 35);
+});
+
+test("Ipak yo'li: aldash rad etiladi", async () => {
+  const db = memDb();
+  const ok = honestKarvon('s1');
+  // qoida buzilgan yo'l (cho'pon yolg'iz ketadi — bo'ri echkini yeydi)
+  assert.equal((await playKv(db, 8, 's1', { moves: [['chopon'], ...ok.moves], steps: 8, hints: 0 })).ok, false);
+  // yechilmagan
+  assert.equal((await playKv(db, 8, 's2', { moves: [['s1', 'q1']], steps: 1, hints: 0 })).ok, false);
+  // juda tez
+  const b1 = honestKarvon('b1');
+  assert.match((await playKv(db, 8, 'b1', { ...b1, steps: 6, hints: 0 }, 1000)).reason, /tez/);
+  // qadamlar sonini kamaytirib ko'rsatish
+  const x1 = honestKarvon('x1');
+  assert.equal((await playKv(db, 8, 'x1', { ...x1, steps: 2, hints: 0 })).ok, false);
+  // Toshkent: tarozi natijasini o'zgartirish ("omadli" natija) — rad
+  const t7 = KT.LEVELS.find((l) => l.id === 't7');
+  const lucky = { moves: [{ left: [0], right: [1], res: 'L' }, { left: [0], right: [2], res: 'L' }], answer: { coin: 0, heavy: true }, steps: 2, hints: 0 };
+  assert.match((await playKv(db, 8, 't7', lucky)).reason, /natijasi/);
+  assert.ok(t7);
+  // Toshkent: javob aniq emas (tortmasdan javob)
+  assert.equal((await playKv(db, 9, 't1', { moves: [], answer: { coin: 0, heavy: true }, steps: 0, hints: 0 })).ok, false);
+  // Bir jumboq bir marta hisoblanadi
+  const db2 = memDb();
+  const first = await playKv(db2, 5, 's1', { ...ok, steps: 7, hints: 0 });
+  const again = await call('/api/run/start', { initData: signed(5), key: 'kv-s1' }, db2);
+  assert.equal(again.status, 'done');
+  assert.equal(db2.scores.get(5).xp, first.xp);
+  assert.equal((await call('/api/run/start', { initData: signed(5), key: 'kv-zz' }, db2)).status, 400);
+});

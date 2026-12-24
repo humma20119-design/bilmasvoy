@@ -102,3 +102,9 @@ solishtiriladi. Besh shahar, har birida 7 daraja (jami 35):
 Umumiy qobiq (`common.js`): qoidalar, shart, taymer, maslahat (joriy holatdan eng yaxshi keyingi qadam),
 o'qituvchi uchun yechim, g'alaba va xato oynalari, yulduzlar. Grafika — qo'lda chizilgan SVG (`art.js` va har bir
 shahar fayli). Testlar: `test/karvon.test.js` — har bir daraja yechiladi va eng qisqa yechim e'lon qilinganiga teng.
+
+**Reyting (v2.2.0).** Ipak yo'li jumboqlari ham Izquvar ishlari kabi serverda tekshiriladi: daraja ochilganda
+`/api/run/start` (`kv-<daraja>` kaliti), yechilganda telefon harakatlar ro'yxatini yuboradi, server esa
+`src/karvon-verify.js` bilan ularni o'sha qoidalar bo'yicha qaytadan o'ynaydi (Toshkentda tarozi natijasi ham
+"eng noqulay javob" qoidasiga mosmi — tekshiriladi). Har bir jumboq reytingga bir marta, birinchi yechilganda yoziladi;
+yulduz va tajriba formulasi telefon bilan umumiy (`karvon/score.js`).

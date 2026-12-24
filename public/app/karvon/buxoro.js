@@ -151,6 +151,7 @@ export function playJugs(el, ctx, levelId) {
   let sel = null; // tanlangan: indeks yoki 'ariq'
   let busy = false;
   let history = [];
+  let moves = []; // server tekshiruvi uchun: bajarilgan quyishlar
 
   const describe = ([f, t]) => (f === 'ariq' ? `Ariqdan ${to(jugs[t]).replace(/ga$/, 'ni')} to'ldiring` : t === 'ariq' ? `${jugs[f].name}ni ariqqa to'king` : `${from(jugs[f])} ${to(jugs[t])} quying`);
 
@@ -188,6 +189,7 @@ export function playJugs(el, ctx, levelId) {
       <svg class="bx-stream" data-stream aria-hidden="true"><path d="" fill="none"/></svg>`,
     hint,
     reset,
+    record: () => ({ moves }),
     solution: () => solve(level).map(describe),
   });
   const { scene: sc } = ui;
@@ -252,6 +254,7 @@ export function playJugs(el, ctx, levelId) {
     }
     busy = true;
     history.push(amounts);
+    moves.push([f, t]);
     ui.step();
     ctx.sfx('page');
     // Oqim: manbadan qabul qiluvchiga suv yoyi
@@ -292,6 +295,7 @@ export function playJugs(el, ctx, levelId) {
   function undo() {
     const h = history.pop();
     if (!h) return reset();
+    moves.pop();
     amounts = h;
     sel = null;
     el.querySelectorAll('.drown').forEach((n) => n.classList.remove('drown'));
@@ -302,6 +306,7 @@ export function playJugs(el, ctx, levelId) {
     amounts = [...level.start];
     sel = null;
     history = [];
+    moves = [];
     ui.restartClock();
     sc.classList.remove('alarm', 'won');
     el.querySelectorAll('.drown').forEach((n) => n.classList.remove('drown'));
