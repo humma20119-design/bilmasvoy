@@ -4,7 +4,6 @@ import { OPTICS_LEVELS } from './optics-levels.js';
 import { board, trace, solved, COLORS } from './optics.js';
 import { shell, fx } from './common.js';
 
-const CELL = 40;
 const SHOTS = 3;
 const NAMES = {
   'rs-oyna': ['Birinchi yulduz', 'Ikki oyna', "Mo'ljal", 'Rasadxona yo\'lagi', 'Sekstant tagida', 'Zuhra nuri', 'Ustozning sinovi'],
@@ -36,98 +35,41 @@ export const SECTIONS = [
 export const LEVELS = SECTIONS.flatMap((s) => s.levels);
 
 const COLOR_HEX = { w: '#FFF3C4', r: '#FF5A4E', b: '#4FB4FF' };
+const CORE_HEX = { w: '#FFFFFF', r: '#FF9A8C', b: '#A8DCFF' };
 const COL = 'ABCDEFGH';
 const cellName = (x, y) => `${COL[x]}${y + 1}`;
 const pieceName = (p) => (p.t === 'm' ? `oyna «${p.o}»` : p.t === 'p' ? `prizma «${p.o}»` : `${COLORS[p.c]} shisha`);
 
-// ------------------------------------------------------------------ chizmalar (katak = 40)
+// ------------------------------------------------------------------ realistik sahna (Blender'da chizilgan rasmlar)
+// Kamera 35° qiyalikda: katak eni 40, chuqurligi 32.8. Buyum rasmi 48×64, pol markazi rasmda (24, 42).
+const CX = 40;
+const CY = 32.8;
+const K = 1.3; // buyumlar katakka nisbatan biroz kattaroq — telefonda yaxshi ko'rinsin
+const LIFT = 9.6 * K; // nur buyumlar o'rtasidan (0.42 katak balandlikda) o'tadi
+const IMG = 'img/rs/';
+const px = (x) => x * CX + CX / 2;
+const py = (y) => y * CY + CY / 2;
+const img = (name, x, y, cls = '') => `<image class="${cls}" href="${IMG}${name}.webp" x="${px(x) - 24 * K}" y="${py(y) - 42 * K}" width="${48 * K}" height="${64 * K}" decoding="async"/>`;
+const SPRITE = {
+  m: (p) => `mirror-${p.o === '/' ? 'a' : 'b'}`,
+  x: (p) => `fixed-${p.o === '/' ? 'a' : 'b'}`,
+  p: (p) => `prism-${p.o === '/' ? 'a' : 'b'}`,
+  f: (p) => `filter-${p.c}`,
+};
+const pieceSprite = (p, fixed) => SPRITE[fixed ? 'x' : p.t](p);
+
 const DEFS = `<defs>
-  <radialGradient id="rs-stone" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#3B4660"/><stop offset="1" stop-color="#252C40"/></radialGradient>
-  <linearGradient id="rs-silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#C9D4E2"/><stop offset=".55" stop-color="#8E9BB0"/><stop offset="1" stop-color="#E8EEF6"/></linearGradient>
-  <linearGradient id="rs-brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6D98A"/><stop offset=".5" stop-color="#B8862E"/><stop offset="1" stop-color="#6E4A14"/></linearGradient>
-  <linearGradient id="rs-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9FBFF" stop-opacity=".95"/><stop offset=".5" stop-color="#9FD8F0" stop-opacity=".6"/><stop offset="1" stop-color="#5B9BC4" stop-opacity=".8"/></linearGradient>
-  <linearGradient id="rs-brick" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C08A5A"/><stop offset="1" stop-color="#7A4E2E"/></linearGradient>
-  <linearGradient id="rs-wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5A3418"/><stop offset=".5" stop-color="#8A5A30"/><stop offset="1" stop-color="#5A3418"/></linearGradient>
+  <filter id="rs-blur-l" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+  <filter id="rs-blur-m" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6"/></filter>
   ${['w', 'r', 'b']
     .map(
-      (c) => `<radialGradient id="rs-gem-${c}" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${COLOR_HEX[c]}"/><stop offset="1" stop-color="${c === 'w' ? '#B89A4A' : c === 'r' ? '#8A1410' : '#14448A'}"/></radialGradient>`,
+      (c) => `<radialGradient id="rs-halo-${c}"><stop offset="0" stop-color="${CORE_HEX[c]}" stop-opacity=".95"/><stop offset=".25" stop-color="${COLOR_HEX[c]}" stop-opacity=".6"/><stop offset="1" stop-color="${COLOR_HEX[c]}" stop-opacity="0"/></radialGradient>`,
     )
     .join('')}
-  <filter id="rs-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  <filter id="rs-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter>
+  <radialGradient id="rs-vign" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
 </defs>`;
 
-const at = (x, y, inner, cls = '') => `<g class="${cls}" transform="translate(${x * CELL} ${y * CELL})">${inner}</g>`;
-const ROT = { R: 0, D: 90, L: 180, U: 270 };
-
-const art = {
-  tile: (x, y) => at(x, y, `<rect x="1" y="1" width="38" height="38" rx="5" fill="url(#rs-stone)"/><path d="M4 36 L36 36 M36 4 L36 36" stroke="#000" stroke-opacity=".25"/><path d="M4 4 L36 4" stroke="#fff" stroke-opacity=".06"/>`),
-  wall: (x, y) =>
-    at(
-      x,
-      y,
-      `<rect x="2" y="2" width="36" height="36" rx="3" fill="url(#rs-brick)"/>
-       <path d="M2 14 H38 M2 26 H38 M14 2 V14 M26 14 V26 M14 26 V38" stroke="#4E2E18" stroke-width="1.4" opacity=".7"/>
-       <rect x="2" y="2" width="36" height="5" fill="#fff" opacity=".12"/>`,
-    ),
-  src: (x, y, d, c) =>
-    at(
-      x,
-      y,
-      `<g transform="rotate(${ROT[d]} 20 20)">
-        <circle cx="20" cy="20" r="15" fill="#1A2034" stroke="url(#rs-brass)" stroke-width="3"/>
-        <rect x="14" y="14" width="20" height="12" rx="3" fill="url(#rs-brass)"/>
-        <circle cx="34" cy="20" r="5" fill="${COLOR_HEX[c]}" filter="url(#rs-glow)"/>
-        <path d="M8 20 l6 -5 v10Z" fill="#F6D98A"/>
-      </g>`,
-      'rs-src',
-    ),
-  tgt: (x, y, c, i, keyNo) =>
-    at(
-      x,
-      y,
-      `<circle cx="20" cy="20" r="16" fill="#151A2A" stroke="url(#rs-brass)" stroke-width="2.4"/>
-       <path d="M20 8 L29 18 L20 32 L11 18Z" fill="url(#rs-gem-${c})" stroke="#fff" stroke-opacity=".5" stroke-width=".8"/>
-       <path d="M11 18 H29 M20 8 L16 18 L20 32 L24 18Z" stroke="#fff" stroke-opacity=".35" fill="none" stroke-width=".7"/>
-       ${keyNo ? `<g transform="translate(28 28)"><circle r="7.5" fill="#F6D98A" stroke="#6E4A14"/><text y="3.6" text-anchor="middle" class="rs-no">${keyNo}</text></g>` : ''}`,
-      `rs-tgt rs-tgt-${i}`,
-    ),
-  owl: (x, y) =>
-    at(
-      x,
-      y,
-      `<ellipse cx="20" cy="24" rx="12" ry="13" fill="#7A5A3A"/><ellipse cx="20" cy="27" rx="7" ry="8" fill="#C9A77A"/>
-       <path d="M10 14 L13 7 L17 13 Z M30 14 L27 7 L23 13Z" fill="#7A5A3A"/>
-       <g class="rs-owl-eyes"><circle cx="15" cy="19" r="4.6" fill="#F6E7B8"/><circle cx="25" cy="19" r="4.6" fill="#F6E7B8"/>
-       <path class="rs-lid" d="M10.4 19 a4.6 4.6 0 0 1 9.2 0Z M20.4 19 a4.6 4.6 0 0 1 9.2 0Z" fill="#5E4226"/>
-       <circle class="rs-pupil" cx="15" cy="20" r="2" fill="#1a120c"/><circle class="rs-pupil" cx="25" cy="20" r="2" fill="#1a120c"/></g>
-       <path d="M18.5 23 l1.5 3 l1.5 -3Z" fill="#E8A040"/>`,
-      'rs-owl',
-    ),
-  door: (x, y, i, no) =>
-    at(
-      x,
-      y,
-      `<rect x="4" y="2" width="32" height="36" rx="12" fill="url(#rs-wood)" stroke="#3A2210" stroke-width="1.5"/>
-       <path d="M20 4 V38 M8 14 H32 M8 26 H32" stroke="#3A2210" stroke-width="1.2" opacity=".7"/>
-       <circle cx="20" cy="20" r="7" fill="url(#rs-brass)" stroke="#3A2210" stroke-width=".8"/><text x="20" y="23.6" text-anchor="middle" class="rs-no">${no}</text>`,
-      `rs-door rs-door-${i}`,
-    ),
-  piece: (p, fixed) => {
-    if (p.t === 'f')
-      return `<rect x="9" y="5" width="22" height="30" rx="3" fill="${COLOR_HEX[p.c]}" opacity=".72" stroke="url(#rs-brass)" stroke-width="2.4"/>
-        <path d="M13 9 L19 9 L13 22Z" fill="#fff" opacity=".45"/>`;
-    const rot = p.o === '/' ? -45 : 45;
-    const body =
-      p.t === 'm'
-        ? `<rect x="3" y="16" width="34" height="8" rx="3" fill="url(#rs-silver)" stroke="${fixed ? '#4A5266' : 'url(#rs-brass)'}" stroke-width="1.8"/>
-           <rect x="5" y="17.5" width="30" height="2" rx="1" fill="#fff" opacity=".8"/>`
-        : `<rect x="3" y="15" width="34" height="10" rx="2" fill="url(#rs-glass)" stroke="url(#rs-brass)" stroke-width="1.6"/>
-           <path d="M6 17 L34 17" stroke="#fff" stroke-opacity=".9" stroke-width="1"/><path d="M10 23 L30 23" stroke="#C25BFF" stroke-opacity=".5"/>`;
-    return `${fixed ? '<circle cx="20" cy="20" r="6" fill="#4A5266"/><circle cx="20" cy="20" r="2" fill="#A8B2C6"/>' : '<circle cx="20" cy="20" r="5" fill="url(#rs-brass)"/>'}
-      <g transform="rotate(${rot} 20 20)">${body}</g>`;
-  },
-};
+const LENS = { R: [16.6 * K, 0], L: [-16.6 * K, 0], U: [0, -13.6 * K], D: [0, 13.6 * K] };
 
 const STARS = (() => {
   let s = 31;
@@ -158,8 +100,9 @@ export function playOptics(el, ctx, levelId) {
   let busy = false;
   let wins = false;
 
-  const W = level.w * CELL;
-  const H = level.h * CELL;
+  const W = level.w * CX;
+  const H = level.h * CY;
+  const TOP = 38;
   const ruleList = [
     { text: "Oyna nurni 90° ga buradi. Uni bosib burchagini almashtirasiz («/» ↔ «\\»), yana bossangiz — olib qo'yasiz.", short: 'Oyna nurni buradi' },
     ...(level.inv.p ? [{ text: "Prizma nurni ikkiga bo'ladi: bir qismi to'g'ri o'tadi, bir qismi oynadek buriladi.", short: "Prizma nurni ikkiga bo'ladi" }] : []),
@@ -180,12 +123,12 @@ export function playOptics(el, ctx, levelId) {
     notes: [`Nur ko'rinmaydi — «Nurni yoqish» faqat ${SHOTS} marta`, `Zaxirada: ${zaxira()}`],
     rules: ruleList,
     howto: `Pastdan narsani tanlang va katakni bosing. Nur yo'lini xayolda kuzatib chiqing, keyin «Nurni yoqish»ni bosing. ${SHOTS} marta yoqib ham yecha olmasangiz, daraja boshidan boshlanadi.`,
-    ratio: (H + 28 + 70) / (W + 28),
+    ratio: (H + TOP + 16 + 70) / (W + 28),
     k: 1,
     sceneClass: 'rs',
     winTitle: 'Kristallar yondi!',
     skill: "nur yo'lini xayolda kuzatish, bir necha qadam oldinni hisoblash",
-    sceneHtml: `${SKY}<svg class="rs-board" viewBox="-14 -14 ${W + 28} ${H + 28}" data-board>${DEFS}<g data-static></g><g data-pieces></g><g data-beams></g><g data-hot></g></svg>`,
+    sceneHtml: `${SKY}<svg class="rs-board" viewBox="-14 ${-TOP} ${W + 28} ${H + TOP + 16}" data-board>${DEFS}<g data-floor></g><g data-sprites></g><g data-beams></g><g data-marks></g><g data-hot></g></svg>`,
     dockExtra: `<div class="rs-dockrow"><div class="rs-shots" data-shots></div><div class="rs-tray" data-tray></div></div>`,
     action: { label: 'Nurni yoqish', run: fire },
     record: () => ({ place: placed.map((p) => ({ ...p })) }),
@@ -202,32 +145,63 @@ export function playOptics(el, ctx, levelId) {
     return parts.join(', ');
   }
 
-  ui.scene.style.setProperty('--sky', `${((70 / (H + 98)) * 100).toFixed(2)}%`);
+  ui.scene.style.setProperty('--sky', `${((70 / (H + TOP + 86)) * 100).toFixed(2)}%`);
   const svg = el.querySelector('[data-board]');
-  const gStatic = svg.querySelector('[data-static]');
-  const gPieces = svg.querySelector('[data-pieces]');
+  const gFloor = svg.querySelector('[data-floor]');
+  const gSprites = svg.querySelector('[data-sprites]');
   const gBeams = svg.querySelector('[data-beams]');
+  const gMarks = svg.querySelector('[data-marks]');
   const gHot = svg.querySelector('[data-hot]');
   const tray = el.querySelector('[data-tray]');
   const shotsEl = el.querySelector('[data-shots]');
 
-  // Doimiy qism: kataklar, devorlar, manbalar, kristallar, eshiklar, boyo'g'lilar, mahkam oynalar, koordinatalar
-  let html = '';
-  for (let y = 0; y < level.h; y++) for (let x = 0; x < level.w; x++) html += art.tile(x, y);
-  level.walls.forEach(([x, y]) => (html += art.wall(x, y)));
-  level.owls.forEach(([x, y]) => (html += art.owl(x, y)));
-  (level.doors || []).forEach((d, i) => (html += art.door(d.x, d.y, i, i + 1)));
+  // Pol: tosh plitalar (3 xil), chetida koordinatalar
+  let floor = `<linearGradient id="rs-band" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1B2550"/><stop offset="1" stop-color="#090C18"/></linearGradient>
+    <rect x="-14" y="${-TOP}" width="${W + 28}" height="${TOP}" fill="url(#rs-band)"/><rect x="-14" y="0" width="${W + 28}" height="${H + 16}" fill="#090C18"/>`;
+  for (let y = 0; y < level.h; y++)
+    for (let x = 0; x < level.w; x++) floor += `<image href="${IMG}floor${(x * 7 + y * 3 + ((x * y) % 5)) % 3}.webp" x="${x * CX}" y="${y * CY}" width="${CX}" height="${CY + 0.4}" preserveAspectRatio="none"/>`;
+  for (let x = 0; x < level.w; x++) floor += `<text class="rs-coord" x="${px(x)}" y="${H + 11}" text-anchor="middle">${COL[x]}</text>`;
+  for (let y = 0; y < level.h; y++) floor += `<text class="rs-coord" x="-7" y="${py(y) + 3}" text-anchor="middle">${y + 1}</text>`;
+  gFloor.innerHTML = floor;
+
   const keyNo = (i) => (level.doors || []).findIndex((d) => d.key === i) + 1;
-  level.tgt.forEach((t, i) => (html += art.tgt(t.x, t.y, t.c, i, keyNo(i))));
-  level.src.forEach((s) => (html += art.src(s.x, s.y, s.d, s.c)));
-  (level.fixed || []).forEach((p) => (html += at(p.x, p.y, art.piece(p, true), 'rs-fixed')));
-  for (let x = 0; x < level.w; x++) html += `<text class="rs-coord" x="${x * CELL + 20}" y="-4" text-anchor="middle">${COL[x]}</text>`;
-  for (let y = 0; y < level.h; y++) html += `<text class="rs-coord" x="-7" y="${y * CELL + 24}" text-anchor="middle">${y + 1}</text>`;
-  gStatic.innerHTML = html;
+  let look = { lit: new Set(), wrong: new Set(), open: new Set(), awake: new Set() };
+
+  // Hamma buyumlar bitta qatlamda, orqadagi qatordan oldingisiga qarab — oldingi buyum orqadagini to'sadi
+  function drawSprites() {
+    const items = [];
+    const add = (x, y, html) => items.push({ x, y, html });
+    level.walls.forEach(([x, y]) => add(x, y, img('wall', x, y)));
+    level.owls.forEach(([x, y]) => add(x, y, img(look.awake.has(`${x},${y}`) ? 'owl-awake' : 'owl', x, y, look.awake.has(`${x},${y}`) ? 'rs-awake' : '')));
+    (level.doors || []).forEach((d, i) => {
+      const open = look.open.has(i);
+      add(d.x, d.y, img(open ? 'door-open' : 'door', d.x, d.y) + (open ? '' : `<text class="rs-no rs-plate" x="${px(d.x)}" y="${py(d.y) - 12.4 * K + 2.8}" text-anchor="middle">${i + 1}</text>`));
+    });
+    level.tgt.forEach((t, i) => {
+      const lit = look.lit.has(i);
+      const k = keyNo(i);
+      add(
+        t.x,
+        t.y,
+        (lit ? `<circle class="rs-halo" cx="${px(t.x)}" cy="${py(t.y) - 10}" r="30" fill="url(#rs-halo-${t.c})"/>` : '') +
+          img(`gem-${t.c}${lit ? '-lit' : ''}`, t.x, t.y, look.wrong.has(i) ? 'rs-wrong' : '') +
+          (k ? `<g transform="translate(${px(t.x) + 13} ${py(t.y) + 9})"><circle r="6.5" class="rs-badge"/><text y="3.3" text-anchor="middle" class="rs-no">${k}</text></g>` : ''),
+      );
+    });
+    level.src.forEach((s) => {
+      const [lx, ly] = LENS[s.d];
+      add(s.x, s.y, `${img(`scope-${s.d}`, s.x, s.y)}<circle cx="${px(s.x) + lx}" cy="${py(s.y) - 10.8 * K + ly}" r="10" fill="url(#rs-halo-${s.c})" class="rs-lens"/>`);
+    });
+    (level.fixed || []).forEach((p) => add(p.x, p.y, img(pieceSprite(p, true), p.x, p.y)));
+    placed.forEach((p) => add(p.x, p.y, img(pieceSprite(p), p.x, p.y, p.fresh ? 'rs-placed' : '')));
+    placed.forEach((p) => delete p.fresh);
+    items.sort((a, b) => a.y - b.y || a.x - b.x);
+    gSprites.innerHTML = items.map((i) => i.html).join('');
+  }
 
   // Bosiladigan kataklar (faqat bo'shlari)
   let hot = '';
-  for (let y = 0; y < level.h; y++) for (let x = 0; x < level.w; x++) if (!b.cells.has(`${x},${y}`)) hot += `<rect class="rs-hot" data-x="${x}" data-y="${y}" x="${x * CELL}" y="${y * CELL}" width="${CELL}" height="${CELL}" fill="transparent"/>`;
+  for (let y = 0; y < level.h; y++) for (let x = 0; x < level.w; x++) if (!b.cells.has(`${x},${y}`)) hot += `<rect class="rs-hot" data-x="${x}" data-y="${y}" x="${x * CX}" y="${y * CY}" width="${CX}" height="${CY}" fill="transparent"/>`;
   gHot.innerHTML = hot;
   gHot.querySelectorAll('.rs-hot').forEach((r) => (r.onclick = () => tap(Number(r.dataset.x), Number(r.dataset.y))));
 
@@ -238,14 +212,12 @@ export function playOptics(el, ctx, levelId) {
         const p = k.startsWith('f') ? { t: 'f', c: k.slice(2) } : { t: k, o: '/' };
         const label = k === 'm' ? 'Oyna' : k === 'p' ? 'Prizma' : `${COLORS[k.slice(2)][0].toUpperCase()}${COLORS[k.slice(2)].slice(1)} shisha`;
         return `<button class="rs-tool${tool === k ? ' on' : ''}${left(k) ? '' : ' empty'}" data-tool="${k}" aria-label="${label}">
-          <svg viewBox="0 0 40 40">${art.piece(p)}</svg><b>${left(k)}</b><small>${label}</small></button>`;
+          <span class="rs-ico" style="background-image:url(${IMG}${pieceSprite(p)}.webp)"></span><b>${left(k)}</b><small>${label}</small></button>`;
       })
       .join('');
     tray.querySelectorAll('[data-tool]').forEach((t) => (t.onclick = () => ((tool = t.dataset.tool), ctx.haptic('soft'), drawTray())));
   }
-  function drawPieces() {
-    gPieces.innerHTML = placed.map((p) => at(p.x, p.y, art.piece(p), 'rs-placed')).join('');
-  }
+  const drawPieces = () => drawSprites();
   function drawShots() {
     shotsEl.innerHTML = `${Array.from({ length: SHOTS }, (_, i) => `<i class="${i < shots ? 'on' : ''}"></i>`).join('')}<span>nur: ${shots}/${SHOTS}</span>`;
   }
@@ -262,6 +234,7 @@ export function playOptics(el, ctx, levelId) {
       if (!tool) return ctx.toast('Pastdan narsani tanlang');
       if (left(tool) <= 0) return ctx.toast("Bu narsa tugadi — boshqasini tanlang yoki birini olib qo'ying");
       placed.push(tool.startsWith('f') ? { x, y, t: 'f', c: tool.slice(2) } : { x, y, t: tool, o: '/' });
+      Object.defineProperty(placed.at(-1), 'fresh', { value: true, enumerable: false, configurable: true });
       ctx.sfx('page');
       ctx.haptic('soft');
       if (left(tool) <= 0) tool = tools.find((k) => left(k) > 0) || tool;
@@ -273,25 +246,45 @@ export function playOptics(el, ctx, levelId) {
 
   function clearBeams() {
     gBeams.innerHTML = '';
-    svg.querySelectorAll('.lit, .wrong, .awake, .open').forEach((n) => n.classList.remove('lit', 'wrong', 'awake', 'open'));
+    if (look.lit.size || look.wrong.size || look.open.size || look.awake.size) {
+      look = { lit: new Set(), wrong: new Set(), open: new Set(), awake: new Set() };
+      drawSprites();
+    }
   }
 
+  // Haqiqiy nurga o'xshash: keng yumshoq nur, o'rta qatlam, oppoq o'zak va nur bo'ylab uchqunlar (ekranda qo'shiladi)
   function drawBeams(r) {
-    const C = (v) => v * CELL + CELL / 2;
-    gBeams.innerHTML = r.segs
-      .map((s, i) => {
-        const len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1) * CELL;
-        return `<g class="rs-beam" style="--len:${len.toFixed(1)};--dl:${(i * 0.18).toFixed(2)}s">
-          <line x1="${C(s.x1)}" y1="${C(s.y1)}" x2="${C(s.x2)}" y2="${C(s.y2)}" stroke="${COLOR_HEX[s.c]}" stroke-width="7" opacity=".35" filter="url(#rs-soft)"/>
-          <line x1="${C(s.x1)}" y1="${C(s.y1)}" x2="${C(s.x2)}" y2="${C(s.y2)}" stroke="${COLOR_HEX[s.c]}" stroke-width="2.6" stroke-linecap="round"/></g>`;
-      })
-      .join('');
-    const delay = Math.min(2400, r.segs.length * 180 + 500);
+    const X = (v) => px(v);
+    const Y = (v) => py(v) - LIFT;
+    let html = '';
+    const hits = new Map();
+    r.segs.forEach((s, i) => {
+      const x1 = X(s.x1);
+      const y1 = Y(s.y1);
+      const x2 = X(s.x2);
+      const y2 = Y(s.y2);
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      const c = COLOR_HEX[s.c];
+      html += `<g class="rs-beam" style="--len:${len.toFixed(1)};--dl:${(i * 0.16).toFixed(2)}s">
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="14" opacity=".6" filter="url(#rs-blur-l)"/>
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="5" opacity=".9" filter="url(#rs-blur-m)"/>
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${CORE_HEX[s.c]}" stroke-width="1.8" stroke-linecap="round"/>
+        <line class="rs-spark" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.1 11"/>
+      </g>`;
+      hits.set(`${s.x2},${s.y2}`, { x: x2, y: y2, c: s.c, i });
+      if (i === 0 || !hits.has(`${s.x1},${s.y1}`)) hits.set(`${s.x1},${s.y1}`, { x: x1, y: y1, c: s.c, i });
+    });
+    hits.forEach((h) => (html += `<circle class="rs-flare" style="--dl:${(h.i * 0.16 + 0.2).toFixed(2)}s" cx="${h.x}" cy="${h.y}" r="9" fill="url(#rs-halo-${h.c})"/>`));
+    gBeams.innerHTML = html;
+    const delay = Math.min(2400, r.segs.length * 160 + 500);
     setTimeout(() => {
-      r.lit.forEach((i) => svg.querySelector(`.rs-tgt-${i}`)?.classList.add('lit'));
-      r.wrong.forEach((i) => svg.querySelector(`.rs-tgt-${i}`)?.classList.add('wrong'));
-      r.open.forEach((i) => svg.querySelector(`.rs-door-${i}`)?.classList.add('open'));
-      if (r.owl) svg.querySelectorAll('.rs-owl').forEach((n) => n.classList.add('awake'));
+      look = {
+        lit: new Set(r.lit),
+        wrong: new Set(r.wrong),
+        open: new Set(r.open),
+        awake: new Set(r.segs.filter((s) => s.owl).map((s) => `${s.x2},${s.y2}`)),
+      };
+      drawSprites();
     }, delay);
     return delay;
   }
@@ -366,8 +359,7 @@ export function playOptics(el, ctx, levelId) {
       return true;
     }
     const target = level.sol.find((s) => !placed.some((p) => same(s, p))) || level.sol[0];
-    svg.querySelectorAll('.rs-hint').forEach((n) => n.remove());
-    gStatic.insertAdjacentHTML('beforeend', at(target.x, target.y, '<rect x="2" y="2" width="36" height="36" rx="6" fill="none" stroke="#F6D98A" stroke-width="3" stroke-dasharray="6 4"/>', 'rs-hint'));
+    gMarks.innerHTML = `<rect class="rs-hint" x="${target.x * CX + 2}" y="${target.y * CY + 2}" width="${CX - 4}" height="${CY - 4}" rx="5"/>`;
     ui.tip(`Maslahat: ${cellName(target.x, target.y)} katakka ${target.t === 'm' ? 'oyna' : target.t === 'p' ? 'prizma' : `${COLORS[target.c]} shisha`} qo'yiladi. Burchagini o'zingiz toping.`);
     return true;
   }
