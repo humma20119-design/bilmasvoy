@@ -26,7 +26,7 @@ export const OUTFITS = [
   { id: 'b-mundir', base: 'boy', name: 'Agentlik mundiri', rare: 'iq', ready: true },
   { id: 'b-karvon', base: 'boy', name: 'Karvonboshi', rare: 'karvon', ready: true },
   { id: 'b-oltin', base: 'boy', name: 'Oltin lupa egasi', rare: 'rank', ready: true },
-  { id: 'b-munajjim', base: 'boy', name: 'Rasadxona munajjimi', rare: 'rasad' },
+  { id: 'b-munajjim', base: 'boy', name: 'Rasadxona munajjimi', rare: 'rasad', ready: true },
 
   { id: 'g-oddiy', base: 'girl', name: "Atlas ko'ylak", price: 0, ready: true },
   { id: 'g-plashch', base: 'girl', name: 'Detektiv plashi', price: 250, ready: true },
@@ -43,7 +43,7 @@ export const OUTFITS = [
   { id: 'g-mundir', base: 'girl', name: 'Agentlik mundiri', rare: 'iq', ready: true },
   { id: 'g-karvon', base: 'girl', name: 'Karvonboshi', rare: 'karvon', ready: true },
   { id: 'g-oltin', base: 'girl', name: 'Oltin lupa egasi', rare: 'rank', ready: true },
-  { id: 'g-munajjim', base: 'girl', name: 'Rasadxona munajjimi', rare: 'rasad' },
+  { id: 'g-munajjim', base: 'girl', name: 'Rasadxona munajjimi', rare: 'rasad', ready: true },
 ];
 
 export const PETS = [
