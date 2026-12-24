@@ -544,3 +544,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .app-foot { margin: 14px 0 4px; padding: 0 18px; text-align: center; font-size: 12.5px; line-height: 1.6; color: var(--ink-soft); }
 .app-foot a { color: inherit; text-decoration: underline; }
+
+/* Sun'iy intellektga eslatma: jumboq ekranlarida xira takrorlanuvchi yozuv (skrinshotda ham ko'rinadi) */
+.ai-guard { position: fixed; inset: 0; z-index: 9000; pointer-events: none; background-repeat: repeat; background-size: 560px 230px; opacity: .14; }
+@media print { .ai-guard { opacity: .3; } }
