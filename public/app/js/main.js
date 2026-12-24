@@ -533,8 +533,18 @@ function homeScreen(el) {
     ${kvSections()}
     <div class="soon"><b>👥 Guruh bo'lib o'ynash — tez orada.</b> Do'stlar bilan bitta ishni bo'lishib yechasiz: har kim faqat o'z dalillarini ko'radi.</div>
     <button class="reset-link" data-reset>Progressni boshidan boshlash</button>
+    <p class="app-foot">Muallif: Homidjonov Suhrob (SVU) · <a href="https://t.me/matematika_svu" data-ext>@matematika_svu</a> · <a href="maxfiylik.html" data-ext>Maxfiylik</a><br>© 2026 SVU</p>
   `;
   el.querySelector('[data-reset]').onclick = resetSheet;
+  el.querySelectorAll('[data-ext]').forEach((a) =>
+    (a.onclick = (e) => {
+      e.preventDefault();
+      const url = new URL(a.getAttribute('href'), location.href).href;
+      if (url.startsWith('https://t.me/') && tg?.openTelegramLink) tg.openTelegramLink(url);
+      else if (tg?.openLink) tg.openLink(url);
+      else window.open(url, '_blank');
+    }),
+  );
   el.querySelectorAll('[data-wardrobe]').forEach((b) => (b.onclick = () => (haptic('soft'), go({ screen: 'wardrobe' }))));
   el.querySelector('[data-nickhq]').onclick = nickSheet; // sarlavhadagi ism — reytingdagi laqab bilan bir xil
   el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openCase(b.dataset.open)));
@@ -1814,7 +1824,8 @@ $('splash').querySelector('.splash-lens').innerHTML = LENS;
   }
 })();
 
-// Testlar uchun (brauzerda konsoldan ham ishlatsa bo'ladi).
-window.__izquvar = { get state() {
-  return S;
-}, caseOf, RANKS, PLACE_IN, describe };
+// Testlar uchun: faqat kompyuterdagi sinov serverida (localhost). Haqiqiy o'yinda bu ilgak yo'q.
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname))
+  window.__izquvar = { get state() {
+    return S;
+  }, caseOf, RANKS, PLACE_IN, describe };

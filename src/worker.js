@@ -50,11 +50,13 @@ const WELCOME =
 
 const HELP =
   "🕵️ <b>Qanday o'ynaladi?</b>\n\n" +
-  "1. «Agentlikka kirish» tugmasini bosing.\n" +
-  "2. Ishni oching: gumonlanuvchilarga qarang (ko'zoynak, bosh kiyim, sharf, kiyim rangi).\n" +
-  "3. Har bir jumboq bitta dalil ochadi, masalan «Aybdor ko'zoynak taqadi».\n" +
-  "4. Dalillarga mos kelmaganlarni chiqaring va aybdorni ko'rsating.\n\n" +
-  'Natijalaringiz Telegram bulutida saqlanadi. (SVU)';
+  "<b>🔍 Shahar sirlari.</b> Ishni oching va gumonlanuvchilarga qarang. Har bir jumboq bitta dalil beradi (masalan, «Aybdor ko'zoynak taqadi»). Dalilga mos kelmaganlarni chiqarib, aybdorni ko'rsating.\n\n" +
+  "<b>🐫 Ipak yo'li karvoni.</b> Hamma 30 ta ish yechilgach ochiladi. Har shaharda qoidalari bor jumboq: qoidani buzmasdan, iloji boricha kam qadamda yeching.\n\n" +
+  "<b>🔭 Ulug'bek rasadxonasi.</b> Karvon manzilga yetgach ochiladi. Oyna, prizma va rangli shishani joylang — nur ko'rinmaydi, uni xayolda kuzating. Nurni faqat 3 marta yoqish mumkin.\n\n" +
+  "💡 Maslahat kuniga 3 ta, har biri biroz kutish va tanga evaziga.\n" +
+  "🏆 Natijalar server tomonidan tekshiriladi va reytingga tushadi.\n\n" +
+  "Savol va takliflar: @matematika_svu\n" +
+  '<a href="https://humma20119-design.github.io/bilmasvoy/maxfiylik.html">Maxfiylik siyosati</a> · © 2026 SVU';
 
 /**
  * «Do'stlarga ko'rsatish»: o'yin Telegram'ning inline rejimini ochadi (@bot detektiv <obraz> <uskuna> <hamroh> r<unvon>).
@@ -160,6 +162,7 @@ export async function processUpdate(update, env, deps = {}) {
     chat_id: msg.chat.id,
     text: (help ? HELP : WELCOME) + (appUrl ? '' : offline),
     parse_mode: 'HTML',
+    link_preview_options: { is_disabled: true },
     ...button,
   });
 }

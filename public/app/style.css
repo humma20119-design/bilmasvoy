@@ -541,3 +541,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .av-gad { position: absolute; left: 1%; bottom: 0; height: 42%; }
 .av.with-gad.with-pet .av-gad { height: 36%; }
 .av.with-gad.with-pet .av-pet { height: 34%; }
+
+.app-foot { margin: 14px 0 4px; padding: 0 18px; text-align: center; font-size: 12.5px; line-height: 1.6; color: var(--ink-soft); }
+.app-foot a { color: inherit; text-decoration: underline; }
