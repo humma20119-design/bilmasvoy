@@ -251,16 +251,34 @@ export function playBridge(el, ctx, levelId) {
     scene.classList.remove('alarm', 'won', 'out');
     layout();
   }
-  function hint() {
-    if (busy) return;
+  // Maslahat: 1-bosqich — g'oya, 2-bosqich — keyingi o'tishdagi bitta odam.
+  function hint(stage) {
+    if (busy) return false;
     const s = solve(level, st);
-    if (!s || s.time > level.limit) return ctx.toast("Bu holatdan vaqtga sig'ib bo'lmaydi — «Qaytadan» bosing");
-    ui.hintUsed();
+    if (!s || s.time > level.limit) return void ctx.toast("Bu holatdan vaqtga sig'ib bo'lmaydi — «Qaytadan» bosing");
     clearGlow();
     const g = s.path[0];
-    g.forEach((id) => toks[id].classList.add('glow'));
-    ui.tip(`Maslahat: endi ${g.map((id) => level.people[id].name).join(' va ')} o'tsin (${timeOf(level, g)} daq). Qolgan eng tez vaqt: ${s.time - st.time} daqiqa.`);
+    const nm = (id) => level.people[id].name;
+    if (stage === 1) {
+      const ids = Object.keys(level.people).filter((id) => st.side[id] === st.lamp);
+      const slow = [...ids].sort((a, b) => level.people[b].t - level.people[a].t).slice(0, 2);
+      const idea =
+        st.lamp === 1
+          ? 'fonarni kim qaytarishi muhim — u keyin yana kerak bo\'ladi.'
+          : g.length === 2 && slow.every((id) => g.includes(id))
+            ? "eng sekin ikki kishini birga o'tkazsangiz, ularning vaqti bir marta hisoblanadi."
+            : "har o'tishdan keyin fonar qaytib kelishi kerak — kim olib qaytishini oldindan rejalang.";
+      ui.tip(`Maslahat: ${idea} Qolgan eng tez vaqt: ${s.time - st.time} daqiqa.`);
+    } else {
+      if (g.length > 1) {
+        const who = [...g].sort((a, b) => level.people[b].t - level.people[a].t)[0]; // sekinrog'i
+        toks[who].classList.add('glow');
+        ui.tip(`Maslahat: endi ${nm(who)} o'tsin. Kim bilan — o'zingiz toping.`);
+      } else ui.tip("Maslahat: endi bitta odam fonarni olib o'tadi. Kim — o'zingiz toping.");
+    }
+    return true;
   }
+
 
   layout();
 }

@@ -267,24 +267,25 @@ export function playScale(el, ctx, levelId) {
     draw();
   }
 
-  function hint() {
-    if (busy) return;
+  // Maslahat: 1-bosqich — bo'lish g'oyasi, 2-bosqich — har pallaga nechta tanga (qaysilari emas).
+  function hint(stage) {
+    if (busy) return false;
     const left = level.k - used;
-    if (hypotheses(st) <= (level.kind === 'unknown' ? 1 : 1) || (level.kind !== 'unknown' && new Set(st.map((s, i) => (s !== 'g' ? i : -1)).filter((x) => x >= 0)).size === 1)) {
-      ui.hintUsed();
-      return ui.tip('Maslahat: daftarni tahlil qiling — javob allaqachon aniq. «Javob berish»ni bosing.');
+    if (hypotheses(st) <= 1 || (level.kind !== 'unknown' && new Set(st.map((s, i) => (s !== 'g' ? i : -1)).filter((x) => x >= 0)).size === 1)) {
+      ui.tip('Maslahat: daftarni tahlil qiling — javob allaqachon aniq. «Javob berish»ni bosing.');
+      return true;
     }
-    if (!solvable(st, left)) return ctx.toast("Endi aniq topib bo'lmaydi — «Qaytadan» bosing");
+    if (!solvable(st, left)) return void ctx.toast("Endi aniq topib bo'lmaydi — «Qaytadan» bosing");
     const w = nextWeighing(st, left);
-    if (!w) return;
-    ui.hintUsed();
-    where = where.map(() => 't');
-    w.left.forEach((i) => (where[i] = 'L'));
-    w.right.forEach((i) => (where[i] = 'R'));
-    draw();
-    [...w.left, ...w.right].forEach((i) => coins[i].classList.add('glow'));
-    ui.tip(`Maslahat: chap pallaga ${w.left.map(label).join(', ')}; o'ng pallaga ${w.right.map(label).join(', ')}. Endi «Tortish».`);
+    if (!w) return false;
+    if (stage === 1) {
+      ui.tip(`Maslahat: tangalarni uchga bo'ling — chap palla, o'ng palla va stolda qolganlar. Tarozi uch xil natija beradi: har biridan keyin shubhali tangalar taxminan teng qolsin. Tortishlar: yana ${left} ta.`);
+    } else {
+      ui.tip(`Maslahat: bu tortishda har pallaga ${w.left.length} tadan tanga qo'ying. Qaysilarini — daftardagi ma'lumotga qarab o'zingiz tanlang.`);
+    }
+    return true;
   }
+
 
   // O'qituvchi uchun: to'liq strategiya daraxti
   function strategy(s0, m, pad) {

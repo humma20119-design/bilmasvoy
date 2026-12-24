@@ -323,3 +323,5 @@ body.kv-body {
 @media (prefers-reduced-motion: reduce) { .ts-beam, .ts-pan { transition: none; } .ts-coin.fake, .kv-scene.ts.answering .ts-table .ts-coin { animation: none !important; } }
 .kv-reward { text-align: center; font-weight: 800; color: #2A7F7A; }
 .kv-folder .stamp { transform: rotate(-6deg); }
+.kv-btn[data-hint] { font-size: 14px; white-space: nowrap; }
+.kv-btn.locked { opacity: .62; }

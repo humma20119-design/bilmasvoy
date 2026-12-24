@@ -108,3 +108,9 @@ shahar fayli). Testlar: `test/karvon.test.js` — har bir daraja yechiladi va en
 `src/karvon-verify.js` bilan ularni o'sha qoidalar bo'yicha qaytadan o'ynaydi (Toshkentda tarozi natijasi ham
 "eng noqulay javob" qoidasiga mosmi — tekshiriladi). Har bir jumboq reytingga bir marta, birinchi yechilganda yoziladi;
 yulduz va tajriba formulasi telefon bilan umumiy (`karvon/score.js`).
+
+**Maslahatlar (v2.3.0).** Butun o'yin (Izquvar + Ipak yo'li) uchun kuniga 3 ta maslahat. Har biri vaqt o'tib ochiladi
+va tanga turadi: Izquvar topshirig'ida 2, 3, 4 daqiqa (5/10/15 tanga), Ipak yo'li darajasida ko'pi bilan 2 ta — 3 va
+5 daqiqa (10/20 tanga). Ipak yo'lida maslahat javobni bermaydi: 1-si g'oya va qolgan qadamlar soni, 2-si keyingi
+harakatning faqat bir qismi. Yechim ro'yxati faqat egasining sinov rejimida (`?karvon=1`). Maslahatsiz yechilganlar
+ulushi `/statistika`da (`hint_log` jadvali).

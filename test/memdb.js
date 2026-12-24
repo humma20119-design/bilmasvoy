@@ -9,7 +9,10 @@ export function memDb() {
   const vdaily = new Map();
   const botUsers = new Map();
   const settings = new Map();
+  const hintLog = new Map();
   return {
+    hintLog,
+    logHints: async (runId, game, hints, at) => hintLog.has(runId) || hintLog.set(runId, { game, hints, at }),
     botUsers,
     seenBotUser: async (id, now) => botUsers.set(id, { first_seen: botUsers.get(id)?.first_seen ?? now, last_seen: now }),
     getSetting: async (k) => settings.get(k) ?? null,
@@ -28,6 +31,13 @@ export function memDb() {
         doneAll: r.filter((x) => x.status === 'done').length,
         rejectedAll: r.filter((x) => x.status === 'rejected').length,
         dailyToday: [...vdaily.values()].filter((d) => d.day === day).length,
+        hints: Object.fromEntries(
+          ['iq', 'kv'].map((g) => {
+            const h = [...hintLog.values()].filter((x) => x.game === g);
+            const w = h.filter((x) => x.at >= week);
+            return [g, { all: h.length, free: h.filter((x) => !x.hints).length, week: w.length, weekFree: w.filter((x) => !x.hints).length }];
+          }),
+        ),
         top: [...scores.values()].filter((x) => x.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 5).map((x) => ({ xp: x.xp, nick: players.get(x.user_id)?.nick || defaultNick(x.user_id) })),
       };
     },

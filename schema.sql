@@ -88,3 +88,12 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 -- Eski Bilmasvoy jadvallari (sessions, images) bu yerda yaratilmaydi; ular bazada qolgan bo'lsa, ishlatilmaydi.
+
+-- Maslahatlar statistikasi (egasi uchun /statistika): har bir tasdiqlangan ishda nechta maslahat olingan.
+CREATE TABLE IF NOT EXISTS hint_log (
+  run_id TEXT PRIMARY KEY,
+  game TEXT NOT NULL,
+  hints INTEGER NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS hint_log_at ON hint_log (game, at);

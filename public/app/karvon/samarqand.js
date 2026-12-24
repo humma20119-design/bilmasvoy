@@ -303,16 +303,32 @@ export function playRiver(el, ctx, levelId) {
     layout();
   }
 
-  function hint() {
-    if (busy) return;
+  // Maslahat: 1-bosqich — qoida/yo'nalish, 2-bosqich — keyingi suzishdagi bitta qahramon. Javobni to'liq bermaydi.
+  function hint(stage) {
+    if (busy) return false;
     const path = solve(level, st);
-    if (!path) return ctx.toast("Bu holatdan yechim yo'q — qaytadan boshlang");
+    if (!path) return void ctx.toast("Bu holatdan yechim yo'q — qaytadan boshlang");
     const next = path[0];
-    ui.hintUsed();
+    const back = st.boat === 1;
+    const nm = (id) => level.cast[id].name;
     clearGlow();
-    next.forEach((id) => toks[id].classList.add('glow'));
-    ui.tip(`Maslahat: keyingi suzishda salda ${next.map((id) => level.cast[id].name).join(' va ')} bo'lsin. Tugashiga yana ${path.length} ta suzish.`);
+    if (stage === 1) {
+      const idea = back
+        ? next.length > 1
+          ? "Bu safar qaytishda salda ikki kishi bo'lsin — kimnidir orqaga olib kelish kerak."
+          : "Qaytishga bitta eshkakchi yetadi. Narigi qirg'oqda kim bilan kim qolishini tekshiring."
+        : "Narigi qirg'oqqa olib o'tgan kishingiz u yerda kim bilan qolishini oldindan o'ylang.";
+      ui.tip(`Maslahat: ${idea} Bu holatdan yechimgacha kamida ${path.length} ta suzish.`);
+    } else {
+      if (next.length > 1) {
+        const who = next.find((id) => !level.cast[id].rows) || next[0]; // eshkakchi emas — topish qiyinrog'i
+        toks[who].classList.add('glow');
+        ui.tip(`Maslahat: keyingi suzishda salda ${nm(who)} bo'lsin. Sherigini o'zingiz toping.`);
+      } else ui.tip("Maslahat: keyingi suzishda salda faqat bitta kishi bo'ladi. Qaysi eshkakchi — o'zingiz toping.");
+    }
+    return true;
   }
+
 
   updateTip();
 }

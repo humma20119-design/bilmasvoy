@@ -512,6 +512,37 @@ function homeScreen(el) {
 
 // ------------------------------------------------------------------ ikkinchi o'yin: Ipak yo'li karvoni
 
+// ------------------------------------------------------------------ maslahatlar
+// Butun o'yin (Izquvar + Ipak yo'li) uchun kuniga 3 ta maslahat; har biri vaqt o'tib ochiladi va tanga turadi.
+const HINTS_PER_DAY = 3;
+const hintBank = {
+  limit: HINTS_PER_DAY,
+  left() {
+    return S.hintDay?.day === today() ? Math.max(0, HINTS_PER_DAY - S.hintDay.used) : HINTS_PER_DAY;
+  },
+  canPay: (cost) => S.coins >= cost,
+  take(cost) {
+    if (S.hintDay?.day !== today()) S.hintDay = { day: today(), used: 0 };
+    S.hintDay.used += 1;
+    S.coins -= cost;
+    save();
+  },
+};
+/** Izquvar topshirig'ida: 1-maslahat 2 daqiqadan, keyingilari oldingisidan 3 va 4 daqiqa o'tib ochiladi. */
+const IQ_WAIT = [120, 180, 240];
+function iqHintWait(run, step) {
+  const used = run.hints[step] || 0;
+  const from = used ? run.hintAt?.[step] || 0 : run.opened?.[step] || Date.now();
+  return Math.max(0, Math.ceil((from + IQ_WAIT[Math.min(used, IQ_WAIT.length - 1)] * 1000 - Date.now()) / 1000));
+}
+function iqHintLabel(run, step) {
+  const used = run.hints[step] || 0;
+  if (hintBank.left() <= 0) return { label: '💡 Maslahat: ertaga', why: `Bugungi ${HINTS_PER_DAY} ta maslahat tugadi. Ertaga yana beriladi.` };
+  const w = iqHintWait(run, step);
+  if (w > 0) return { label: `💡 Maslahat · ${mmss(w)}`, why: `Avval o'zingiz o'ylab ko'ring — maslahat ${mmss(w)} dan keyin ochiladi.` };
+  return { ready: true, label: `💡 Maslahat · ${hintCost(used)} tanga` };
+}
+
 const kv = karvon({
   get S() {
     return S;
@@ -527,6 +558,8 @@ const kv = karvon({
   closeSheet,
   esc,
   topbar,
+  hintBank,
+  teacher: () => Boolean(S.karvonOpen), // faqat egasining sinov rejimi (/statistika tugmasi)
   // Reyting: Ipak yo'li jumbog'i ham serverda tekshiriladi (birinchi yechilishi hisoblanadi)
   async kvStart(id, solved) {
     if (!tg?.initData || solved) return;
@@ -705,12 +738,13 @@ function puzzleScreen(el) {
   const p = st.puzzle;
   const used = run.hints[ui.step] || 0;
   const solved = run.solved.includes(ui.step);
+  if (!run.opened?.[ui.step]) (run.opened ||= {})[ui.step] = Date.now(), save();
   el.innerHTML = `
     ${topbar(c.title, PUZZLES[st.type].name)}
     <section class="puzzle">
       <div class="tools">
         <span class="mistakes">${run.mistakes ? `Xatolar: ${run.mistakes}` : 'Xato yo\'q'} ${timerChip(ui.key)}</span>
-        ${solved || used >= p.hints.length ? '' : `<button class="hint-btn" data-hint>💡 Maslahat · ${hintCost(used)}</button>`}
+        ${solved || used >= p.hints.length ? '' : `<button class="hint-btn${iqHintLabel(run, ui.step).ready ? '' : ' locked'}" data-hint>${iqHintLabel(run, ui.step).label}</button>`}
       </div>
       ${used ? `<ul class="hints">${p.hints.slice(0, used).map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
       <p class="intro">${p.intro}</p>
@@ -739,16 +773,27 @@ function puzzleScreen(el) {
   };
   UI[st.type](body, p, submit, solved);
   const hb = el.querySelector('[data-hint]');
-  if (hb)
+  if (hb) {
+    const step = ui.step;
+    const tick = setInterval(() => {
+      if (!hb.isConnected) return clearInterval(tick);
+      const h = iqHintLabel(run, step);
+      if (hb.textContent !== h.label) hb.textContent = h.label;
+      hb.classList.toggle('locked', !h.ready);
+    }, 1000);
     hb.onclick = () => {
+      const h = iqHintLabel(run, step);
+      if (!h.ready) return toast(h.why);
       const cost = hintCost(used);
-      if (S.coins < cost) return toast(`Maslahat uchun ${cost} tanga kerak`);
-      S.coins -= cost;
-      run.hints[ui.step] = used + 1;
+      if (!hintBank.canPay(cost)) return toast(`Maslahat uchun ${cost} tanga kerak`);
+      hintBank.take(cost);
+      run.hints[step] = used + 1;
+      (run.hintAt ||= {})[step] = Date.now();
       save();
       haptic();
       render();
     };
+  }
 }
 
 const hintCost = (used) => 5 * (used + 1);
@@ -1517,7 +1562,7 @@ $('splash').querySelector('.splash-lens').innerHTML = LENS;
           `<h2>Xush kelibsiz, stajyor!</h2>
            <p>Men — Inspektor SVU, «Izquvar» agentligi boshlig'iman. Eski shaharda g'alati ishlar ko'payib ketdi.</p>
            <p>Har bir ishda bir nechta <b>gumonlanuvchi</b> bor. Jumboqlarni yechib <b>dalil</b> to'playsiz: «Aybdor ko'zoynak taqadi» kabi. Dalillar yig'ilgach — kim aybdor ekanini ko'rsatasiz.</p>
-           <p>Xato qilsangiz yoki maslahat olsangiz, yulduzlar kamayadi. Tangalarga maslahat sotib olasiz.</p>
+           <p>Xato qilsangiz yoki maslahat olsangiz, yulduzlar kamayadi. Tangalarga maslahat sotib olasiz — kuniga 3 ta, avval o'zingiz bir oz o'ylab ko'rganingizdan keyin ochiladi.</p>
            <button class="big-btn" data-go>Birinchi ishni boshlash</button>`,
           (sh) =>
             (sh.querySelector('[data-go]').onclick = () => {

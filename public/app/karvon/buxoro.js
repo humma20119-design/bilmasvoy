@@ -313,18 +313,29 @@ export function playJugs(el, ctx, levelId) {
     render();
   }
 
-  function hint() {
-    if (busy) return;
+  // Maslahat: 1-bosqich — g'oya, 2-bosqich — keyingi quyish qaysi ko'zadan boshlanishi.
+  function hint(stage) {
+    if (busy) return false;
     const path = solve(level, amounts);
-    if (!path) return ctx.toast("Bu holatdan yechim yo'q — orqaga qayting yoki qaytadan boshlang");
-    ui.hintUsed();
+    if (!path) return void ctx.toast("Bu holatdan yechim yo'q — orqaga qayting yoki qaytadan boshlang");
     sel = null;
     render();
     const [f, t] = path[0];
-    (f === 'ariq' ? ariqBtn : conts[f]).classList.add('glow');
-    (t === 'ariq' ? ariqBtn : conts[t]).classList.add('glow');
-    ui.tip(`Maslahat: ${describe(path[0])}. Tugashiga yana ${path.length} ta quyish.`);
+    if (stage === 1) {
+      const idea =
+        t === 'ariq'
+          ? "ba'zan suvni ariqqa to'kib yuborish ham kerak bo'ladi."
+          : f === 'ariq'
+            ? "ko'zani ariqdan to'la to'ldirish — eng aniq o'lchov."
+            : "bir ko'zadan ikkinchisiga quyganda, u to'lguncha quyiladi — qolgan qoldiq kerakli miqdorni beradi.";
+      ui.tip(`Maslahat: ${idea} Bu holatdan yechimgacha kamida ${path.length} ta quyish.`);
+    } else {
+      (f === 'ariq' ? ariqBtn : conts[f]).classList.add('glow');
+      ui.tip(f === 'ariq' ? 'Maslahat: keyingi quyish ariqdan boshlanadi. Qaysi ko\'zaga — o\'zingiz toping.' : `Maslahat: keyingi quyish ${from(jugs[f])} boshlanadi. Qayerga — o'zingiz toping.`);
+    }
+    return true;
   }
+
 
   conts.forEach((c, i) => (c.onclick = () => select(i)));
   if (ariqBtn) ariqBtn.onclick = () => select('ariq');

@@ -110,6 +110,10 @@ const TZ = 5 * 3600e3; // Toshkent vaqti (UTC+5)
 const dayStart = (now) => Math.floor((now + TZ) / 864e5) * 864e5 - TZ;
 const escHtml = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
+const hintsOf = (log) => (Number.isInteger(log?.hints) ? Math.min(Math.max(log.hints, 0), 50) : 0);
+const hintLine = (name, h) =>
+  h.all ? `${name}: ${h.free} / ${h.all} maslahatsiz (<b>${Math.round((100 * h.free) / h.all)}%</b>)${h.week ? `, oxirgi 7 kunda ${Math.round((100 * h.weekFree) / h.week)}%` : ''}` : `${name}: hali ma'lumot yo'q`;
+
 export async function statsText(db, now) {
   const today = dayStart(now);
   const st = await db.stats({ today, week: today - 6 * 864e5, day: new Date(now + TZ).toISOString().slice(0, 10) });
@@ -127,6 +131,8 @@ export async function statsText(db, now) {
     `Jami tasdiqlangan ishlar: ${st.doneAll}\n` +
     `Rad etilgan (aldash yoki xato): ${st.rejectedAll}\n` +
     `Bugungi kun ishini yechganlar: ${st.dailyToday}\n\n` +
+    `💡 <b>Maslahatsiz yechilganlar</b>\n` +
+    `${hintLine('Izquvar ishlari', st.hints.iq)}\n${hintLine("Ipak yo'li jumboqlari", st.hints.kv)}\n\n` +
     `🏆 <b>Reyting (top 5)</b>\n${top}\n\n` +
     `<i>Eslatma: o'yinchilar progressi ularning telefonida saqlanadi. Tarmog'i serverga ulanmagan o'yinchilarning o'yini bu yerda ko'rinmaydi; botni menyu tugmasi orqali ochganlar ham «bot» qatorida hisoblanmaydi.</i>`
   );
@@ -290,6 +296,7 @@ export async function api(request, env, deps = {}) {
       const xp = prev ? 0 : v.xp;
       if (!prev || v.stars > prev.stars) await db.putSolved(user.id, run.key, v.stars);
       await db.closeRun(run.id, { status: 'done', stars: v.stars, xp, ms: elapsed });
+      await db.logHints(run.id, 'kv', hintsOf(body.log), now);
       const score = await db.addScore(user.id, xp, now);
       return json({ ok: true, xp, stars: v.stars, score: publicScore(score) });
     }
@@ -310,6 +317,7 @@ export async function api(request, env, deps = {}) {
     if (kind === 'random' && (await db.countRandom(user.id, now - 864e5)) >= LIMITS.randomPerDay) xp = 0;
     if (kind === 'daily') await db.putDaily({ day: run.key.slice(6), user_id: user.id, stars, ms: elapsed, at: now });
     await db.closeRun(run.id, { status: 'done', stars, xp, ms: elapsed });
+    await db.logHints(run.id, 'iq', hintsOf(body.log), now);
     const score = await db.addScore(user.id, xp, now);
     return json({ ok: true, xp, stars, score: publicScore(score) });
   }
@@ -419,9 +427,23 @@ function d1Store(DB) {
         doneAll: await n("SELECT COUNT(*) AS n FROM runs WHERE status = 'done'"),
         rejectedAll: await n("SELECT COUNT(*) AS n FROM runs WHERE status = 'rejected'"),
         dailyToday: await n('SELECT COUNT(*) AS n FROM vdaily WHERE day = ?', day),
+        hints: Object.fromEntries(
+          await Promise.all(
+            ['iq', 'kv'].map(async (g) => [
+              g,
+              {
+                all: await n('SELECT COUNT(*) AS n FROM hint_log WHERE game = ?', g),
+                free: await n('SELECT COUNT(*) AS n FROM hint_log WHERE game = ? AND hints = 0', g),
+                week: await n('SELECT COUNT(*) AS n FROM hint_log WHERE game = ? AND at >= ?', g, week),
+                weekFree: await n('SELECT COUNT(*) AS n FROM hint_log WHERE game = ? AND at >= ? AND hints = 0', g, week),
+              },
+            ]),
+          ),
+        ),
         top: top.map((x) => ({ xp: x.xp, nick: x.nick || defaultNick(x.user_id) })),
       };
     },
+    logHints: (runId, game, hints, at) => run('INSERT OR IGNORE INTO hint_log (run_id, game, hints, at) VALUES (?, ?, ?, ?)', runId, game, hints, at),
     putDaily: (d) => run('INSERT OR IGNORE INTO vdaily (day, user_id, stars, ms, at) VALUES (?, ?, ?, ?, ?)', d.day, d.user_id, d.stars, d.ms, d.at),
     async topAll(me) {
       const { results } = await DB.prepare(

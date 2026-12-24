@@ -45,6 +45,9 @@ export const fx = {
  *      sceneHtml, ratio (balandlik/kenglik), k (qahramon o'lchami), action: { label, run }, solution() → [matnlar] }
  * Qaytaradi: { el, scene, tip(text), step(), steps(), over(bool), fail(info, onUndo, onRestart), win(), restartClock(), hintUsed() }
  */
+/** Ipak yo'li maslahatlari: darajada 2 ta; 1-si ochilgandan 3 daqiqa, 2-si undan keyin yana 5 daqiqa o'tgach. */
+export const HINT = { max: 2, wait: [180, 300], cost: [10, 20] };
+
 export function shell(el, ctx, o) {
   const { level, best } = o;
   const unit = o.unit || 'harakat';
@@ -53,6 +56,8 @@ export function shell(el, ctx, o) {
   let sawSolution = false;
   let startedAt = Date.now();
   let isOver = false;
+  const openedAt = Date.now(); // maslahat soati «Qaytadan» bosilganda qayta boshlanmaydi
+  let lastHintAt = 0;
 
   el.classList.add('kv');
   el.innerHTML = `
@@ -66,7 +71,7 @@ export function shell(el, ctx, o) {
         ${o.notes.map((n) => `<li>${ctx.esc(n)}</li>`).join('')}
         ${o.rules.map((r) => `<li class="rule">${ctx.esc(r.short)}</li>`).join('')}
       </ul>
-      <div class="kv-rules-links"><button class="kv-link" data-brief>Shart</button><button class="kv-link" data-solution>O'qituvchi uchun: yechim</button></div>
+      <div class="kv-rules-links"><button class="kv-link" data-brief>Shart</button>${ctx.teacher?.() ? '<button class="kv-link" data-solution>Sinov: yechim</button>' : ''}</div>
     </div>
     <div class="kv-scene ${o.sceneClass || ''}" data-scene style="--k:${o.k || 1};--ratio:${o.ratio}">
       ${o.sceneHtml}
@@ -99,10 +104,6 @@ export function shell(el, ctx, o) {
     },
     steps: () => steps,
     over: (v) => (v === undefined ? isOver : (isOver = v)),
-    hintUsed() {
-      hints += 1;
-      ctx.sfx('clue');
-    },
     restartClock() {
       steps = 0;
       isOver = false;
@@ -187,6 +188,7 @@ export function shell(el, ctx, o) {
           ${o.rules.map((r) => `<li class="rule">${ctx.esc(r.text)}</li>`).join('')}
         </ul>
         <p class="kv-muted">${ctx.esc(o.howto)} Eng qisqa yechim: ${best} ${unit}.</p>
+        <p class="kv-muted">Maslahat: darajada ko'pi bilan ${HINT.max} ta, birinchisi ${HINT.wait[0] / 60} daqiqadan keyin ochiladi va tanga turadi. Butun o'yinda kuniga ${ctx.hintBank?.limit ?? 3} ta. Maslahat olsangiz, 3 yulduz bo'lmaydi.</p>
         <button class="kv-btn main wide" data-ok>Boshlash</button>
       </div>`,
       (sh) =>
@@ -212,9 +214,43 @@ export function shell(el, ctx, o) {
   }
 
   el.querySelector('[data-brief]').onclick = brief;
-  el.querySelector('[data-solution]').onclick = showSolution;
+  el.querySelector('[data-solution]')?.addEventListener('click', showSolution);
   if (o.action) el.querySelector('[data-go]').onclick = () => !isOver && o.action.run();
-  el.querySelector('[data-hint]').onclick = () => !isOver && o.hint();
+  // Maslahat: vaqt o'tib ochiladi, tanga turadi, kunlik chegara butun o'yin uchun umumiy.
+  const hintBtn = el.querySelector('[data-hint]');
+  function hintWait() {
+    const from = hints ? lastHintAt : openedAt;
+    return Math.max(0, Math.ceil((from + HINT.wait[Math.min(hints, HINT.wait.length - 1)] * 1000 - Date.now()) / 1000));
+  }
+  function hintState() {
+    if (hints >= HINT.max) return { label: 'Maslahat qolmadi', why: `Bu darajada ${HINT.max} ta maslahat ishlatildi — qolganini o'zingiz toping!` };
+    if (ctx.hintBank && ctx.hintBank.left() <= 0) return { label: 'Maslahat: ertaga', why: `Bugungi ${ctx.hintBank.limit} ta maslahat tugadi. Ertaga yana beriladi.` };
+    const w = hintWait();
+    if (w > 0) {
+      const t = `${Math.floor(w / 60)}:${String(w % 60).padStart(2, '0')}`;
+      return { label: `Maslahat · ${t}`, why: `Avval o'zingiz o'ylab ko'ring — maslahat ${t} dan keyin ochiladi.` };
+    }
+    return { ready: true, label: `Maslahat · ${HINT.cost[hints]} tanga` };
+  }
+  function paintHint() {
+    const h = hintState();
+    if (hintBtn.textContent !== h.label) hintBtn.textContent = h.label;
+    hintBtn.classList.toggle('locked', !h.ready);
+  }
+  hintBtn.onclick = () => {
+    if (isOver) return;
+    const h = hintState();
+    if (!h.ready) return ctx.toast(h.why);
+    const cost = HINT.cost[hints];
+    if (ctx.hintBank && !ctx.hintBank.canPay(cost)) return ctx.toast(`Maslahat uchun ${cost} tanga kerak`);
+    if (!o.hint(hints + 1)) return;
+    ctx.hintBank?.take(cost);
+    hints += 1;
+    lastHintAt = Date.now();
+    ctx.sfx('clue');
+    paintHint();
+  };
+  paintHint();
   el.querySelector('[data-reset]').onclick = () => (ctx.haptic(), o.reset());
 
   // Sahna ekranga to'liq sig'sin: tugmalar va qahramonlar bir qarashda ko'rinadi.
@@ -235,6 +271,7 @@ export function shell(el, ctx, o) {
 
   const timer = setInterval(() => {
     if (!el.isConnected) return clearInterval(timer);
+    paintHint();
     if (isOver) return;
     const sec = Math.round((Date.now() - startedAt) / 1000);
     el.querySelector('[data-time]').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;

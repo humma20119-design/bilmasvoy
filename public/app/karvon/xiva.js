@@ -280,25 +280,32 @@ export function playCarts(el, ctx, levelId) {
     draw();
   }
 
-  function hint() {
-    if (busy) return;
+  // Maslahat: 1-bosqich — g'oya, 2-bosqich — keyingi qaysi arava suriladi (yo'nalishi aytilmaydi).
+  function hint(stage) {
+    if (busy) return false;
     const path = solve(map, st);
-    if (!path) return ctx.toast("Bu holatdan yechim yo'q — «Bekor qilish» yoki «Qaytadan»");
-    ui.hintUsed();
-    // Keyingi surishgacha bo'lgan yo'lni ko'rsatamiz
-    const shown = [];
+    if (!path) return void ctx.toast("Bu holatdan yechim yo'q — «Bekor qilish» yoki «Qaytadan»");
     let s0 = st;
+    let push = null;
     for (const d of path) {
       const r = step(map, s0, d);
-      shown.push(d);
       s0 = r.state;
-      if (r.pushed) break;
+      if (r.pushed) {
+        push = r;
+        break;
+      }
     }
-    const last = shown[shown.length - 1];
-    player.classList.add('glow');
-    setTimeout(() => player.classList.remove('glow'), 2400);
-    ui.tip(`Maslahat: ${shown.length > 1 ? `${shown.length - 1} qadam yurib, ` : ''}aravani ${DIR_UZ[last]} suring. Tugashiga yana ${path.length} qadam.`);
+    if (stage === 1 || !push) {
+      ui.tip(`Maslahat: aravani burchakka yoki devor yoniga tiqib qo'ymang — u yerdan qaytarib bo'lmaydi. Ba'zan avval boshqa aravaga yo'l ochish kerak. Yechimgacha kamida ${path.length} qadam.`);
+    } else {
+      const c = carts.find((x) => x.at === push.from);
+      c?.node.classList.add('glow');
+      setTimeout(() => c?.node.classList.remove('glow'), 3000);
+      ui.tip("Maslahat: keyingi surish yaltirab turgan aravaga tegishli. Qaysi tomonga — o'zingiz toping.");
+    }
+    return true;
   }
+
 
   // Boshqarish: tugmalar, klaviatura, surish (swipe), katakni bosish
   el.querySelectorAll('[data-dir]').forEach((b) => (b.onclick = () => (ctx.haptic(), move(b.dataset.dir))));

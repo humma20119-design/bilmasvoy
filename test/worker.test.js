@@ -338,6 +338,12 @@ test("Ipak yo'li: 35 ta jumboqning hammasi halol yechim bilan serverdan o'tadi v
     }
   assert.equal(db.scores.get(7).xp, xp);
   assert.equal(db.scores.get(7).cases, 35);
+  // Maslahat statistikasi: bittasini maslahat bilan yechamiz
+  const db3 = memDb();
+  await playKv(db3, 3, 's1', { ...honestKarvon('s1'), steps: 7, hints: 0 });
+  await playKv(db3, 3, 's2', { ...honestKarvon('s2'), steps: 11, hints: 2 });
+  const { statsText } = await import('../src/worker.js');
+  assert.match(await statsText(db3, NOW2), /Ipak yo'li jumboqlari: 1 \/ 2 maslahatsiz \(<b>50%<\/b>\)/);
 });
 
 test("Ipak yo'li: aldash rad etiladi", async () => {
