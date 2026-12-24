@@ -151,7 +151,7 @@ jobs:
             curl -sS "$api/setWebhook" \
               --data-urlencode "url=${URL}/webhook" \
               --data-urlencode "secret_token=${secret}" \
-              --data-urlencode 'allowed_updates=["message","callback_query"]' > webhook.json
+              --data-urlencode 'allowed_updates=["message","callback_query","inline_query"]' > webhook.json
             if jq -e '.ok == true' webhook.json > /dev/null; then break; fi
             echo "Urinish $i: $(jq -r '.description' webhook.json) — 30 soniyadan keyin qayta urinaman"
             sleep 30
@@ -163,6 +163,12 @@ jobs:
               {"command": "yordam", "description": "Qanday o\u02bbynaladi"}
             ]}' | jq -e '.ok == true'
           curl -sS "$api/setMyName" --data-urlencode "name=Izquvar" | jq -r '.description // "nom: ok"' || true
+          # «Do'stlarga ko'rsatish» inline rejim bilan ishlaydi — u faqat @BotFather'da (/setinline) yoqiladi
+          if curl -sS "$api/getMe" | jq -e '.result.supports_inline_queries == true' > /dev/null; then
+            echo "inline rejim: yoqilgan"
+          else
+            echo "::warning::Inline rejim yoqilmagan: @BotFather → /setinline → botni tanlang → masalan «detektiv». Busiz «Do'stlarga ko'rsatish» kartani yubora olmaydi."
+          fi
           curl -sS --retry 3 --retry-all-errors "$api/setMyShortDescription" --data-urlencode "short_description=Izquvar — detektivlik agentligi. Jumboqlarni yeching, dalil to'plang, aybdorni toping 🕵️ (SVU)" | jq -e '.ok == true' || echo "::warning::Qisqa tavsif yangilanmadi (keyingi deployda qayta)"
           curl -sS --retry 3 --retry-all-errors "$api/setMyDescription" --data-urlencode "description=🕵️ Izquvar — mantiqiy detektiv o'yini. Shifrlangan xatlar, guvohlar, alibi jadvali, voqea joyi va izdan borish. Har kuni yangi kun ishi! (SVU)" | jq -e '.ok == true' || echo "::warning::Tavsif yangilanmadi (keyingi deployda qayta)"
           echo "✅ Izquvar boti ishga tushdi: $URL"

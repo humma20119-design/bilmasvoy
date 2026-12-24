@@ -8,7 +8,7 @@ import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
 import { sfx, setSound } from './audio.js';
 import { APIS } from './config.js';
 import { karvon } from '../karvon/karvon.js';
-import { avatarHtml, headHtml, outfitImg, petImg, gadImg, cardPng } from './avatar.js';
+import { avatarHtml, headHtml, outfitImg, petImg, gadImg } from './avatar.js';
 import { BASES, OUTFITS, PETS, GADGETS, ITEM, RARE, DEFAULT_LOOK, rareOk, cleanLook, starter } from './wardrobe-data.js';
 
 const tg = window.Telegram?.WebApp;
@@ -1664,28 +1664,23 @@ function pickItem(it, kind) {
   );
 }
 
-/** Detektiv kartasini rasm qilib do'stlarga yuborish. */
-async function showOff() {
+/**
+ * Detektiv kartasini do'stlarga yuborish: Telegram'ning inline rejimi orqali (suhbat tanlanadi, karta bot nomidan
+ * chiqadi). So'rovni Telegram o'zi serverga yetkazadi — telefon reyting serveriga ulana olmasa ham ishlaydi.
+ */
+function showOff() {
   haptic();
   if (!tg?.initData) return toast('Faqat Telegram ichida ishlaydi');
-  const totals = Object.values(S.cases).reduce((t, c) => ({ n: t.n + 1, st: t.st + (c.stars || 0) }), { n: 0, st: 0 });
-  let png;
+  const l = myLook();
+  const q = ['detektiv', l.outfit, l.gadget !== 'gad-none' ? l.gadget : '', l.pet !== 'pet-none' ? l.pet : '', `r${rankOf(S.xp).index}`].filter(Boolean).join(' ');
+  pushNick(); // laqab va kiyim serverga yetib borsin (yetmasa ham karta chiqadi)
   try {
-    png = await cardPng(myLook(), { nick: S.nick || 'Detektiv', rank: rankOf(S.xp).name, stars: totals.st, cases: totals.n });
+    if (tg.switchInlineQuery && (!tg.isVersionAtLeast || tg.isVersionAtLeast('6.7'))) return tg.switchInlineQuery(q, ['users', 'groups', 'channels']);
+    if (tg.switchInlineQuery) return tg.switchInlineQuery(q);
   } catch {
-    return toast("Rasm tayyorlanmadi — qayta urinib ko'ring");
+    /* inline rejim yoqilmagan — pastda oddiy havola */
   }
-  toast('Rasm tayyorlanmoqda…');
-  const res = await callApi('/api/share', { png }, 30000);
-  if (res.error) return toast(res.error === 'net' ? "Reyting serveriga ulanib bo'lmadi — birozdan keyin urinib ko'ring" : res.error);
-  if (res.prepared && tg.shareMessage && (!tg.isVersionAtLeast || tg.isVersionAtLeast('8.0'))) {
-    try {
-      return tg.shareMessage(res.prepared);
-    } catch {
-      /* eski Telegram — pastda */
-    }
-  }
-  toast("Rasm bot bilan chatingizga yuborildi — uni do'stlaringizga ulashing");
+  share(`🕵️ Men Izquvar'da «${rankOf(S.xp).name}»man! Meni quvib o'ta olasanmi?`);
 }
 
 /** Telegram'dagi ism, reyting laqabi qoidalariga moslab (emoji va belgilarsiz, 20 harfgacha). */

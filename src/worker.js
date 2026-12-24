@@ -5,8 +5,8 @@
 
 import { keyKind, serverRank, caseFor, verifyLog, scoreOf, LIMITS } from './ranked.js';
 import { verifyKarvon } from './karvon-verify.js';
-import { cleanLook } from '../public/app/js/wardrobe-data.js';
-import { rankOf } from '../public/app/js/content.js';
+import { cleanLook, ITEM, OUTFITS, PETS, GADGETS } from '../public/app/js/wardrobe-data.js';
+import { rankOf, RANKS } from '../public/app/js/content.js';
 
 export default {
   async fetch(request, env) {
@@ -50,11 +50,63 @@ const HELP =
   "4. Dalillarga mos kelmaganlarni chiqaring va aybdorni ko'rsating.\n\n" +
   'Natijalaringiz Telegram bulutida saqlanadi. (SVU)';
 
+/**
+ * «Do'stlarga ko'rsatish»: o'yin Telegram'ning inline rejimini ochadi (@bot detektiv <obraz> <uskuna> <hamroh> r<unvon>).
+ * Telegram so'rovni to'g'ridan-to'g'ri serverga yuboradi — o'yinchining tarmog'i serverga ulana olmasa ham ishlaydi.
+ * Rasm — GitHub Pages'dagi tayyor karta (img/card/<obraz>.jpg); laqab va unvon — xabar matnida.
+ */
+async function answerCard(q, env, deps, tg, appUrl) {
+  const db = deps.store || (env.DB ? d1Store(env.DB) : null);
+  if (!appUrl) return tg('answerInlineQuery', { inline_query_id: q.id, results: [], cache_time: 0, is_personal: true }).catch(() => {});
+  const words = String(q.query || '').toLowerCase().split(/\s+/);
+  const pick = (list) => words.find((w) => list.some((i) => i.id === w));
+  const clientRank = Number((words.find((w) => /^r\d$/.test(w)) || 'r0').slice(1));
+  let stored = null;
+  let sc = null;
+  let done = { iq: 0, kv: 0 };
+  let nick = defaultNick(q.from.id);
+  if (db) {
+    try {
+      stored = (await db.getLooks([q.from.id])).get(q.from.id) || null;
+      sc = await db.getScore(q.from.id);
+      done = await db.countSolved(q.from.id);
+      nick = (await db.getPlayer(q.from.id))?.nick || nick;
+    } catch {
+      /* baza javob bermasa ham karta chiqadi */
+    }
+  }
+  const outfit = pick(OUTFITS);
+  const wanted = outfit ? { base: ITEM[outfit].base, outfit, gadget: pick(GADGETS), pet: pick(PETS) } : stored;
+  const look = cleanLook(wanted, { iq: done.iq, karvon: done.kv, xp: sc?.xp || 0 });
+  // Server ko'rgan tajriba bo'lsa — o'sha; natijalar hali serverga yetmagan bo'lsa — telefon aytgan unvon
+  const rank = (sc?.xp ? rankOf(sc.xp) : RANKS[Math.min(clientRank, RANKS.length - 1)]).name;
+  const bot = await botName(env, deps);
+  const site = appUrl.split('?')[0].replace(/\/?$/, '/');
+  const photo = `${site}img/card/${look.outfit}.jpg`;
+  const extra = [look.gadget !== 'gad-none' ? `Uskuna: ${ITEM[look.gadget].name}` : '', look.pet !== 'pet-none' ? `Hamroh: ${ITEM[look.pet].name}` : ''].filter(Boolean);
+  const caption = `🕵️ ${nick} — «${rank}», Izquvar detektivlik agentligi.\nObraz: ${ITEM[look.outfit].name}${extra.length ? ` · ${extra.join(' · ')}` : ''}\nMeni quvib o'ta olasanmi?${bot ? ` 👉 t.me/${bot}` : ''}`;
+  const result = {
+    type: 'photo',
+    id: `c${look.outfit}`.slice(0, 60),
+    photo_url: photo,
+    thumbnail_url: photo,
+    photo_width: 800,
+    photo_height: 800,
+    title: 'Mening detektivim',
+    description: ITEM[look.outfit].name,
+    caption,
+    ...(bot ? { reply_markup: { inline_keyboard: [[{ text: "🔍 Izquvar'ni o'ynash", url: `https://t.me/${bot}` }]] } } : {}),
+  };
+  return tg('answerInlineQuery', { inline_query_id: q.id, results: [result], cache_time: 0, is_personal: true });
+}
+
 export async function processUpdate(update, env, deps = {}) {
   const tg = deps.telegram || telegram(env.TELEGRAM_BOT_TOKEN);
   const appUrl = deps.appUrl || null;
   const button = appUrl ? { reply_markup: { inline_keyboard: [[{ text: '🔍 Agentlikka kirish', web_app: { url: appUrl } }]] } } : {};
   const offline = "\n\n⏳ O'yin sahifasi hozir yangilanmoqda — birozdan keyin /start yuboring.";
+
+  if (update.inline_query) return answerCard(update.inline_query, env, deps, tg, appUrl);
 
   if (update.callback_query) {
     // Eski xabarlardagi tugmalar (oldingi versiyadan qolgan) — yangi o'yinga yo'naltiramiz.

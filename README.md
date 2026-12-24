@@ -125,3 +125,8 @@ Realistik qahramon: AI generatorda yaratilgan rasmlar (o'g'il va qiz bola, 9 tad
 ko'rinishni `solved` va `scores` jadvallariga qarab tozalaydi (`looks` jadvali). Reytingda har bir o'yinchining yuzi
 ko'rinadi. «Do'stlarga ko'rsatish»: telefon kartani canvas'da chizadi, `/api/share` uni bot orqali yuboradi va
 `savePreparedInlineMessage` bilan ulashishga tayyorlaydi (`Telegram.WebApp.shareMessage`).
+
+**Do'stlarga ko'rsatish (v2.7.0).** Telegram inline rejimi orqali: o'yin `@bot detektiv <obraz> <uskuna> <hamroh> r<unvon>`
+so'rovini ochadi, o'yinchi suhbatni tanlaydi, bot (`answerInlineQuery`) GitHub Pages'dagi tayyor kartani
+(`img/card/<obraz>.jpg`, `tools/cards.py` yaratadi) laqab va unvon bilan qaytaradi. Telefon serverga ulanmaydi.
+Inline rejim @BotFather'da `/setinline` bilan yoqilishi kerak. Yangi obraz qo'shilganda `python3 -I tools/cards.py`.

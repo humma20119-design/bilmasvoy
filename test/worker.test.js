@@ -424,3 +424,21 @@ test('karta: PNG bot orqali yuboriladi va ulashishga tayyorlanadi', async () => 
   assert.equal((await call('/api/share', { initData: signed(42), png }, db, NOW2 + 5000, deps)).error !== undefined, true);
   assert.equal((await call('/api/share', { initData: signed(43), png: Buffer.from('hello').toString('base64') }, db, NOW2, deps)).error !== undefined, true);
 });
+
+test("karta: inline so'rovga bot GitHub Pages'dagi kartani laqab va unvon bilan qaytaradi", async () => {
+  const db = memDb();
+  const calls = [];
+  const deps = { store: db, appUrl: 'https://u.github.io/bilmasvoy/?v=abc', bot: 'izquvar_bot', telegram: async (m, b) => (calls.push([m, b]), true) };
+  await db.putNick(51, 'Humma', NOW2);
+  await processUpdate({ inline_query: { id: 'q1', from: { id: 51 }, query: 'detektiv g-vazir dron qoy r3' } }, {}, deps);
+  const [m, b] = calls.at(-1);
+  assert.equal(m, 'answerInlineQuery');
+  const res = b.results[0];
+  assert.equal(res.photo_url, 'https://u.github.io/bilmasvoy/img/card/g-vazir.jpg');
+  assert.match(res.caption, /Humma — «Inspektor»/);
+  assert.match(res.caption, /Saroy vaziri · Uskuna: Detektiv droni/);
+  assert.match(res.caption, /t\.me\/izquvar_bot/);
+  // Noyob obrazni yutuqsiz ko'rsatib bo'lmaydi
+  await processUpdate({ inline_query: { id: 'q2', from: { id: 52 }, query: 'detektiv b-karvon' } }, {}, deps);
+  assert.notEqual(calls.at(-1)[1].results[0].photo_url.split('/').pop(), 'b-karvon.jpg');
+});
