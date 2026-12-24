@@ -8,8 +8,8 @@ import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
 import { sfx, setSound } from './audio.js';
 import { APIS } from './config.js';
 import { karvon } from '../karvon/karvon.js';
-import { avatarHtml, headHtml, outfitImg, petImg, cardPng } from './avatar.js';
-import { BASES, OUTFITS, PETS, ITEM, RARE, DEFAULT_LOOK, rareOk, cleanLook, starter } from './wardrobe-data.js';
+import { avatarHtml, headHtml, outfitImg, petImg, gadImg, cardPng } from './avatar.js';
+import { BASES, OUTFITS, PETS, GADGETS, ITEM, RARE, DEFAULT_LOOK, rareOk, cleanLook, starter } from './wardrobe-data.js';
 
 const tg = window.Telegram?.WebApp;
 const $ = (id) => document.getElementById(id);
@@ -1574,9 +1574,11 @@ function wardrobeScreen(el) {
   const tab = ui.tab || look.base;
   const r = rankOf(S.xp);
   const isPet = tab === 'pet';
-  const items = isPet ? PETS.filter((p) => p.ready) : OUTFITS.filter((o) => o.base === tab && o.ready);
-  const soon = isPet ? PETS.filter((p) => !p.ready).length : OUTFITS.filter((o) => o.base === tab && !o.ready).length;
-  const tabs = [...BASES.filter((b) => OUTFITS.some((o) => o.base === b.id && o.ready)), { id: 'pet', name: 'Hamroh' }];
+  const isGad = tab === 'gadget';
+  const side = isPet || isGad; // obraz emas — yonida turadigan narsa
+  const items = isPet ? PETS.filter((p) => p.ready) : isGad ? GADGETS.filter((g) => g.ready) : OUTFITS.filter((o) => o.base === tab && o.ready);
+  const soon = isPet ? PETS.filter((p) => !p.ready).length : isGad ? 0 : OUTFITS.filter((o) => o.base === tab && !o.ready).length;
+  const tabs = [...BASES.filter((b) => OUTFITS.some((o) => o.base === b.id && o.ready)), { id: 'gadget', name: 'Uskuna' }, { id: 'pet', name: 'Hamroh' }];
   el.innerHTML = `
     ${topbar('Agentlik', 'Detektivim')}
     <section class="wardrobe">
@@ -1589,10 +1591,10 @@ function wardrobeScreen(el) {
       <div class="items">
         ${items
           .map((it) => {
-            const on = isPet ? look.pet === it.id : look.outfit === it.id;
+            const on = isPet ? look.pet === it.id : isGad ? look.gadget === it.id : look.outfit === it.id;
             const mine = hasItem(it);
-            const tag = on ? '<span class="tag on">Kiyilgan</span>' : mine ? `<span class="tag">${isPet ? 'Tanlash' : 'Kiyish'}</span>` : it.rare ? `<span class="tag lock">🔒 ${rareShort(it.rare)}</span>` : `<span class="tag price"><i></i>${it.price}</span>`;
-            const pv = isPet ? (it.id === 'pet-none' ? '<span class="pv-none">—</span>' : petImg(it.id)) : outfitImg(it.id);
+            const tag = on ? `<span class="tag on">${side ? 'Tanlangan' : 'Kiyilgan'}</span>` : mine ? `<span class="tag">${side ? 'Tanlash' : 'Kiyish'}</span>` : it.rare ? `<span class="tag lock">🔒 ${rareShort(it.rare)}</span>` : `<span class="tag price"><i></i>${it.price}</span>`;
+            const pv = isPet ? (it.id === 'pet-none' ? '<span class="pv-none">—</span>' : petImg(it.id)) : isGad ? (it.id === 'gad-none' ? '<span class="pv-none">—</span>' : gadImg(it.id)) : outfitImg(it.id);
             return `<button class="item${on ? ' on' : ''}${!mine && it.rare ? ' locked' : ''}${it.rare ? ' rare' : ''}" data-item="${it.id}">
               <span class="pv">${pv}</span><b>${esc(it.name)}</b>${tag}</button>`;
           })
@@ -1600,7 +1602,7 @@ function wardrobeScreen(el) {
       </div>
       ${soon ? `<p class="wd-note">Yana ${soon} ta ${isPet ? 'hamroh' : 'obraz'} tez orada qo'shiladi.</p>` : ''}
       ${
-        isPet
+        side
           ? ''
           : `<div class="rare-goals"><b>🏅 Noyob obrazlar</b> sotilmaydi — shartni bajarsangiz o'zi ochiladi:
         <ul>${Object.entries(RARE)
@@ -1613,14 +1615,14 @@ function wardrobeScreen(el) {
       <p class="wd-note">Tangalarni ishlar va jumboqlarni yechib yig'asiz.</p>
     </section>`;
   el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => (haptic('soft'), (ui = { screen: 'wardrobe', tab: b.dataset.tab }), render())));
-  el.querySelectorAll('[data-item]').forEach((b) => (b.onclick = () => pickItem(ITEM[b.dataset.item], isPet)));
+  el.querySelectorAll('[data-item]').forEach((b) => (b.onclick = () => pickItem(ITEM[b.dataset.item], isPet ? 'pet' : isGad ? 'gadget' : 'outfit')));
   el.querySelector('[data-show]').onclick = showOff;
 }
 
-function pickItem(it, isPet) {
+function pickItem(it, kind) {
   const look = myLook();
-  const next = isPet ? { ...look, pet: it.id } : { ...look, base: it.base, outfit: it.id };
-  if ((isPet ? look.pet : look.outfit) === it.id) return;
+  const next = kind === 'outfit' ? { ...look, base: it.base, outfit: it.id } : { ...look, [kind]: it.id };
+  if (look[kind] === it.id) return;
   if (hasItem(it)) {
     haptic('soft');
     sfx('page');

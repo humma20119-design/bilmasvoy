@@ -536,3 +536,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rare-goals li span { grid-column: 1 / -1; }
 .rare-goals li i { height: 7px; border-radius: 5px; background: linear-gradient(90deg, #D9A441 var(--p), #2E4352 var(--p)); }
 .rare-goals li small { font-weight: 800; color: #F2C96B; }
+.av.with-gad .av-fig { left: 58%; }
+.av.with-gad.with-pet .av-fig { left: 50%; }
+.av-gad { position: absolute; left: 1%; bottom: 0; height: 42%; }
+.av.with-gad.with-pet .av-gad { height: 36%; }
+.av.with-gad.with-pet .av-pet { height: 34%; }

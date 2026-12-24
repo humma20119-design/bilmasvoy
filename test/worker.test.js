@@ -384,16 +384,17 @@ test("obraz: tayyor obrazlar saqlanadi, noyobi faqat server ko'rgan yutuq bilan;
   Object.values(WITEM).forEach((i) => (i.ready = true));
   try {
     let r = await call('/api/sync', { initData: signed(41), look: { base: 'girl', outfit: 'g-karvon', pet: 'mushuk', x: 1 } }, db);
-    assert.deepEqual(r.look, { base: 'girl', outfit: 'g-oddiy', pet: 'mushuk' }); // noyob obraz hali yopiq
+    assert.deepEqual(r.look, { base: 'girl', outfit: 'g-oddiy', pet: 'mushuk', gadget: 'gad-none' }); // noyob obraz hali yopiq
     r = await call('/api/sync', { initData: signed(41), look: { base: 'girl', outfit: 'b-plashch', pet: 'yoq' } }, db);
-    assert.deepEqual(r.look, { base: 'girl', outfit: 'g-oddiy', pet: 'pet-none' }); // boshqa qahramonning obrazi, noma'lum hamroh
+    assert.deepEqual(r.look, { base: 'girl', outfit: 'g-oddiy', pet: 'pet-none', gadget: 'gad-none' }); // boshqa qahramonning obrazi, noma'lum hamroh
     for (const m of [KR, KJ, KC, KB, KT])
       for (const l of m.LEVELS) {
         const log = honestKarvon(l.id);
         assert.equal((await playKv(db, 41, l.id, { ...log, steps: log.moves.length, hints: 0 })).ok, true);
       }
-    r = await call('/api/sync', { initData: signed(41), look: { base: 'girl', outfit: 'g-karvon', pet: 'it' } }, db);
+    r = await call('/api/sync', { initData: signed(41), look: { base: 'girl', outfit: 'g-karvon', pet: 'it', gadget: 'dron' } }, db);
     assert.equal(r.look.outfit, 'g-karvon');
+    assert.equal(r.look.gadget, 'dron');
     const board = await call('/api/board', { initData: signed(41), kind: 'all' }, db);
     assert.equal(board.rows[0].look.outfit, 'g-karvon');
     assert.equal(board.rows[0].look.pet, 'it');
