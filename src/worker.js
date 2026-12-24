@@ -38,9 +38,12 @@ export default {
 
 const WELCOME =
   "🕵️ <b>Izquvar</b> — detektivlik agentligi.\n\n" +
-  "Eski shaharda g'alati ishlar ko'payib ketdi. Jumboqlarni yeching, dalil to'plang va aybdorni toping:\n" +
-  "✉️ shifrlangan xatlar · 🗣️ guvohlar · ▦ alibi jadvali · ⏱️ voqealar tartibi · 🔍 voqea joyi · 🗺️ izdan borish\n\n" +
-  'Har kuni yangi «kun ishi» chiqadi. Pastdagi tugmani bosing 👇';
+  "Sizni uchta sarguzasht kutmoqda:\n\n" +
+  "🔍 <b>Shahar sirlari</b> — 30 ta ish. Shifrlangan xatlar, guvohlar, alibi jadvali va izlar orqali aybdorni toping.\n\n" +
+  "🐫 <b>Ipak yo'li karvoni</b> — Samarqanddan Toshkentgacha 35 ta mantiqiy jumboq.\n\n" +
+  "🔭 <b>Ulug'bek rasadxonasi</b> — nur ko'rinmaydi! Oynalarni xayolda hisoblab joylang, nurni faqat 3 marta yoqish mumkin.\n\n" +
+  "🏆 Har kuni yangi «kun ishi», reyting va detektivingiz uchun kiyimlar.\n\n" +
+  'Boshlash uchun pastdagi tugmani bosing 👇';
 
 const HELP =
   "🕵️ <b>Qanday o'ynaladi?</b>\n\n" +

@@ -1,6 +1,6 @@
 {
   "name": "izquvar",
-  "version": "2.9.1",
+  "version": "2.9.2",
   "private": true,
   "type": "module",
   "description": "Izquvar — detektivlik agentligi: Telegram Mini App o'yini (SVU)",
