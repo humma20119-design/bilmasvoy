@@ -1434,16 +1434,28 @@ async function loadBoard(box, tab) {
     ${!res.mine && tab === 'daily' ? '<p class="mine">Bugungi kun ishini yeching — reytingga tushasiz!</p>' : ''}`;
 }
 
+/** Telegram'dagi ism, reyting laqabi qoidalariga moslab (emoji va belgilarsiz, 20 harfgacha). */
+function tgName() {
+  const u = tg?.initDataUnsafe?.user;
+  if (!u) return '';
+  const clean = (x) => (x || '').replace(/[^\p{L}\p{N} '\u02bc\u2018\u2019-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  let n = clean(`${u.first_name || ''} ${u.last_name || ''}`);
+  if (n.length > 20) n = clean(u.first_name).slice(0, 20).trim();
+  return n.length >= 2 ? n : '';
+}
+
 function nickSheet() {
   openSheet(
     `<h2>Agent laqabi</h2><p>Reytingda boshqalar shu laqabni ko'radi. Haqiqiy ismingizni yozish shart emas.</p>
      <input class="nick-input" maxlength="20" value="${esc(S.nick || '')}" aria-label="Laqab">
      <div class="feedback bad" data-fb></div>
-     <button class="big-btn dark" data-ok>Saqlash</button><button class="ghost-btn" data-close>Bekor qilish</button>`,
+     <button class="big-btn dark" data-ok>Saqlash</button>
+     ${tgName() ? `<button class="ghost-btn" data-tgname>Telegram ismimni qo'yish: <b>${esc(tgName())}</b></button>` : ''}
+     <button class="ghost-btn" data-close>Bekor qilish</button>`,
     (sh) => {
       const input = sh.querySelector('input');
       sh.querySelector('[data-close]').onclick = closeSheet;
-      sh.querySelector('[data-ok]').onclick = async () => {
+      const save = async () => {
         const res = await sync({ nick: input.value });
         if (res.error) {
           sh.querySelector('[data-fb]').textContent = res.error === 'net' ? "Internet yo'q — keyinroq urinib ko'ring." : res.error === 'telegram' ? 'Faqat Telegram ichida.' : res.error;
@@ -1452,6 +1464,13 @@ function nickSheet() {
         closeSheet();
         render();
       };
+      sh.querySelector('[data-ok]').onclick = save;
+      const tgBtn = sh.querySelector('[data-tgname]');
+      if (tgBtn)
+        tgBtn.onclick = () => {
+          input.value = tgName(); // faqat o'yinchi o'zi bosganda — reytingda hammaga ko'rinadi
+          save();
+        };
       setTimeout(() => input.focus(), 100);
     },
   );
