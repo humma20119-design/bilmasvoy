@@ -249,3 +249,39 @@ body.kv-body {
 .xv-pad svg { width: 24px; height: 24px; fill: #5A3A18; }
 @keyframes xv-roll { from { transform: rotate(0); } to { transform: rotate(180deg); } }
 @media (prefers-reduced-motion: reduce) { .xv-player, .xv-cart { transition: none; } .xv-cart.roll .xv-wheel { animation: none; } }
+
+/* ---------- Qo'qon: ko'prik va fonar ---------- */
+.kv-scene.qq { background: #0B1430; --ly: 72%; }
+.qq .kv-bank.far { top: 12%; height: 24%; }
+.qq .kv-bank.near { top: 66%; height: 33.5%; }
+.qq .kv-name { background: rgba(30, 30, 50, .85); color: #F3EAD2; }
+.qq-time { position: absolute; top: -4px; right: -6px; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; background: radial-gradient(circle at 35% 30%, #FFE7A0, #D9962E); color: #3A2006; font-weight: 800; font-size: 12px; line-height: 22px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.5); pointer-events: none; z-index: 1; }
+.qq-time small { font-size: 8px; margin-left: 1px; }
+.far .qq-time { transform: scale(.85); }
+.qq-deck { position: absolute; left: 50%; width: 46%; height: 21%; transform: translateX(-50%); display: flex; align-items: flex-end; justify-content: center; z-index: 2;
+  transition: top var(--dur, 1s) linear, transform var(--dur, 1s) linear; }
+.qq-deck.at-0 { top: 45%; }
+.qq-deck.at-1 { top: 15%; transform: translateX(-50%) scale(.78); }
+.qq-riders { display: flex; align-items: flex-end; gap: 2px; }
+.qq-riders .kv-name { display: none; }
+.qq-deck.walking .qq-riders .kv-tok { animation: qq-walk .5s ease-in-out infinite; }
+.qq-lamp { width: 26px; height: 40px; margin-right: 4px; align-self: center; filter: drop-shadow(0 0 8px #FFC14A) drop-shadow(0 0 18px rgba(255, 190, 80, .7)); }
+.qq-lamp-art { width: 100%; height: 100%; }
+.qq-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: kv-flicker .4s ease-in-out infinite alternate; }
+.qq-dark { position: absolute; left: -60%; width: 220%; height: 200%; top: calc(var(--ly) - 100%); pointer-events: none; z-index: 3;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 200, 110, .14) 0, rgba(255, 200, 110, 0) 12%, rgba(6, 8, 24, .3) 24%, rgba(6, 8, 24, .42) 40%);
+  transition: top var(--ldur, .6s) linear, opacity .8s; }
+.kv-scene.qq.out .qq-dark { background: rgba(4, 5, 16, .9); }
+.qq-oil { position: absolute; left: 50%; top: 8.5%; transform: translateX(-50%); z-index: 4; white-space: nowrap; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 10px; background: rgba(20, 20, 40, .75); color: #FFE2A0; font-size: 12px; }
+.qq-oil-bar { width: 70px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.15); overflow: hidden; }
+.qq-oil-bar i { display: block; height: 100%; width: calc(var(--oil, 1) * 100%); background: linear-gradient(90deg, #E8A33A, #FFD36A); transition: width .6s; }
+.qq-oil.low { color: #FF9A7A; }
+.qq-oil.low .qq-oil-bar i { background: linear-gradient(90deg, #C83A2A, #F07A4A); }
+.qq .kv-tip { background: rgba(30, 30, 52, .85); color: #F3EAD2; }
+.qq-twinkle { animation: kv-twinkle 2.6s ease-in-out infinite; }
+.qq-windows rect { animation: qq-glow 4s ease-in-out infinite alternate; }
+.qq-mist { animation: qq-mist 14s ease-in-out infinite alternate; }
+@keyframes qq-walk { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-3px) rotate(1.5deg); } }
+@keyframes qq-glow { from { opacity: .75; } to { opacity: 1; } }
+@keyframes qq-mist { from { transform: translateX(-20px); } to { transform: translateX(20px); } }
+@media (prefers-reduced-motion: reduce) { .qq-deck { transition: none; } .qq-dark { transition: none; } .qq-twinkle, .qq-windows rect, .qq-mist, .qq-flame, .qq-deck.walking .qq-riders .kv-tok { animation: none !important; } }

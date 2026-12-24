@@ -129,3 +129,42 @@ test('Xiva: surish qoidalari va tiqilib qolish', () => {
   const two = C.parse(['######', '#@$$.#', '#....#', '######']);
   assert.match(C.step(two, two.start, 'right').error, /Ikki aravani/);
 });
+
+import * as Q from '../public/app/karvon/bridge.js';
+
+test("Qo'qon: har bir darajaning eng tez yechimi fonar moyiga aynan teng, o'tishlar soni BEST ga teng", () => {
+  let prev = 0;
+  for (const l of Q.LEVELS) {
+    const s = Q.solve(l);
+    assert.ok(s, `${l.id}: yechim yo'q`);
+    assert.equal(s.time, l.limit, `${l.id}: moy eng tez yechimga aynan yetadi`);
+    assert.equal(s.time, Q.FASTEST[l.id]);
+    assert.equal(s.path.length, Q.BEST[l.id], l.id);
+    assert.ok(s.time >= prev || l.id === 'q5' || l.id === 'q3', `${l.id}: oldingisidan oson`);
+    prev = s.time;
+    let st = Q.initial(l);
+    for (const g of s.path) {
+      const r = Q.cross(l, st, g);
+      assert.ok(r.ok && !r.dark, `${l.id}: ${g}`);
+      st = r.state;
+    }
+    assert.ok(Q.isGoal(l, st));
+  }
+});
+
+test("Qo'qon: ko'prik qoidalari", () => {
+  const q3 = Q.LEVELS.find((l) => l.id === 'q3');
+  assert.match(Q.groupError(q3, ['a']), /yolg'iz/);
+  const q6 = Q.LEVELS.find((l) => l.id === 'q6');
+  assert.match(Q.groupError(q6, ['a', 'b']), /arazlashgan/);
+  const q7 = Q.LEVELS.find((l) => l.id === 'q7');
+  assert.match(Q.groupError(q7, ['g', 'd']), /Buvi/);
+  assert.equal(Q.groupError(q7, ['g', 'e']), null);
+  const q2 = Q.LEVELS.find((l) => l.id === 'q2');
+  assert.match(Q.groupError(q2, ['a', 'b', 'c']), /2 kishidan/);
+  // 19 daqiqalik "oddiy" yo'l — fonar o'chadi
+  let st = Q.initial(q2);
+  for (const g of [['a', 'd'], ['a'], ['a', 'c'], ['a'], ['a', 'b']]) st = Q.cross(q2, st, g).state;
+  assert.equal(st.time, 19);
+  assert.ok(st.time > q2.limit);
+});
