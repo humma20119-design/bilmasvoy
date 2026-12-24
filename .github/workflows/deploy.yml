@@ -43,7 +43,10 @@ jobs:
         with:
           node-version: '22'
       - name: Mini App yig'ish
+        env:
+          BUILD_ID: ${{ github.sha }}
         run: |
+          export BUILD_ID="${BUILD_ID::8}"
           npm install --no-audit --no-fund
           npm run build:app
       - uses: actions/configure-pages@v5
@@ -168,12 +171,19 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: |
           set -uo pipefail
-          app="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          site="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          # ?v= — har yangilanishda manzil o'zgaradi, Telegram eski sahifani keshdan ochmaydi
+          app="${site}?v=${GITHUB_SHA::8}"
           api="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
           # Pages endigina joylangan bo'lsa, manzil bir necha soniyada ochiladi.
           ok=false
           for i in 1 2 3 4 5 6; do
             if curl -fsS -m 20 "$app" | grep -q '<title>Izquvar</title>'; then ok=true; break; fi
+            sleep 10
+          done
+          # Yangi versiya Pages'da paydo bo'lguncha biroz kutamiz (bo'lmasa ham davom etamiz)
+          for i in $(seq 1 12); do
+            curl -fsS -m 20 "$app" | grep -q "v/${GITHUB_SHA::8}/js/main.js" && break
             sleep 10
           done
           if [ "$ok" = true ]; then

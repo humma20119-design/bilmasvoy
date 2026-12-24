@@ -4,3 +4,4 @@ node_modules/
 deploy.log
 webhook.json
 public/app/fonts/
+public/app/v/
