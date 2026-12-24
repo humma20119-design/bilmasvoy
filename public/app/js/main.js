@@ -122,9 +122,12 @@ async function callApi(path, body, wait = 15000) {
 async function sync(extra = {}) {
   const res = await callApi('/api/sync', extra);
   if (res.nick) {
+    const changed = res.nick !== S.nick;
     S.nick = res.nick;
     if (res.score) S.score = res.score;
     save();
+    const hq = changed && ui.screen === 'home' && document.querySelector('[data-nickhq]');
+    if (hq) hq.textContent = res.nick;
   }
   return res;
 }
@@ -417,7 +420,7 @@ function homeScreen(el) {
   el.innerHTML = `
     <div class="hq-head">
       <div class="hq-logo">${LENS}</div>
-      <div class="hq-name"><div class="t">IZQUVAR</div><div class="s">${name ? `Detektiv ${esc(name)}` : 'Detektivlik agentligi'}</div></div>
+      <div class="hq-name"><div class="t">IZQUVAR</div><button class="s nick-link" data-nickhq>${S.nick ? esc(S.nick) : name ? `Detektiv ${esc(name)}` : 'Detektivlik agentligi'}</button></div>
       <button class="icon-round" data-sound aria-label="${S.sound === false ? 'Ovozni yoqish' : "Ovozni o'chirish"}">${S.sound === false ? '🔇' : '🔊'}</button>
       ${coinsHtml()}
     </div>
@@ -497,6 +500,7 @@ function homeScreen(el) {
     <button class="reset-link" data-reset>Progressni boshidan boshlash</button>
   `;
   el.querySelector('[data-reset]').onclick = resetSheet;
+  el.querySelector('[data-nickhq]').onclick = nickSheet; // sarlavhadagi ism — reytingdagi laqab bilan bir xil
   el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openCase(b.dataset.open)));
   el.querySelector('[data-daily]').onclick = () => openCase(dailyKey);
   el.querySelector('[data-board]').onclick = () => (haptic(), go({ screen: 'board', tab: 'all' }));

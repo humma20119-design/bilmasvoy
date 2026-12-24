@@ -70,6 +70,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hq-name { flex: 1; min-width: 0; }
 .hq-name .t { font-family: var(--type); font-size: 26px; letter-spacing: .03em; line-height: 1; }
 .hq-name .s { font-size: 13px; color: #8FA1AE; margin-top: 3px; }
+.nick-link { display: block; background: none; border: 0; padding: 0; font-family: inherit; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .badge {
   margin: 6px 16px 18px; padding: 14px 16px; border-radius: 16px; background: var(--night-2);
