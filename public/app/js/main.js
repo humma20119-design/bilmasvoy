@@ -12,7 +12,9 @@ import { karvon } from '../karvon/karvon.js';
 const tg = window.Telegram?.WebApp;
 const $ = (id) => document.getElementById(id);
 const app = $('app');
-const LOCAL_KEY = 'izquvar-v1';
+// Bir telefonda bir nechta Telegram akkaunt bo'lishi mumkin: qurilmadagi nusxa har bir akkaunt uchun alohida.
+const UID = tg?.initDataUnsafe?.user?.id || null;
+const LOCAL_KEY = UID ? `izquvar-v1-${UID}` : 'izquvar-v1';
 const CHUNK = 4000;
 
 // ------------------------------------------------------------------ holat va saqlash
@@ -40,21 +42,25 @@ async function load() {
       const keys = Array.from({ length: n }, (_, i) => `iq${i}`);
       const values = await cloudCall('getItems', keys);
       try {
-        if (values) return JSON.parse(keys.map((k) => values[k] || '').join(''));
+        if (values) return mine(JSON.parse(keys.map((k) => values[k] || '').join('')));
       } catch {
         /* buzilgan — qurilmadagi nusxa */
       }
     }
   }
   try {
-    return JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+    // Eski umumiy nusxa ('izquvar-v1') kimniki ekani noma'lum — Telegram bulutida ishlayotgan akkauntga berilmaydi.
+    return mine(JSON.parse(localStorage.getItem(LOCAL_KEY) || (cloud ? 'null' : localStorage.getItem('izquvar-v1')) || 'null'));
   } catch {
     return null;
   }
 }
+/** Boshqa akkauntning progressi bo'lsa — tashlab yuboramiz. */
+const mine = (d) => (d && UID && d.uid && d.uid !== UID ? null : d);
 let saving = null;
 let again = false;
 function save() {
+  if (UID) S.uid = UID;
   const json = JSON.stringify(S);
   try {
     localStorage.setItem(LOCAL_KEY, json);
@@ -488,7 +494,9 @@ function homeScreen(el) {
     }).join('')}
     ${kvSections()}
     <div class="soon"><b>👥 Guruh bo'lib o'ynash — tez orada.</b> Do'stlar bilan bitta ishni bo'lishib yechasiz: har kim faqat o'z dalillarini ko'radi.</div>
+    <button class="reset-link" data-reset>Progressni boshidan boshlash</button>
   `;
+  el.querySelector('[data-reset]').onclick = resetSheet;
   el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openCase(b.dataset.open)));
   el.querySelector('[data-daily]').onclick = () => openCase(dailyKey);
   el.querySelector('[data-board]').onclick = () => (haptic(), go({ screen: 'board', tab: 'all' }));
@@ -1487,6 +1495,28 @@ function tgName() {
   let n = clean(`${u.first_name || ''} ${u.last_name || ''}`);
   if (n.length > 20) n = clean(u.first_name).slice(0, 20).trim();
   return n.length >= 2 ? n : '';
+}
+
+/** Bu akkauntning telefondagi progressini tozalash (reytingdagi tasdiqlangan natijalar serverda qoladi). */
+function resetSheet() {
+  openSheet(
+    `<h2>Boshidan boshlaysizmi?</h2>
+     <p>Bu akkauntdagi barcha ishlar, yulduzlar, tajriba va tangalar o'chadi, o'yin birinchi ishdan boshlanadi. Buni qaytarib bo'lmaydi.</p>
+     <p class="muted">Reytingdagi natijalar serverda saqlangan — ular o'zgarmaydi.</p>
+     <button class="big-btn danger" data-ok>Ha, boshidan boshlash</button><button class="ghost-btn" data-close>Bekor qilish</button>`,
+    (sh) => {
+      sh.querySelector('[data-close]').onclick = closeSheet;
+      sh.querySelector('[data-ok]').onclick = () => {
+        S = { ...fresh(), nick: S.nick, hintDay: S.hintDay, seenIntro: true };
+        save();
+        closeSheet();
+        ui = { screen: 'home' };
+        render();
+        scrollTo(0, 0);
+        toast('Progress tozalandi — omad, izquvar!');
+      };
+    },
+  );
 }
 
 function nickSheet() {
