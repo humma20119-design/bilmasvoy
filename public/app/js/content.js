@@ -104,7 +104,7 @@ export const DISTRICTS = [
     id: 'd1',
     name: 'Eski shahar',
     intro:
-      "Eski shaharda g'alati voqealar ko'payib ketdi. Agentlik boshlig'i Inspektor Zufar sizni stajyorlikka oldi. Birinchi ishlar kichik, lekin har birida kimdir iz qoldirgan.",
+      "Eski shaharda g'alati voqealar ko'payib ketdi. Agentlik boshlig'i Inspektor SVU sizni stajyorlikka oldi. Birinchi ishlar kichik, lekin har birida kimdir iz qoldirgan.",
     cases: [
       c('d1c1', "Yo'qolgan kalit", 1, 4, ['cipher', 'witness'], 'novvoyxona kaliti',
         "Ertalab novvoy Halim aka novvoyxona kalitini topolmadi. Eshik oldida kimdir qoldirgan g'alati xat va to'rtta gumonlanuvchi bor. Xatni oching, guvohlarni so'roq qiling."),
@@ -192,7 +192,7 @@ export const DISTRICTS = [
         "Soya o'z odamlariga shifrlangan xatlar yuboradi. Bittasini qo'lga oldik — endi uni o'qish va jo'natuvchini topish kerak.",
         { fake: true }),
       c('d3c8', 'Qalbaki inspektor', 5, 8, ['witness', 'scene', 'grid', 'scale', 'matrix', 'safe'], 'inspektor guvohnomasi',
-        "Kimdir Inspektor Zufarning guvohnomasini o'g'irlab, o'zini inspektor deb tanishtiryapti. U agentlikning ichida!",
+        "Kimdir Inspektor SVUning guvohnomasini o'g'irlab, o'zini inspektor deb tanishtiryapti. U agentlikning ichida!",
         { fake: true, timed: 20 }),
       c('d3c9', 'Oxirgi ogohlantirish', 5, 8, ['memory', 'map', 'cipher', 'timeline', 'sequence', 'diff'], 'shahar kaliti',
         "Soya shaharga oxirgi ogohlantirish yubordi: «Ertaga shahar kaliti meniki bo'ladi». Uning rejasini buzing.",
@@ -201,7 +201,7 @@ export const DISTRICTS = [
         "Mana, oxirgi ish. Soya qal'aning eng baland xonasida. Uning atrofida sakkiz kishi — ulardan biri Soyaning o'zi. Barcha mahoratingizni ishga soling!",
         { boss: true, final: true, fake: true, timed: 26 }),
     ],
-    outro: "Soya qo'lga olindi! Shahar tinch. Inspektor Zufar sizga agentlikning eng yuqori nishonini topshirdi. Endi siz — afsonaviy izquvar.",
+    outro: "Soya qo'lga olindi! Shahar tinch. Inspektor SVU sizga agentlikning eng yuqori nishonini topshirdi. Endi siz — afsonaviy izquvar.",
   },
 ];
 

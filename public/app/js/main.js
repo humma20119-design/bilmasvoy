@@ -583,7 +583,7 @@ function kvSections() {
       const solved = c.levels.filter((l) => kv.progress(l.id)?.done).length;
       const allDone = solved === c.levels.length;
       const starSum = c.levels.reduce((t, l) => t + (kv.progress(l.id)?.stars || 0), 0);
-      const intro = i === 0 ? `Inspektor Zufar: «Shahar tinch. Endi seni karvon bilan Ipak yo'liga yuboraman.» ${c.intro}` : c.intro;
+      const intro = i === 0 ? `Inspektor SVU: «Shahar tinch. Endi seni karvon bilan Ipak yo'liga yuboraman.» ${c.intro}` : c.intro;
       return `<section class="district kv-district" id="kv-${c.id}">
         <h3>${no}. ${esc(c.name)} <small>${solved}/${c.levels.length}${allDone ? ` · ⭐ ${starSum}/${c.levels.length * 3}` : ''}</small></h3>
         ${allDone ? `<details><summary>${esc(c.name)}dagi barcha jumboqlar yechildi. Ko'rish</summary>` : `<p>${esc(intro)}</p>`}
@@ -1496,7 +1496,7 @@ $('splash').querySelector('.splash-lens').innerHTML = LENS;
       () =>
         openSheet(
           `<h2>Xush kelibsiz, stajyor!</h2>
-           <p>Men — Inspektor Zufar, «Izquvar» agentligi boshlig'iman. Eski shaharda g'alati ishlar ko'payib ketdi.</p>
+           <p>Men — Inspektor SVU, «Izquvar» agentligi boshlig'iman. Eski shaharda g'alati ishlar ko'payib ketdi.</p>
            <p>Har bir ishda bir nechta <b>gumonlanuvchi</b> bor. Jumboqlarni yechib <b>dalil</b> to'playsiz: «Aybdor ko'zoynak taqadi» kabi. Dalillar yig'ilgach — kim aybdor ekanini ko'rsatasiz.</p>
            <p>Xato qilsangiz yoki maslahat olsangiz, yulduzlar kamayadi. Tangalarga maslahat sotib olasiz.</p>
            <button class="big-btn" data-go>Birinchi ishni boshlash</button>`,
