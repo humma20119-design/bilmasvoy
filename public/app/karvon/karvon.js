@@ -23,6 +23,14 @@ export const CITIES = [
   { id: 'toshkent', name: 'Toshkent', puzzle: 'Zargarning tarozisi', intro: "Karvonning so'nggi manzili. Zargar tangalar orasidan soxtasini topishni so'radi — tarozidan bir necha marta foydalanish mumkin, xolos.", levels: [], at: [252, 112] },
 ];
 
+const STAR_ICON = '<svg viewBox="0 0 24 24" class="kv-star on inline"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
+const BACK_ICON = '<svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg>';
+/** Karvon yuqori paneli: Izquvar tangalari o'rniga — yig'ilgan yulduzlar. */
+export function kvTop(esc, small, title, right = '') {
+  return `<div class="topbar kv-top"><button class="back" data-act="back" aria-label="Orqaga">${BACK_ICON}</button>
+    <div class="where"><small>${esc(small)}</small><b>${esc(title)}</b></div>${right}</div>`;
+}
+
 const allLevels = () => CITIES.flatMap((c) => c.levels.map((l) => ({ city: c, level: l })));
 
 export function karvon(ctx) {
@@ -129,11 +137,11 @@ export function karvon(ctx) {
         </g>`;
       }).join('')}
       <!-- Tuya (karvon turgan joy) -->
-      <g transform="translate(${here[0] - 30} ${here[1] - 34}) scale(.42)" class="mp-camel">
+      <g transform="translate(${here[0] - 14} ${here[1] - 40}) scale(.36)"><g class="mp-camel">
         <path d="M8 40 Q4 22 16 18 Q22 16 24 24 L26 40 Q34 26 44 26 Q52 18 58 26 Q66 22 70 30 Q80 30 82 42 Q84 54 74 58 L74 76 L68 76 L68 60 L36 60 L36 76 L30 76 L30 58 Q22 54 22 46 L14 44 Q10 46 8 40Z" fill="#B4844A" stroke="#6E4A22" stroke-width="2"/>
         <path d="M44 28 q8 -10 14 -2 M58 26 q8 -6 12 4" stroke="#6E4A22" stroke-width="2" fill="none"/>
         <rect x="40" y="30" width="22" height="10" rx="3" fill="#C8283A"/>
-      </g>
+      </g></g>
       <!-- Kompas -->
       <g transform="translate(36 214)"><circle r="16" fill="none" stroke="#8A5E2A" stroke-width="1"/><path d="M0 -15 L4 0 L0 15 L-4 0Z" fill="#8A5E2A"/><path d="M-15 0 L0 4 L15 0 L0 -4Z" fill="#B48A4A"/><text y="-19" text-anchor="middle" class="mp-label">Sh</text></g>
       <text x="180" y="30" text-anchor="middle" class="mp-title">Ipak yo'li</text>
@@ -145,10 +153,10 @@ export function karvon(ctx) {
     const t = totals();
     el.classList.add('kv', 'kv-home');
     el.innerHTML = `
-      ${ctx.topbar('Ikkinchi o\'yin', "Ipak yo'li karvoni")}
+      ${kvTop(ctx.esc, "Ikkinchi o'yin", "Ipak yo'li karvoni", `<div class="kv-chip"><span>${STAR_ICON} <b>${t.stars}</b></span></div>`)}
       <div class="kv-intro">
         <p>Karvon Samarqanddan yo'lga chiqdi. Har bir shaharda yangi turdagi jumboq kutadi — bu yerda bir qadam emas, <b>butun reja</b> kerak bo'ladi. Har bir daraja kompyuter topgan eng qisqa yechim bilan solishtiriladi.</p>
-        <div class="kv-total">${t.done}/${t.total} daraja · <svg viewBox="0 0 24 24" class="kv-star on inline"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg> ${t.stars}</div>
+        <div class="kv-total">${t.done}/${t.total} daraja yechildi</div>
       </div>
       <div class="kv-mapwrap">${mapSvg()}</div>
       <div class="kv-cities">
@@ -181,7 +189,7 @@ export function karvon(ctx) {
     const c = CITIES.find((x) => x.id === ui.city);
     el.classList.add('kv');
     el.innerHTML = `
-      ${ctx.topbar("Ipak yo'li karvoni", c.name)}
+      ${kvTop(ctx.esc, "Ipak yo'li karvoni", c.name, `<div class="kv-chip"><span>${STAR_ICON} <b>${c.levels.reduce((s, l) => s + (progress(l.id)?.stars || 0), 0)}</b><small>/${c.levels.length * 3}</small></span></div>`)}
       <div class="kv-intro"><p><b>${c.puzzle}.</b> ${ctx.esc(c.intro)}</p></div>
       <ol class="kv-levels">
         ${c.levels
