@@ -19,5 +19,7 @@ jobs:
           npm install --no-audit --no-fund >/dev/null
           id="$(npx wrangler d1 list --json | jq -r '.[] | select(.name=="bilmasvoy") | (.uuid // .id // .database_id)' | head -n1)"
           sed -i "s/__D1_DATABASE_ID__/$id/" wrangler.toml
-          npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT key, rank, status, reason, ms, xp, stars, started_at, submitted_at, claimed_at FROM runs ORDER BY started_at DESC LIMIT 15" | jq -c '.[0].results[]'
+          npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT key, status, reason, ms, xp, stars, started_at, submitted_at FROM runs ORDER BY started_at DESC LIMIT 60" | jq -c '.[0].results[]'
           npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT COUNT(*) AS players, SUM(xp) AS xp FROM scores" | jq -c '.[0].results[]'
+          echo "--- rad etish sabablari:"
+          npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT status, reason, COUNT(*) AS n FROM runs GROUP BY status, reason ORDER BY n DESC" | jq -c '.[0].results[]'
