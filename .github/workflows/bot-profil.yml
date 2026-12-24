@@ -1,5 +1,5 @@
 # Qo'lda ishga tushiriladi: bot nomi, «About» va «Description» matnlari.
-# «korish» — hozirgi matnlarni ko'rsatadi; «qoyish» — description'ni shu fayldagi matnga almashtiradi.
+# «korish» — hozirgi matnlarni ko'rsatadi; «qoyish» — Description va About'ni shu fayldagi matnga almashtiradi.
 name: Bot profili
 on:
   workflow_dispatch:
@@ -32,6 +32,7 @@ jobs:
           desc="$(printf '%s' "$desc" | sed 's/^          //')"
           echo "uzunligi: $(printf '%s' "$desc" | wc -m) belgi (chegara 512)"
           curl -sS "$api/setMyDescription" --data-urlencode "description=$desc" | jq -e '.ok == true'
+          curl -sS "$api/setMyShortDescription" --data-urlencode "short_description=Detektiv o'yin: jinoyatlarni oching, Ipak yo'lida karvon boshlang, Ulug'bek rasadxonasi sirlarini yeching! (SVU)" | jq -e '.ok == true'
       - name: Hozirgi matnlar
         run: |
           api="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
