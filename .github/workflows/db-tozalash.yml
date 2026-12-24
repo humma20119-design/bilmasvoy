@@ -1,0 +1,42 @@
+# Qo'lda ishga tushiriladi. «korish» — jadvallar va qatorlar soni (Telegram ID yoki ism chiqarilmaydi).
+# «ochirish» — eski Bilmasvoy jadvallarini (sessions, images) butunlay o'chiradi. Egasi ruxsati bilan: 2026-12-24.
+name: Baza — eski Bilmasvoy ma'lumotlari
+on:
+  workflow_dispatch:
+    inputs:
+      amal:
+        description: 'korish yoki ochirish'
+        required: true
+        default: korish
+        type: choice
+        options: [korish, ochirish]
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Tayyorlash
+        run: |
+          npm install --no-audit --no-fund >/dev/null
+          id="$(npx wrangler d1 list --json | jq -r '.[] | select(.name=="bilmasvoy") | (.uuid // .id // .database_id)' | head -n1)"
+          test -n "$id"
+          sed -i "s/__D1_DATABASE_ID__/$id/" wrangler.toml
+      - name: Jadvallar va qatorlar soni
+        run: |
+          q() { npx wrangler d1 execute bilmasvoy --remote --json --command "$1" 2>/dev/null | jq -c '.[0].results'; }
+          for t in $(q "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name" | jq -r '.[].name'); do
+            echo "$t: $(q "SELECT COUNT(*) AS n FROM \"$t\"" | jq -r '.[0].n') qator"
+          done
+          echo "--- sessions/images ustunlari:"
+          q "SELECT name, sql FROM sqlite_master WHERE name IN ('sessions','images')" | jq -r '.[] | .name + ": " + (.sql | gsub("\\s+"; " "))'
+      - name: Eski Bilmasvoy jadvallarini o'chirish
+        if: inputs.amal == 'ochirish'
+        run: |
+          npx wrangler d1 execute bilmasvoy --remote --command "DROP TABLE IF EXISTS sessions; DROP TABLE IF EXISTS images;"
+          npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name" | jq -r '.[0].results[].name'

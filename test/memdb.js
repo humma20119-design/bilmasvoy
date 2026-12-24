@@ -79,13 +79,13 @@ export function memDb() {
       const k = `${d.day}:${d.user_id}`;
       if (!vdaily.has(k)) vdaily.set(k, { ...d });
     },
-    topAll: async (me) => {
-      const rows = [...scores.values()].filter((r) => r.xp > 0).sort((a, b) => b.xp - a.xp).map((r) => ({ ...r, nick: players.get(r.user_id)?.nick || defaultNick(r.user_id) }));
+    topAll: async (me, hide = -1) => {
+      const rows = [...scores.values()].filter((r) => r.xp > 0 && r.user_id !== hide).sort((a, b) => b.xp - a.xp).map((r) => ({ ...r, nick: players.get(r.user_id)?.nick || defaultNick(r.user_id) }));
       const i = rows.findIndex((r) => r.user_id === me);
       return { rows: rows.slice(0, 30), mine: i >= 0 ? i + 1 : null };
     },
-    topDaily: async (day, me) => {
-      const rows = [...vdaily.values()].filter((d) => d.day === day).sort((a, b) => b.stars - a.stars || a.ms - b.ms).map((d) => ({ ...d, nick: players.get(d.user_id)?.nick || defaultNick(d.user_id) }));
+    topDaily: async (day, me, hide = -1) => {
+      const rows = [...vdaily.values()].filter((d) => d.day === day && d.user_id !== hide).sort((a, b) => b.stars - a.stars || a.ms - b.ms).map((d) => ({ ...d, nick: players.get(d.user_id)?.nick || defaultNick(d.user_id) }));
       const i = rows.findIndex((r) => r.user_id === me);
       return { rows, mine: i >= 0 ? i + 1 : null };
     },

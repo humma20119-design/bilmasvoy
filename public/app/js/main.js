@@ -1534,7 +1534,7 @@ async function loadBoard(box, tab) {
     )
     .join('')}</ol>
     ${res.mine && res.mine > res.rows.length ? `<p class="mine">Sizning o'rningiz: <b>${res.mine}</b></p>` : ''}
-    ${!res.mine && tab === 'daily' ? '<p class="mine">Bugungi kun ishini yeching — reytingga tushasiz!</p>' : ''}`;
+    ${res.hidden ? "<p class=\"mine\">Siz bot egasisiz — reytingda boshqalarga ko'rinmaysiz.</p>" : !res.mine && tab === 'daily' ? '<p class="mine">Bugungi kun ishini yeching — reytingga tushasiz!</p>' : ''}`;
   box.querySelectorAll('[data-row]').forEach((li) => (li.onclick = () => playerSheet(res.rows[Number(li.dataset.row)])));
 }
 

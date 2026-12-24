@@ -394,15 +394,16 @@ export async function api(request, env, deps = {}) {
 
   if (path === '/api/board') {
     const me = await db.getPlayer(user.id);
-    const extra = { nick: me?.nick || defaultNick(user.id), score: publicScore(await db.getScore(user.id)), bot: await botName(env, deps) };
+    const hide = Number(await db.getSetting('owner')) || -1;
+    const extra = { nick: me?.nick || defaultNick(user.id), score: publicScore(await db.getScore(user.id)), bot: await botName(env, deps), hidden: user.id === hide };
     if (body.kind === 'daily') {
       const day = /^\d{4}-\d{2}-\d{2}$/.test(body.day) ? body.day : null;
       if (!day) return json({ error: 'Kun noto\'g\'ri' }, 400);
-      const { rows, mine } = await db.topDaily(day, user.id);
+      const { rows, mine } = await db.topDaily(day, user.id, hide);
       const looks = await db.getLooks(rows.map((x) => x.user_id));
       return json({ rows: rows.map(publicRow(user.id, looks)), mine, ...extra });
     }
-    const { rows, mine } = await db.topAll(user.id);
+    const { rows, mine } = await db.topAll(user.id, hide);
     const looks = await db.getLooks(rows.map((x) => x.user_id));
     return json({ rows: rows.map(publicRow(user.id, looks)), mine, ...extra });
   }
@@ -589,24 +590,27 @@ function d1Store(DB) {
     },
     logHints: (runId, game, hints, at) => run('INSERT OR IGNORE INTO hint_log (run_id, game, hints, at) VALUES (?, ?, ?, ?)', runId, game, hints, at),
     putDaily: (d) => run('INSERT OR IGNORE INTO vdaily (day, user_id, stars, ms, at) VALUES (?, ?, ?, ?, ?)', d.day, d.user_id, d.stars, d.ms, d.at),
-    async topAll(me) {
+    // hide — reytingda ko'rsatilmaydigan hisob (bot egasi: u sinov rejimida darajalarni o'tkazib yuborishi mumkin)
+    async topAll(me, hide = -1) {
       const { results } = await DB.prepare(
-        'SELECT s.user_id, s.xp, s.stars, s.cases, s.updated_at, p.nick FROM scores s LEFT JOIN players p ON p.user_id = s.user_id WHERE s.xp > 0 ORDER BY s.xp DESC, s.updated_at ASC LIMIT 30',
-      ).all();
-      const p = await one('SELECT xp, updated_at FROM scores WHERE user_id = ? AND xp > 0', me);
+        'SELECT s.user_id, s.xp, s.stars, s.cases, s.updated_at, p.nick FROM scores s LEFT JOIN players p ON p.user_id = s.user_id WHERE s.xp > 0 AND s.user_id != ? ORDER BY s.xp DESC, s.updated_at ASC LIMIT 30',
+      )
+        .bind(hide)
+        .all();
+      const p = me === hide ? null : await one('SELECT xp, updated_at FROM scores WHERE user_id = ? AND xp > 0', me);
       let mine = null;
-      if (p) mine = (await one('SELECT COUNT(*) AS n FROM scores WHERE xp > ? OR (xp = ? AND updated_at < ?)', p.xp, p.xp, p.updated_at)).n + 1;
+      if (p) mine = (await one('SELECT COUNT(*) AS n FROM scores WHERE user_id != ? AND (xp > ? OR (xp = ? AND updated_at < ?))', hide, p.xp, p.xp, p.updated_at)).n + 1;
       return { rows: results.map((x) => ({ ...x, nick: x.nick || defaultNick(x.user_id) })), mine };
     },
-    async topDaily(day, me) {
+    async topDaily(day, me, hide = -1) {
       const { results } = await DB.prepare(
-        'SELECT d.user_id, d.stars, d.ms, p.nick FROM vdaily d LEFT JOIN players p ON p.user_id = d.user_id WHERE d.day = ? ORDER BY d.stars DESC, d.ms ASC LIMIT 30',
+        'SELECT d.user_id, d.stars, d.ms, p.nick FROM vdaily d LEFT JOIN players p ON p.user_id = d.user_id WHERE d.day = ? AND d.user_id != ? ORDER BY d.stars DESC, d.ms ASC LIMIT 30',
       )
-        .bind(day)
+        .bind(day, hide)
         .all();
-      const m = await one('SELECT stars, ms FROM vdaily WHERE day = ? AND user_id = ?', day, me);
+      const m = me === hide ? null : await one('SELECT stars, ms FROM vdaily WHERE day = ? AND user_id = ?', day, me);
       let mine = null;
-      if (m) mine = (await one('SELECT COUNT(*) AS n FROM vdaily WHERE day = ? AND (stars > ? OR (stars = ? AND ms < ?))', day, m.stars, m.stars, m.ms)).n + 1;
+      if (m) mine = (await one('SELECT COUNT(*) AS n FROM vdaily WHERE day = ? AND user_id != ? AND (stars > ? OR (stars = ? AND ms < ?))', day, hide, m.stars, m.stars, m.ms)).n + 1;
       return { rows: results.map((x) => ({ ...x, nick: x.nick || defaultNick(x.user_id) })), mine };
     },
   };

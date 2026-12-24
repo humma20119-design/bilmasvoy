@@ -466,3 +466,18 @@ test("Rasadxona: halol yechim o'tadi, soxta joylashuv va juda tez yechim rad eti
   const db3 = memDb();
   assert.equal((await playKv(db3, 63, l.id, { place: l.sol, steps: 3, hints: 0 })).stars, 2);
 });
+
+test("reyting: bot egasi ko'rsatilmaydi, boshqalarning o'rni to'g'ri", async () => {
+  const db = memDb();
+  await play(db, 1, 'd1c1');
+  await play(db, 2, 'd1c1');
+  await db.setSetting('owner', '1');
+  const other = await call('/api/board', { initData: signed(2), kind: 'all' }, db);
+  assert.equal(other.rows.length, 1);
+  assert.equal(other.mine, 1);
+  const own = await call('/api/board', { initData: signed(1), kind: 'all' }, db);
+  assert.equal(own.rows.length, 1);
+  assert.equal(own.mine, null);
+  assert.equal(own.hidden, true);
+  assert.equal(other.hidden, false);
+});
