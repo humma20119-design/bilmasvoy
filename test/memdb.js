@@ -60,6 +60,8 @@ export function memDb() {
       return { ...r };
     },
     closeRun: async (id, f) => Object.assign(runs.get(id), f),
+    rejectedRuns: async (id, reason) => [...runs.values()].filter((r) => r.user_id === id && r.status === 'rejected' && r.reason === reason).map((r) => ({ ...r })),
+    reopenRun: async (id, now) => Object.assign(runs.get(id), { status: 'open', started_at: now, submitted_at: null, claimed_at: null, stars: null, xp: null, ms: null, reason: null }),
     getSolved: async (id, c) => solved.get(`${id}:${c}`) || null,
     countSolved: async (id) => {
       const ks = [...solved.keys()].filter((k) => k.startsWith(`${id}:`)).map((k) => k.slice(String(id).length + 1));

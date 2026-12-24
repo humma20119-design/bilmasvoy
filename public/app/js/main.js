@@ -155,6 +155,16 @@ async function sync(extra = {}) {
   const res = await callApi('/api/sync', extra);
   if (res.nick && S.nickPending && res.nick === S.nickPending) delete S.nickPending;
   if (res.nick && look && S.lookPending === look) delete S.lookPending;
+  // Server avval xato rad etgan ishlarni endi hisobga oldi
+  for (const h of res.healed || []) {
+    const run = S.runs[h.key];
+    if (run && run.rankState === 'rejected') {
+      run.rankState = 'done';
+      run.rankXp = h.xp;
+      delete run.rankNote;
+    }
+  }
+  if (res.healed?.length) toast(`🏆 ${res.healed.length} ta ishingiz reytingga yozildi`);
   if (res.nick) {
     const changed = res.nick !== S.nick;
     S.nick = res.nick;
@@ -212,6 +222,7 @@ function logOf(run) {
     mistakes: run.mistakes,
     hints: Object.values(run.hints).reduce((a, b) => a + b, 0),
     wrong: run.wrong,
+    accused: run.accused ?? null,
   };
 }
 
@@ -1380,6 +1391,8 @@ function accuse(i) {
     toast(`${s.name} aybsiz ekan! Uning alibisi tasdiqlandi. Dalillarni yana solishtiring.`);
     return render();
   }
+  run.accused = i;
+  save();
   // Tan olish sahnasi
   const lines = temperOf(s).confess({ item: c.item, motive: c.motive });
   openSheet(

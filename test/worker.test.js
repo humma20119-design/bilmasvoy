@@ -481,3 +481,38 @@ test("reyting: bot egasi ko'rsatilmaydi, boshqalarning o'rni to'g'ri", async () 
   assert.equal(own.hidden, true);
   assert.equal(other.hidden, false);
 });
+
+test("so'roqsiz, lekin to'g'ri aybdor ko'rsatilsa — qabul; noto'g'ri odam — rad; eski rad etilgan ish qayta ochiladi", async () => {
+  const db = memDb();
+  // To'g'ri aybdor, hech kim so'roq qilinmagan — qabul
+  const ok = await play(db, 71, 'd1c2', { log: (c) => honestLog(c, { clears: {}, accused: c.culprit }) });
+  assert.equal(ok.fin.ok, true, ok.fin.reason);
+  // Noto'g'ri odam «aybdor» deb yuborilgan va so'roq yo'q — rad
+  const bad = await play(db, 72, 'd1c2', { log: (c) => honestLog(c, { clears: {}, accused: (c.culprit + 1) % c.suspects.length }) });
+  assert.equal(bad.fin.ok, false);
+  // Eski ilova: accused yo'q va so'roq yo'q — rad etiladi, lekin keyingi ochilishda qayta imkon beriladi
+  const old = await play(db, 73, 'd1c3', { log: (c) => honestLog(c, { clears: {} }) });
+  assert.equal(old.fin.reason, "So'roq yakunlanmagan");
+  const again = await play(db, 73, 'd1c3', { log: (c) => honestLog(c, { clears: {}, accused: c.culprit }) });
+  assert.equal(again.st.status, 'open');
+  assert.equal(again.fin.ok, true, again.fin.reason);
+});
+
+test("xato rad etilgan ishlar ilova ochilganda 1 yulduz bilan hisobga olinadi (bir marta)", async () => {
+  const db = memDb();
+  const old = await play(db, 81, 'd1c1', { log: (c) => honestLog(c, { clears: {} }) });
+  assert.equal(old.fin.ok, false);
+  const s1 = await call('/api/sync', { initData: signed(81) }, db);
+  assert.equal(s1.healed.length, 1);
+  assert.equal(s1.healed[0].key, 'd1c1');
+  assert.equal(s1.score.cases, 1);
+  assert.ok(s1.score.xp > 0);
+  const s2 = await call('/api/sync', { initData: signed(81) }, db);
+  assert.equal(s2.healed, undefined);
+  assert.equal(s2.score.xp, s1.score.xp);
+  // Juda tez rad etilgani (vaqt sharti bajarilmagan) hisobga olinmaydi
+  const fast = await play(db, 82, 'd1c2', { after: 1000, log: (c) => honestLog(c, { clears: {} }) });
+  assert.equal(fast.fin.ok, false);
+  const s3 = await call('/api/sync', { initData: signed(82) }, db);
+  assert.equal(s3.healed, undefined);
+});

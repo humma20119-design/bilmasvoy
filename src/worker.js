@@ -3,10 +3,43 @@
 // vaqt, reyting uchun o'yinchi o'zi tanlagan laqab.
 // (SVU)
 
-import { keyKind, serverRank, caseFor, verifyLog, scoreOf, LIMITS } from './ranked.js';
+import { keyKind, serverRank, caseFor, verifyLog, scoreOf, minMs, LIMITS, SOROQ } from './ranked.js';
 import { verifyKarvon } from './karvon-verify.js';
 import { cleanLook, ITEM, OUTFITS, PETS, GADGETS } from '../public/app/js/wardrobe-data.js';
 import { rankOf, RANKS } from '../public/app/js/content.js';
+
+/**
+ * 2026-12-24 gacha server to'g'ri aybdorni ko'rsatgan, lekin hammani so'roq qilmagan o'yinchilarni
+ * «So'roq yakunlanmagan» deb rad etgan (bu tekshiruv xatosi edi). Bunday ishlarda hamma jumboq javobi
+ * allaqachon tekshirilgan va ilova ishni faqat to'g'ri aybdor ko'rsatilganda yopadi — shuning uchun
+ * ularni eng past baho (1 yulduz) bilan hisobga olamiz. Vaqt sharti ham tekshiriladi.
+ */
+async function healSoroq(db, uid, now) {
+  const out = [];
+  for (const r of (await db.rejectedRuns(uid, SOROQ)) || []) {
+    const kind = keyKind(r.key, r.started_at);
+    let c;
+    try {
+      c = kind && kind !== 'karvon' ? caseFor(r.key, r.rank) : null;
+    } catch {
+      c = null;
+    }
+    if (!c || !r.ms || r.ms < minMs(c) || r.ms > LIMITS.maxAgeMs) continue;
+    const stars = 1;
+    let xp = 20 * c.d * c.steps.length + 30 * stars;
+    if (kind === 'campaign') {
+      const prev = await db.getSolved(uid, r.key);
+      if (prev) xp = 0;
+      else await db.putSolved(uid, r.key, stars);
+    }
+    if (kind === 'random' && (await db.countRandom(uid, now - 864e5)) >= LIMITS.randomPerDay) xp = 0;
+    if (kind === 'daily') await db.putDaily({ day: r.key.slice(6), user_id: uid, stars, ms: r.ms, at: r.submitted_at || now });
+    await db.closeRun(r.id, { status: 'done', stars, xp, ms: r.ms });
+    await db.addScore(uid, xp, now);
+    out.push({ key: r.key, xp });
+  }
+  return out;
+}
 
 export default {
   async fetch(request, env) {
@@ -307,6 +340,7 @@ export async function api(request, env, deps = {}) {
 
   // Laqab. Ballarni telefon endi yubormaydi — ularni server o'zi hisoblaydi (/api/run/*).
   if (path === '/api/sync') {
+    const healed = await healSoroq(db, user.id, now);
     const prev = await db.getPlayer(user.id);
     if (body.nick !== undefined && body.nick !== null && !cleanNick(body.nick)) return json({ error: "Laqab 2–20 harf bo'lsin (havola va @ mumkin emas)" }, 400);
     const nick = cleanNick(body.nick) || prev?.nick || defaultNick(user.id);
@@ -319,7 +353,7 @@ export async function api(request, env, deps = {}) {
       look = cleanLook(body.look, { iq: done.iq, karvon: done.kv, rasad: done.rs, xp: sc?.xp || 0 });
       await db.putLook(user.id, JSON.stringify(look), now);
     }
-    return json({ ok: true, nick, score: publicScore(sc), bot: await botName(env, deps), ...(look ? { look } : {}) });
+    return json({ ok: true, nick, score: publicScore(await db.getScore(user.id)), bot: await botName(env, deps), ...(look ? { look } : {}), ...(healed.length ? { healed } : {}) });
   }
 
   // Ish ochildi: server vaqtni o'z soati bo'yicha belgilaydi.
@@ -327,6 +361,11 @@ export async function api(request, env, deps = {}) {
     const kind = keyKind(body.key, now);
     if (!kind) return json({ error: 'Ish topilmadi' }, 400);
     const old = await db.getRun(user.id, body.key);
+    // Xato tekshiruv tufayli rad etilgan ish — o'yinchi aybdor emas, unga yangi imkoniyat beramiz.
+    if (old?.status === 'rejected' && old.reason === SOROQ) {
+      await db.reopenRun(old.id, now);
+      return json({ ok: true, run: old.id, rank: old.rank, status: 'open' });
+    }
     if (old) return json({ ok: true, run: old.id, rank: old.rank, status: old.status });
     if ((await db.countStarts(user.id, now - 3600e3)) >= LIMITS.startsPerHour) return json({ error: "Juda ko'p ish ochildi — birozdan keyin" }, 429);
     const sc = await db.getScore(user.id);
@@ -510,6 +549,9 @@ function d1Store(DB) {
       );
       return r.meta && r.meta.changes ? one('SELECT * FROM runs WHERE id = ?', id) : null;
     },
+    rejectedRuns: async (id, reason) => (await DB.prepare("SELECT * FROM runs WHERE user_id = ? AND status = 'rejected' AND reason = ?").bind(id, reason).all()).results,
+    reopenRun: (id, now) =>
+      run("UPDATE runs SET status = 'open', started_at = ?, submitted_at = NULL, claimed_at = NULL, stars = NULL, xp = NULL, ms = NULL, reason = NULL WHERE id = ?", now, id),
     closeRun: (id, f) => run('UPDATE runs SET status = ?, stars = ?, xp = ?, ms = ?, reason = ? WHERE id = ?', f.status, f.stars ?? null, f.xp ?? null, f.ms ?? null, f.reason ?? null, id),
     getSolved: (id, caseId) => one('SELECT * FROM solved WHERE user_id = ? AND case_id = ?', id, caseId),
     putSolved: (id, caseId, stars) =>

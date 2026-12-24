@@ -75,6 +75,9 @@ function cleanAnswer(a) {
  * log: { answers: {qadam: javob}, fake: qadam|null, clears: {gumonlanuvchi: dalil qadami}, mistakes, hints, wrong }
  * Qaytaradi: { ok: true } yoki { ok: false, reason }.
  */
+/** Bu sabab bilan rad etilgan ishlar xato tekshiruv tufayli edi (2026-12-24 tuzatildi): qayta ochiladi. */
+export const SOROQ = "So'roq yakunlanmagan";
+
 export function verifyLog(c, log, elapsedMs) {
   if (!log || typeof log !== 'object') return { ok: false, reason: "Ma'lumot yo'q" };
   const { answers = {}, clears = {}, mistakes, hints, wrong } = log;
@@ -94,7 +97,10 @@ export function verifyLog(c, log, elapsedMs) {
     const fakeAt = c.steps.findIndex((s) => s.fake);
     if (log.fake !== fakeAt) return { ok: false, reason: 'Soxta dalil topilmagan' };
   }
-  // Har bir aybsiz odam yo dalil bilan oqlangan, yo uni noto'g'ri ayblagansiz (wrong).
+  // To'g'ri odam ayblangan bo'lsa (hamma jumboq javobi yuqorida tekshirildi) — bu yetarli:
+  // o'yinchi dalillardan aybdorni o'zi topgan, qolganlarni birma-bir so'roq qilish shart emas.
+  // Aks holda (eski ilova) — har bir aybsiz odam yo dalil bilan oqlangan, yo uni noto'g'ri ayblagansiz (wrong).
+  const accusedOk = Number.isInteger(log.accused) && log.accused === c.culprit;
   let unexplained = 0;
   c.suspects.forEach((s, i) => {
     if (i === c.culprit) return;
@@ -102,7 +108,7 @@ export function verifyLog(c, log, elapsedMs) {
     const st = Number.isInteger(k) ? c.steps[k] : null;
     if (!st || st.fake || fits(s, st.clue)) unexplained++;
   });
-  if (unexplained > wrong) return { ok: false, reason: "So'roq yakunlanmagan" };
+  if (!accusedOk && unexplained > wrong) return { ok: false, reason: SOROQ };
   if (elapsedMs < minMs(c)) return { ok: false, reason: 'Juda tez — inson buncha tez yecha olmaydi' };
   return { ok: true };
 }
