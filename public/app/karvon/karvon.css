@@ -228,3 +228,24 @@ body.kv-body {
 @keyframes bx-pour { 0% { stroke-dashoffset: 600; opacity: 0; } 25% { opacity: .95; } 60% { stroke-dashoffset: 0; opacity: .95; } 100% { stroke-dashoffset: -600; opacity: 0; } }
 @keyframes bx-glow { 0%, 100% { filter: drop-shadow(0 0 2px #FFE07A); } 50% { filter: drop-shadow(0 0 9px #FFD54A) drop-shadow(0 0 3px #fff); } }
 @media (prefers-reduced-motion: reduce) { .bx-flow, .bx-cont.glow .bx-svg, .bx-ariq.glow { animation: none !important; } .bx-water, .bx-puddle { transition: none; } }
+
+/* ---------- Xiva: aravalar ---------- */
+.kv-scene.xv { background: #8E6E48; }
+.xv-sky { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% * (120 / 390) / var(--ratio)); }
+.xv-board { position: absolute; left: 1%; width: 98%; bottom: 1%; aspect-ratio: var(--w) / var(--h); touch-action: none; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 2px #6E4A26; }
+.xv-board-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.xv-layer { position: absolute; inset: 0; }
+.xv-player, .xv-cart { position: absolute; left: calc(var(--x) * 100% / var(--w)); top: calc(var(--y) * 100% / var(--h)); width: calc(100% / var(--w)); height: calc(100% / var(--h)); transition: left .11s linear, top .11s linear; pointer-events: none; }
+.xv-player .kv-svg { position: absolute; left: -4%; width: 108%; bottom: 2%; height: 160%; overflow: visible; transition: transform .15s; }
+.xv-player.flip .kv-svg { transform: scaleX(-1); }
+.xv-player.glow .kv-svg { filter: drop-shadow(0 0 5px #FFD54A) drop-shadow(0 0 2px #fff); }
+.xv-cart-art { position: absolute; left: -6%; width: 112%; bottom: 0; height: 104%; overflow: visible; }
+.xv-cart.home .xv-cart-art { filter: drop-shadow(0 0 4px #9BE07A) drop-shadow(0 0 1px #fff); }
+.xv-cart.stuck .xv-cart-art { filter: drop-shadow(0 0 5px #E04A3A) saturate(.6); }
+.xv-wheel { transform-box: fill-box; transform-origin: center; }
+.xv-cart.roll .xv-wheel { animation: xv-roll .22s linear; }
+.xv-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 12px 8px; }
+.xv-pad .kv-btn { padding: 8px 0; display: grid; place-items: center; }
+.xv-pad svg { width: 24px; height: 24px; fill: #5A3A18; }
+@keyframes xv-roll { from { transform: rotate(0); } to { transform: rotate(180deg); } }
+@media (prefers-reduced-motion: reduce) { .xv-player, .xv-cart { transition: none; } .xv-cart.roll .xv-wheel { animation: none; } }

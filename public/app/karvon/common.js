@@ -78,6 +78,7 @@ export function shell(el, ctx, o) {
       <p class="kv-tip" data-tip></p>
     </div>
     <div class="kv-dock" data-dock>
+      ${o.dockExtra || ''}
       <div class="kv-controls">
         <button class="kv-btn ghost" data-hint>Maslahat</button>
         <button class="kv-btn main" data-go ${o.action ? '' : 'hidden'}>${o.action ? ctx.esc(o.action.label) : ''}</button>

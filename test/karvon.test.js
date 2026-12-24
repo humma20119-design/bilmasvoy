@@ -96,3 +96,36 @@ test("Buxoro: quyish qoidalari", () => {
   // Dalaga ortiqcha quyish — tuzatib bo'lmaydigan xato
   assert.equal(J.overflowed(b3, [0, 0, 8]).name, 'Dala');
 });
+
+import * as C from '../public/app/karvon/carts.js';
+
+test("Xiva: har bir daraja yechiladi, eng qisqa yechim BEST ga teng, qiyinlik o'sib boradi", () => {
+  let prev = 0;
+  for (const l of C.LEVELS) {
+    const path = C.solve(l.map);
+    assert.ok(path, `${l.id}: yechim yo'q`);
+    assert.equal(path.length, C.BEST[l.id], l.id);
+    assert.ok(path.length >= prev, `${l.id}: oldingisidan oson`);
+    prev = path.length;
+    assert.equal(l.map.goals.size, l.map.start.boxes.length, `${l.id}: joylar soni aravalar soniga teng`);
+    let st = l.map.start;
+    for (const d of path) {
+      const r = C.step(l.map, st, d);
+      assert.ok(r.ok);
+      st = r.state;
+      assert.equal(C.deadBox(l.map, st), null, `${l.id}: yechim yo'lida tiqilish yo'q`);
+    }
+    assert.ok(C.isGoal(l.map, st));
+  }
+});
+
+test('Xiva: surish qoidalari va tiqilib qolish', () => {
+  const m = C.parse(['#####', '#@$.#', '#...#', '#####']);
+  assert.equal(C.step(m, m.start, 'right').pushed, true);
+  const st = C.step(m, m.start, 'right').state;
+  assert.match(C.step(m, st, 'right').error, /devorga/);
+  // burchakdagi arava — tiqilgan
+  assert.notEqual(C.deadBox(m, st), null);
+  const two = C.parse(['######', '#@$$.#', '#....#', '######']);
+  assert.match(C.step(two, two.start, 'right').error, /Ikki aravani/);
+});
