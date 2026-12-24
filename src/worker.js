@@ -146,7 +146,7 @@ export async function processUpdate(update, env, deps = {}) {
     if (owner === String(uid)) {
       if (cmd === 'egasi') return tg('sendMessage', { chat_id: msg.chat.id, text: 'Siz allaqachon botning egasisiz. /statistika' });
       // Egasi uchun sinov tugmasi: ikkinchi o'yin (Ipak yo'li karvoni) Izquvar tugashini kutmasdan ochiladi.
-      const kvBtn = appUrl ? { reply_markup: { inline_keyboard: [[{ text: "🐫 Ipak yo'li karvoni (sinov)", web_app: { url: `${appUrl}${appUrl.includes('?') ? '&' : '?'}karvon=1` } }]] } } : {};
+      const kvBtn = appUrl ? { reply_markup: { inline_keyboard: [[{ text: "🔭 Sinov rejimi: hamma o'yinlar ochiq", web_app: { url: `${appUrl}${appUrl.includes('?') ? '&' : '?'}karvon=1` } }]] } } : {};
       return tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: await statsText(db, now), ...kvBtn });
     }
   }

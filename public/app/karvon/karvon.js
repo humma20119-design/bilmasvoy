@@ -74,8 +74,9 @@ export function karvon(ctx) {
     ctx.save();
   };
   const cityDone = (c) => c.levels.length > 0 && c.levels.every((l) => progress(l.id)?.done);
-  const cityOpen = (i) => i === 0 || cityDone(CITIES[i - 1]);
-  const levelOpen = (city, j) => j === 0 || Boolean(progress(city.levels[j - 1].id)?.done);
+  // Egasining sinov rejimida (/statistika tugmasi) hamma bo'lim va darajalar ochiq
+  const cityOpen = (i) => i === 0 || Boolean(ctx.teacher?.()) || cityDone(CITIES[i - 1]);
+  const levelOpen = (city, j) => j === 0 || Boolean(ctx.teacher?.()) || Boolean(progress(city.levels[j - 1].id)?.done);
   const cityOf = (levelId) => CITIES.find((c) => c.levels.some((l) => l.id === levelId));
   const nextLevel = (levelId) => {
     const list = allLevels();
