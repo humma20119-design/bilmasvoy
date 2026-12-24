@@ -43,7 +43,10 @@ const WELCOME =
   "🐫 <b>Ipak yo'li karvoni</b> — Samarqanddan Toshkentgacha 35 ta mantiqiy jumboq.\n\n" +
   "🔭 <b>Ulug'bek rasadxonasi</b> — nur ko'rinmaydi! Oynalarni xayolda hisoblab joylang, nurni faqat 3 marta yoqish mumkin.\n\n" +
   "🏆 Har kuni yangi «kun ishi», reyting va detektivingiz uchun kiyimlar.\n\n" +
-  'Boshlash uchun pastdagi tugmani bosing 👇';
+  'Boshlash uchun pastdagi tugmani bosing 👇\n\n' +
+  "👨‍🏫 Muallif: <b>Homidjonov Suhrob</b> (SVU), matematika o'qituvchisi.\n" +
+  "Taklif va xatolar uchun: @matematika_svu\n" +
+  '© 2026 SVU';
 
 const HELP =
   "🕵️ <b>Qanday o'ynaladi?</b>\n\n" +
