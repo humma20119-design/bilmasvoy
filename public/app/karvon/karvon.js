@@ -15,6 +15,7 @@ import { BEST as B_RIVER } from './river.js';
 import { BEST as B_JUGS } from './jugs.js';
 import { BEST as B_CARTS } from './carts.js';
 import { BEST as B_BRIDGE } from './bridge.js';
+import { SECTIONS as RASAD, playOptics } from './rasadxona.js';
 
 export const CITIES = [
   {
@@ -32,6 +33,23 @@ export const CITIES = [
   { id: 'xiva', name: 'Xiva', puzzle: "Ichan qal'a ko'chalari", intro: "Ichan qal'aning tor ko'chalari aravalar bilan to'lib ketgan. Aravalarni belgilangan joylarga surib, karvonga yo'l oching. Aravani faqat itarish mumkin — tortib bo'lmaydi.", levels: CARTS, play: playCarts, unit: 'qadam', best: (l) => B_CARTS[l.id], at: [66, 150] },
   { id: 'qoqon', name: "Qo'qon", puzzle: "Ko'prik va fonar", intro: "Tun. Daradan o'tadigan osma ko'prikdan faqat fonar bilan o'tish mumkin, fonar esa bitta. Har kim o'z tezligida yuradi, fonar moyi esa oz.", levels: BRIDGE, play: playBridge, unit: "o'tish", best: (l) => B_BRIDGE[l.id], at: [322, 148] },
   { id: 'toshkent', name: 'Toshkent', puzzle: 'Zargarning tarozisi', intro: "Karvonning so'nggi manzili. Zargar tangalar orasidan soxtasini topishni so'radi — tarozidan bir necha marta foydalanish mumkin, xolos. Taxmin o'tmaydi: zargar har safar siz uchun eng noqulay natijani ko'rsatadi.", levels: SCALE, play: playScale, unit: 'tortish', best: (l) => l.k, at: [252, 112] },
+  // Uchinchi bob: Ulug'bek rasadxonasi (Ipak yo'li tugagach ochiladi)
+  ...RASAD.map((sec, i) => ({
+    id: sec.id,
+    name: sec.name,
+    puzzle: sec.puzzle,
+    intro: sec.intro,
+    levels: sec.levels,
+    play: playOptics,
+    unit: 'yoqish',
+    best: () => 1,
+    chapter: 'rasad',
+    sub: (l) => `${l.sol.length} ta narsa · nur ${3} marta yoqiladi`,
+    lead:
+      i === 0
+        ? "Inspektor SVU: «Karvon manzilga yetdi. Endi Samarqanddagi Ulug'bek rasadxonasiga bor. U yerda nur ko'rinmaydi — oynalarni xayolda hisoblab qo'yasan, nurni esa faqat uch marta yoqish mumkin.»"
+        : null,
+  })),
 ];
 
 const STAR_ICON = '<svg viewBox="0 0 24 24" class="kv-star on inline"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
@@ -146,6 +164,7 @@ export function karvon(ctx) {
       <!-- Karvon yo'li -->
       <path d="${route}" stroke="#7A2A1E" stroke-width="2.2" fill="none" stroke-dasharray="5 4" stroke-linecap="round" opacity=".85"/>
       ${CITIES.map((c, i) => {
+        if (!c.at) return '';
         const [x, y] = c.at;
         const open = cityOpen(i);
         const done = cityDone(c);

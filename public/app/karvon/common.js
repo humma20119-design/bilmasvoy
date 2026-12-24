@@ -63,7 +63,7 @@ export function shell(el, ctx, o) {
   el.innerHTML = `
     <div class="topbar kv-top"><button class="back" data-act="back" aria-label="Orqaga">${BACK}</button>
       <div class="where"><small>${ctx.esc(o.city)} · ${o.index + 1}/${o.total}</small><b>${ctx.esc(level.title)}</b></div>
-      <div class="kv-chip" aria-label="Qadamlar va vaqt"><span>Qadam <b data-steps>0</b><small>/${best}</small></span><span><b data-time>0:00</b></span></div>
+      <div class="kv-chip" aria-label="Qadamlar va vaqt"><span>${ctx.esc(o.stepLabel || 'Qadam')} <b data-steps>0</b><small>/${best}</small></span><span><b data-time>0:00</b></span></div>
     </div>
     <div class="kv-rules">
       <ul>

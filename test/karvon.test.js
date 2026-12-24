@@ -203,3 +203,36 @@ test('Toshkent: taxmin bilan topib bo\'lmaydi — raqib boshqa tangani ko\'rsata
   assert.equal(T.judge(t7, st, 4, true).ok, false);
   T.setRandom(Math.random);
 });
+
+// ------------------------------------------------------------------ Ulug'bek rasadxonasi
+import { OPTICS_LEVELS } from '../public/app/karvon/optics-levels.js';
+import * as OP from '../public/app/karvon/optics.js';
+
+test("Rasadxona: 35 daraja, har biri yechimi bilan yechiladi, bo'sh maydon yechilmaydi", () => {
+  assert.equal(OPTICS_LEVELS.length, 35);
+  assert.equal(new Set(OPTICS_LEVELS.map((l) => l.id)).size, 35);
+  for (const l of OPTICS_LEVELS) {
+    assert.ok(OP.validPlacement(l, l.sol), `${l.id}: yechim zaxiraga sig'maydi`);
+    assert.ok(OP.solved(l, l.sol), `${l.id}: yechim kristallarni yoqmaydi`);
+    assert.ok(!OP.solved(l, []), `${l.id}: narsasiz yechiladi`);
+    // Bitta narsani olib tashlasa — yechilmaydi (ortiqcha narsa yo'q)
+    for (let i = 0; i < l.sol.length; i++) assert.ok(!OP.solved(l, l.sol.filter((_, j) => j !== i)), `${l.id}: ${i}-narsa ortiqcha`);
+  }
+});
+
+test("Rasadxona: kichik darajalarda yechim yagona yoki juda kam (taxmin bilan topilmaydi)", () => {
+  for (const l of OPTICS_LEVELS.filter((x) => x.sol.length <= 3)) {
+    const r = OP.solve(l, { max: 4, budget: 60000 });
+    assert.ok(!r.exhausted, l.id);
+    assert.ok(r.solutions.length >= 1 && r.solutions.length <= 3, `${l.id}: ${r.solutions.length} ta yechim`);
+  }
+});
+
+test("Rasadxona: qoidalar — rangli shisha boshqa rangni to'sadi, boyo'g'li uyg'onadi", () => {
+  const base = { w: 5, h: 1, src: [{ x: 0, y: 0, d: 'R', c: 'r' }], tgt: [{ x: 4, y: 0, c: 'r' }], walls: [], owls: [], inv: { m: 0, p: 0, f: { b: 1 } } };
+  assert.ok(OP.solved(base, []));
+  assert.ok(!OP.solved(base, [{ x: 2, y: 0, t: 'f', c: 'b' }]));
+  const owl = { ...base, owls: [[2, 0]] };
+  const r = OP.trace(owl, []);
+  assert.ok(r.owl && !OP.solved(owl, []));
+});

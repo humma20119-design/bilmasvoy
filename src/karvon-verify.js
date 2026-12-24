@@ -4,11 +4,21 @@ import * as Jugs from '../public/app/karvon/jugs.js';
 import * as Carts from '../public/app/karvon/carts.js';
 import * as Bridge from '../public/app/karvon/bridge.js';
 import * as Coins from '../public/app/karvon/coins.js';
+import { OPTICS_LEVELS } from '../public/app/karvon/optics-levels.js';
+import { validPlacement, solved } from '../public/app/karvon/optics.js';
 import { starsFor, rewardOf } from '../public/app/karvon/score.js';
 
 const CITIES = [River, Jugs, Carts, Bridge, Coins];
 const INDEX = new Map();
 CITIES.forEach((m, ci) => m.LEVELS.forEach((l, li) => INDEX.set(l.id, { ci, li, level: l, mod: m })));
+// Ulug'bek rasadxonasi: 5 bo'lim → ci 5..9
+OPTICS_LEVELS.forEach((l) => {
+  const li = OPTICS_LEVELS.filter((o) => o.sec === l.sec).indexOf(l);
+  INDEX.set(l.id, { ci: 5 + l.sec, li, level: l, optics: true });
+});
+/** Rasadxonada yechilgan darajalar kaliti shu bilan boshlanadi (kamyob kiyim uchun) */
+export const RASAD_PREFIX = 'kv-rs-';
+export const RASAD_TOTAL = OPTICS_LEVELS.length;
 
 export const isKarvonKey = (key) => typeof key === 'string' && key.startsWith('kv-') && INDEX.has(key.slice(3));
 
@@ -17,7 +27,13 @@ const arr = (x, max = 200) => Array.isArray(x) && x.length <= max;
 const ids = (x, max) => arr(x, max) && x.every((v) => typeof v === 'string' && v.length <= 12);
 
 /** Qaytaradi { ok, reason } yoki { ok, moves (bajarilgan harakatlar soni), best } */
-function replay({ ci, level, mod }, log) {
+function replay({ ci, level, optics }, log) {
+  if (optics) {
+    // Joylashuv qoidaga mosmi va hamma kristallni yoqadimi; «harakat» — nurni yoqishlar soni
+    if (!validPlacement(level, log.place)) return { ok: false, reason: "Ma'lumot noto'g'ri" };
+    if (!solved(level, log.place)) return { ok: false, reason: 'Kristallar yonmagan' };
+    return { ok: true, moves: 1, best: 1, minMs: 3000 + log.place.length * 1500 };
+  }
   if (ci === 0) {
     if (!arr(log.moves) || !log.moves.every((g) => ids(g, 4))) return { ok: false, reason: "Ma'lumot noto'g'ri" };
     let st = River.initial(level);
@@ -86,7 +102,7 @@ export function verifyKarvon(key, log, elapsedMs) {
   if (!log || typeof log !== 'object') return { ok: false, reason: "Ma'lumot yo'q" };
   const r = replay(info, log);
   if (!r.ok) return r;
-  if (elapsedMs < r.moves * MOVE_MS) return { ok: false, reason: 'Juda tez — inson buncha tez yecha olmaydi' };
+  if (elapsedMs < (r.minMs ?? r.moves * MOVE_MS)) return { ok: false, reason: 'Juda tez — inson buncha tez yecha olmaydi' };
   const n = (v) => (Number.isInteger(v) && v >= 0 && v <= 9999 ? v : null);
   const steps = n(log.steps);
   const hints = n(log.hints);

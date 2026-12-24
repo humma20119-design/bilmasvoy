@@ -664,7 +664,7 @@ function kvSections() {
       const solved = c.levels.filter((l) => kv.progress(l.id)?.done).length;
       const allDone = solved === c.levels.length;
       const starSum = c.levels.reduce((t, l) => t + (kv.progress(l.id)?.stars || 0), 0);
-      const intro = i === 0 ? `Inspektor SVU: «Shahar tinch. Endi seni karvon bilan Ipak yo'liga yuboraman.» ${c.intro}` : c.intro;
+      const intro = i === 0 ? `Inspektor SVU: «Shahar tinch. Endi seni karvon bilan Ipak yo'liga yuboraman.» ${c.intro}` : c.lead ? `${c.lead} ${c.intro}` : c.intro;
       return `<section class="district kv-district" id="kv-${c.id}">
         <h3>${no}. ${esc(c.name)} <small>${solved}/${c.levels.length}${allDone ? ` · ⭐ ${starSum}/${c.levels.length * 3}` : ''}</small></h3>
         ${allDone ? `<details><summary>${esc(c.name)}dagi barcha jumboqlar yechildi. Ko'rish</summary>` : `<p>${esc(intro)}</p>`}
@@ -677,7 +677,7 @@ function kvSections() {
                 <span class="pin">${l.boss ? '☠' : j + 1}</span>
                 <button class="case-row" ${op ? `data-kvlevel="${l.id}"` : 'disabled'}>
                   <b>${op ? esc(l.title) : 'Yopiq jumboq'}</b>
-                  <small>${op ? `${esc(c.puzzle)} · eng qisqa yechim: ${c.best(l)} ${c.unit}` : 'Oldingi jumboqni yeching'}</small>
+                  <small>${op ? (c.sub ? esc(c.sub(l)) : `${esc(c.puzzle)} · eng qisqa yechim: ${c.best(l)} ${c.unit}`) : 'Oldingi jumboqni yeching'}</small>
                   <span class="row-meta">${dots(Math.min(5, 1 + Math.floor((j * 4) / Math.max(1, c.levels.length - 1))))}${p?.done ? stars(p.stars) : ''}</span>
                 </button>
               </li>`;
@@ -1550,12 +1550,13 @@ function playerSheet(r) {
 /** O'yinchining ko'rinishi (eski kiyim tizimidagi yozuvlar — boshlang'ich obrazga aylanadi). */
 const myLook = () => cleanLook(S.look, rareProgress());
 /** Noyob shart bo'yicha hozirgi natija va qisqa yozuv (kartochka uchun). */
-const rareHave = (k) => ({ iq: rareProgress().iq, karvon: rareProgress().karvon, rank: S.xp })[k];
+const rareHave = (k) => ({ iq: rareProgress().iq, karvon: rareProgress().karvon, rasad: rareProgress().rasad, rank: S.xp })[k];
 const rareShort = (k) => `${Math.min(rareHave(k), RARE[k].need)}/${RARE[k].need}`;
 function rareProgress() {
   return {
     iq: ALL_CASES.filter((c) => S.cases[c.id]).length,
-    karvon: kv.cities.reduce((t, c) => t + c.levels.filter((l) => kv.progress(l.id)?.done).length, 0),
+    karvon: kv.cities.filter((c) => c.chapter !== 'rasad').reduce((t, c) => t + c.levels.filter((l) => kv.progress(l.id)?.done).length, 0),
+    rasad: kv.cities.filter((c) => c.chapter === 'rasad').reduce((t, c) => t + c.levels.filter((l) => kv.progress(l.id)?.done).length, 0),
     xp: S.xp,
   };
 }
@@ -1606,6 +1607,7 @@ function wardrobeScreen(el) {
           ? ''
           : `<div class="rare-goals"><b>🏅 Noyob obrazlar</b> sotilmaydi — shartni bajarsangiz o'zi ochiladi:
         <ul>${Object.entries(RARE)
+          .filter(([k]) => OUTFITS.some((o) => o.rare === k && o.ready))
           .map(([k, g]) => {
             const have = Math.min(rareHave(k), g.need);
             return `<li><span>${esc(OUTFITS.find((o) => o.rare === k && o.base === tab)?.name || '')} — ${esc(g.text)}</span><i style="--p:${Math.round((have / g.need) * 100)}%"></i><small>${have} / ${g.need}</small></li>`;

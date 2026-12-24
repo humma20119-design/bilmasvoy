@@ -63,7 +63,7 @@ async function answerCard(q, env, deps, tg, appUrl) {
   const clientRank = Number((words.find((w) => /^r\d$/.test(w)) || 'r0').slice(1));
   let stored = null;
   let sc = null;
-  let done = { iq: 0, kv: 0 };
+  let done = { iq: 0, kv: 0, rs: 0 };
   let nick = defaultNick(q.from.id);
   if (db) {
     try {
@@ -77,7 +77,7 @@ async function answerCard(q, env, deps, tg, appUrl) {
   }
   const outfit = pick(OUTFITS);
   const wanted = outfit ? { base: ITEM[outfit].base, outfit, gadget: pick(GADGETS), pet: pick(PETS) } : stored;
-  const look = cleanLook(wanted, { iq: done.iq, karvon: done.kv, xp: sc?.xp || 0 });
+  const look = cleanLook(wanted, { iq: done.iq, karvon: done.kv, rasad: done.rs, xp: sc?.xp || 0 });
   // Server ko'rgan tajriba bo'lsa — o'sha; natijalar hali serverga yetmagan bo'lsa — telefon aytgan unvon
   const rank = (sc?.xp ? rankOf(sc.xp) : RANKS[Math.min(clientRank, RANKS.length - 1)]).name;
   const bot = await botName(env, deps);
@@ -307,7 +307,7 @@ export async function api(request, env, deps = {}) {
     if (body.look && typeof body.look === 'object') {
       // Oddiy narsalar tanga bilan (telefonda) olinadi; noyoblari — faqat server ko'rgan yutuq bilan.
       const done = await db.countSolved(user.id);
-      look = cleanLook(body.look, { iq: done.iq, karvon: done.kv, xp: sc?.xp || 0 });
+      look = cleanLook(body.look, { iq: done.iq, karvon: done.kv, rasad: done.rs, xp: sc?.xp || 0 });
       await db.putLook(user.id, JSON.stringify(look), now);
     }
     return json({ ok: true, nick, score: publicScore(sc), bot: await botName(env, deps), ...(look ? { look } : {}) });
@@ -561,7 +561,7 @@ function d1Store(DB) {
       };
     },
     async countSolved(id) {
-      const r = await one("SELECT SUM(CASE WHEN case_id LIKE 'kv-%' THEN 0 ELSE 1 END) AS iq, SUM(CASE WHEN case_id LIKE 'kv-%' THEN 1 ELSE 0 END) AS kv FROM solved WHERE user_id = ?", id);
+      const r = await one("SELECT SUM(CASE WHEN case_id LIKE 'kv-%' THEN 0 ELSE 1 END) AS iq, SUM(CASE WHEN case_id LIKE 'kv-%' AND case_id NOT LIKE 'kv-rs-%' THEN 1 ELSE 0 END) AS kv, SUM(CASE WHEN case_id LIKE 'kv-rs-%' THEN 1 ELSE 0 END) AS rs FROM solved WHERE user_id = ?", id);
       return { iq: r?.iq || 0, kv: r?.kv || 0 };
     },
     putLook: (id, look, now) => run('INSERT INTO looks (user_id, look, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET look = excluded.look, updated_at = excluded.updated_at', id, look, now),

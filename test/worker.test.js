@@ -442,3 +442,27 @@ test("karta: inline so'rovga bot GitHub Pages'dagi kartani laqab va unvon bilan 
   await processUpdate({ inline_query: { id: 'q2', from: { id: 52 }, query: 'detektiv b-karvon' } }, {}, deps);
   assert.notEqual(calls.at(-1)[1].results[0].photo_url.split('/').pop(), 'b-karvon.jpg');
 });
+
+// ------------------------------------------------------------------ Ulug'bek rasadxonasi (server tekshiruvi)
+import { OPTICS_LEVELS as RS } from '../public/app/karvon/optics-levels.js';
+test("Rasadxona: halol yechim o'tadi, soxta joylashuv va juda tez yechim rad etiladi", async () => {
+  const db = memDb();
+  for (const l of RS) {
+    const r = await playKv(db, 61, l.id, { place: l.sol, steps: 1, hints: 0, saw: false });
+    assert.equal(r.ok, true, `${l.id}: ${r.reason}`);
+    assert.equal(r.stars, 3);
+  }
+  assert.equal(db.scores.get(61).cases, 35);
+  assert.equal((await db.countSolved(61)).rs, 35);
+  assert.equal((await db.countSolved(61)).kv, 0, "rasadxona Ipak yo'li hisobiga qo'shilmaydi");
+  const l = RS[10];
+  const db2 = memDb();
+  assert.equal((await playKv(db2, 62, l.id, { place: [], steps: 1, hints: 0 })).ok, false);
+  assert.equal((await playKv(db2, 66, l.id, { place: [...l.sol, { x: 99, y: 0, t: 'm', o: '/' }], steps: 1, hints: 0 })).ok, false);
+  assert.equal((await playKv(db2, 67, l.id, { place: l.sol.map((p) => ({ ...p, t: 'm', o: '/' })), steps: 1, hints: 0 })).ok, false);
+  assert.match((await playKv(db2, 64, l.id, { place: l.sol, steps: 1, hints: 0 }, 1500)).reason, /tez/);
+  assert.equal((await playKv(db2, 65, l.id, { place: l.sol, steps: 0, hints: 0 })).ok, false);
+  // 3 marta yoqib yechsa — 2 yulduz
+  const db3 = memDb();
+  assert.equal((await playKv(db3, 63, l.id, { place: l.sol, steps: 3, hints: 0 })).stars, 2);
+});

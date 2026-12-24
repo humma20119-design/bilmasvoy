@@ -26,6 +26,7 @@ export const OUTFITS = [
   { id: 'b-mundir', base: 'boy', name: 'Agentlik mundiri', rare: 'iq', ready: true },
   { id: 'b-karvon', base: 'boy', name: 'Karvonboshi', rare: 'karvon', ready: true },
   { id: 'b-oltin', base: 'boy', name: 'Oltin lupa egasi', rare: 'rank', ready: true },
+  { id: 'b-munajjim', base: 'boy', name: 'Rasadxona munajjimi', rare: 'rasad' },
 
   { id: 'g-oddiy', base: 'girl', name: "Atlas ko'ylak", price: 0, ready: true },
   { id: 'g-plashch', base: 'girl', name: 'Detektiv plashi', price: 250, ready: true },
@@ -42,6 +43,7 @@ export const OUTFITS = [
   { id: 'g-mundir', base: 'girl', name: 'Agentlik mundiri', rare: 'iq', ready: true },
   { id: 'g-karvon', base: 'girl', name: 'Karvonboshi', rare: 'karvon', ready: true },
   { id: 'g-oltin', base: 'girl', name: 'Oltin lupa egasi', rare: 'rank', ready: true },
+  { id: 'g-munajjim', base: 'girl', name: 'Rasadxona munajjimi', rare: 'rasad' },
 ];
 
 export const PETS = [
@@ -68,11 +70,12 @@ export const ITEM = Object.fromEntries([...OUTFITS, ...PETS, ...GADGETS].map((i)
 export const RARE = {
   iq: { text: "Izquvarning 30 ta ishini yoping", need: 30 },
   karvon: { text: "Ipak yo'lining 35 ta jumbog'ini yeching", need: 35 },
+  rasad: { text: "Ulug'bek rasadxonasining 35 ta jumbog'ini yeching", need: 35 },
   rank: { text: "«Bosh inspektor» unvoniga yeting (5000 tajriba)", need: 5000 },
 };
 
 /** Noyob shartlar bajarilganmi: { iq: yopilgan ishlar, karvon: yechilgan jumboqlar, xp } */
-export const rareOk = (key, p) => (key === 'iq' ? p.iq >= RARE.iq.need : key === 'karvon' ? p.karvon >= RARE.karvon.need : key === 'rank' ? p.xp >= RARE.rank.need : false);
+export const rareOk = (key, p) => (key === 'rank' ? p.xp >= RARE.rank.need : RARE[key] ? (p[key] || 0) >= RARE[key].need : false);
 
 /** Qahramon uchun boshlang'ich obraz: tekinlardan birinchisi, u hali tayyor bo'lmasa — birinchi tayyor obraz. */
 export function starter(base) {
