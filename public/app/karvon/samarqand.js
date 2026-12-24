@@ -1,7 +1,7 @@
 // Samarqand — daryodan o'tish: sahna, sal, qahramonlarni bosib boshqarish. (SVU)
 import { LEVELS, BEST, cross, solve, initial, isGoal } from './river.js';
 import { art, WIDE, SMALL } from './art.js';
-import { stars3, fx } from './common.js';
+import { shell, fx } from './common.js';
 
 // ------------------------------------------------------------------ sahna (fon)
 
@@ -128,54 +128,40 @@ const RAFT = (cap) => {
 
 // ------------------------------------------------------------------ o'yin ekrani
 
-const tg = () => window.Telegram?.WebApp;
-
 export function playRiver(el, ctx, levelId) {
   const level = LEVELS.find((l) => l.id === levelId);
   const best = BEST[level.id];
   const ids = Object.keys(level.cast);
   let st = initial(level);
   let raft = []; // salda turganlar
-  let steps = 0;
-  let hints = 0;
-  let sawSolution = false;
-  let startedAt = Date.now();
   let busy = false;
   let history = []; // bekor qilish uchun
-  let over = false;
 
-  const cityName = 'Samarqand';
-  el.classList.add('kv');
-  el.innerHTML = `
-    <div class="topbar kv-top"><button class="back" data-act="back" aria-label="Orqaga"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg></button>
-      <div class="where"><small>${cityName} · ${LEVELS.indexOf(level) + 1}/${LEVELS.length}</small><b>${ctx.esc(level.title)}</b></div>
-      <div class="kv-chip" aria-label="Qadamlar va vaqt"><span>Qadam <b data-steps>0</b><small>/${best}</small></span><span><b data-time>0:00</b></span></div>
-    </div>
-    <div class="kv-rules">
-      <ul>
-        ${level.notes.map((n) => `<li>${ctx.esc(n)}</li>`).join('')}
-        ${level.rules.map((r) => `<li class="rule">${ctx.esc(r.short)}</li>`).join('')}
-      </ul>
-      <div class="kv-rules-links"><button class="kv-link" data-brief>Shart</button><button class="kv-link" data-solution>O'qituvchi uchun: yechim</button></div>
-    </div>
-    <div class="kv-scene" data-scene style="--cap:${level.cap};--k:${ids.length <= 4 ? 1.25 : ids.length <= 6 ? 1 : ids.length <= 8 ? 0.9 : 0.8}">
-      ${SCENE}
+  const k = ids.length <= 4 ? 1.25 : ids.length <= 6 ? 1 : ids.length <= 8 ? 0.9 : 0.8;
+  const ui = shell(el, ctx, {
+    city: 'Samarqand',
+    index: LEVELS.indexOf(level),
+    total: LEVELS.length,
+    level,
+    best,
+    unit: 'suzish',
+    goal: "Hammani narigi (yuqoridagi) qirg'oqqa o'tkazish",
+    notes: level.notes,
+    rules: level.rules,
+    howto: 'Qahramonni bosing — salga chiqadi, yana bossangiz — tushadi.',
+    ratio: 546 / 390,
+    k,
+    winTitle: "Hamma o'tdi!",
+    sceneHtml: `${SCENE}
       <div class="kv-bank far l" data-bank="1"></div><div class="kv-bank far r" data-bank="1r"></div>
-      <div class="kv-raft at-0" data-raft><div class="kv-deck" data-deck></div>${RAFT(level.cap)}<div class="kv-reflect">${RAFT(level.cap)}</div></div>
-      <div class="kv-bank near" data-bank="0"></div>
-      <div class="kv-flash" data-flash></div>
-      <p class="kv-tip" data-tip>Qahramonni bosing — salga chiqadi, so'ng «Suzish»</p>
-    </div>
-    <div class="kv-dock" data-dock>
-      <div class="kv-controls">
-        <button class="kv-btn ghost" data-hint>Maslahat</button>
-        <button class="kv-btn main" data-go>Suzish</button>
-        <button class="kv-btn ghost" data-reset>Qaytadan</button>
-      </div>
-    </div>
-    <p class="kv-skill">Rivojlantiradi: bir necha qadam oldinni rejalashtirish, qoidalarni bir vaqtda hisobga olish.</p>
-  `;
-  const scene = el.querySelector('[data-scene]');
+      <div class="kv-raft at-0" data-raft style="--cap:${level.cap}"><div class="kv-deck" data-deck></div>${RAFT(level.cap)}<div class="kv-reflect">${RAFT(level.cap)}</div></div>
+      <div class="kv-bank near" data-bank="0"></div>`,
+    action: { label: 'Suzish', run: go },
+    hint,
+    reset,
+    solution: () => solve(level).map((rs, i) => `${rs.map((id) => level.cast[id].name).join(' + ')} → ${i % 2 === 0 ? "narigi qirg'oqqa" : 'orqaga'}`),
+  });
+  const { scene } = ui;
   const raftEl = el.querySelector('[data-raft]');
   const deck = el.querySelector('[data-deck]');
   const near = el.querySelector('[data-bank="0"]');
@@ -183,7 +169,6 @@ export function playRiver(el, ctx, levelId) {
   const farR = el.querySelector('[data-bank="1r"]');
   // Narigi qirg'oqda o'rta joy sal uchun bo'sh qoladi: tushganlar chap va o'ng tomonga bo'linadi.
   const bankEl = (side) => (side === 0 ? near : farL.children.length <= farR.children.length ? farL : farR);
-  const tip = el.querySelector('[data-tip]');
 
   const token = (id) => {
     const c = level.cast[id];
@@ -210,17 +195,13 @@ export function playRiver(el, ctx, levelId) {
     const dx = a.left - b.left;
     const dy = a.top - b.top;
     t.animate(
-      [
-        { transform: `translate(${dx}px, ${dy}px)` },
-        { transform: `translate(${dx / 2}px, ${dy / 2 - 34}px)`, offset: 0.5 },
-        { transform: 'translate(0,0)' },
-      ],
+      [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: `translate(${dx / 2}px, ${dy / 2 - 34}px)`, offset: 0.5 }, { transform: 'translate(0,0)' }],
       { duration: 420, easing: 'cubic-bezier(.3,.7,.4,1)' },
     );
   }
 
   function tap(id) {
-    if (busy || over) return;
+    if (busy || ui.over()) return;
     if (raft.includes(id)) {
       raft = raft.filter((x) => x !== id);
       moveTo(id, bankEl(st.boat));
@@ -228,7 +209,7 @@ export function playRiver(el, ctx, levelId) {
     } else if (st.side[id] === st.boat) {
       if (raft.length >= level.cap) {
         ctx.toast(`Salda faqat ${level.cap} o'rin bor`);
-        return shake(raftEl);
+        return fx.shake(raftEl, ctx);
       }
       raft.push(id);
       moveTo(id, deck);
@@ -243,31 +224,22 @@ export function playRiver(el, ctx, levelId) {
   }
 
   function updateTip() {
-    if (!raft.length) tip.textContent = "Qahramonni bosing — salga chiqadi, so'ng «Suzish»";
-    else tip.textContent = `Salda: ${raft.map((id) => level.cast[id].name).join(', ')}${level.maxWeight ? ` (${raft.reduce((t, id) => t + (level.cast[id].weight || 0), 0)} kg)` : ''}`;
+    if (!raft.length) ui.tip("Qahramonni bosing — salga chiqadi, so'ng «Suzish»");
+    else ui.tip(`Salda: ${raft.map((id) => level.cast[id].name).join(', ')}${level.maxWeight ? ` (${raft.reduce((t, id) => t + (level.cast[id].weight || 0), 0)} kg)` : ''}`);
   }
-
-  function shake(node) {
-    node.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 360 });
-    ctx.notify('error');
-  }
-
-  function clearGlow() {
-    el.querySelectorAll('.kv-tok.glow').forEach((t) => t.classList.remove('glow'));
-  }
+  const clearGlow = () => el.querySelectorAll('.kv-tok.glow').forEach((t) => t.classList.remove('glow'));
 
   function go() {
-    if (busy || over) return;
+    if (busy) return;
     const r = cross(level, st, raft);
     if (!r.ok) {
       ctx.toast(r.error);
       ctx.sfx('bad');
-      return shake(raftEl);
+      return fx.shake(raftEl, ctx);
     }
     busy = true;
     history.push({ st, raft: [...raft] });
-    steps += 1;
-    el.querySelector('[data-steps]').textContent = steps;
+    ui.step();
     ctx.sfx('page');
     ctx.haptic('medium');
     raftEl.classList.add('moving');
@@ -279,19 +251,15 @@ export function playRiver(el, ctx, levelId) {
       st = r.state;
       busy = false;
       if (r.broken) return broken(r.broken);
-      if (isGoal(level, st)) return win();
+      if (isGoal(level, st)) return ui.win();
       updateTip();
     }, dur);
   }
 
   function broken(b) {
-    over = true;
-    ctx.sfx('bad');
-    ctx.notify('error');
     const [a, v] = b.who;
     const ta = toks[a];
     const tv = toks[v];
-    scene.classList.add('alarm');
     if (ta && tv && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const ra = ta.getBoundingClientRect();
       const rv = tv.getBoundingClientRect();
@@ -300,33 +268,20 @@ export function playRiver(el, ctx, levelId) {
         { duration: 700, easing: 'ease-out', fill: 'forwards' },
       );
       tv.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(8deg)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(0)' }], { duration: 600, delay: 300 });
-      scene.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(6px,-3px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'translate(0,0)' }], { duration: 450, delay: 350 });
     }
-    setTimeout(() => {
-      ctx.openSheet(
-        `<div class="kv-sheet">
-          <h2>Qoida buzildi!</h2>
-          <p class="kv-broken">${ctx.esc(b.rule.text)} <small>(${b.where === 'sal' ? 'salda' : `${b.where} qirg'oqda`})</small></p>
-          <p>Yaqin keldingiz! Oldindan bir-ikki qadamni o'ylab ko'ring: kim kim bilan qolyapti?</p>
-          <button class="kv-btn main wide" data-undo>Oxirgi suzishni bekor qilish</button>
-          <button class="kv-btn ghost wide" data-restart>Qaytadan boshlash</button>
-        </div>`,
-        (sh) => {
-          sh.querySelector('[data-undo]').onclick = () => (ctx.closeSheet(), undo());
-          sh.querySelector('[data-restart]').onclick = () => (ctx.closeSheet(), reset());
-        },
-      );
-    }, 1100);
+    ui.fail(
+      { text: b.rule.text, where: b.where === 'sal' ? 'salda' : `${b.where} qirg'oqda`, advice: 'Oldindan bir-ikki qadamni o\'ylab ko\'ring: kim kim bilan qolyapti?' },
+      undo,
+      reset,
+    );
   }
 
   function layout() {
-    // Joylashuvni holatga qarab qayta quradi (bekor qilish va qaytadan boshlashda)
     raftEl.className = `kv-raft at-${st.boat}`;
     ids.forEach((id) => {
-      toks[id].getAnimations().forEach((a) => a.cancel());
+      toks[id].getAnimations().forEach((x) => x.cancel());
       (raft.includes(id) ? deck : bankEl(st.side[id])).append(toks[id]);
     });
-    scene.classList.remove('alarm');
     updateTip();
   }
 
@@ -335,130 +290,30 @@ export function playRiver(el, ctx, levelId) {
     if (!h) return reset();
     st = h.st;
     raft = h.raft;
-    over = false;
     layout();
   }
 
   function reset() {
     st = initial(level);
     raft = [];
-    steps = 0;
     history = [];
-    over = false;
-    startedAt = Date.now();
-    el.querySelector('[data-steps]').textContent = 0;
+    ui.restartClock();
+    scene.classList.remove('alarm', 'won');
     layout();
   }
 
   function hint() {
-    if (busy || over) return;
+    if (busy) return;
     const path = solve(level, st);
     if (!path) return ctx.toast("Bu holatdan yechim yo'q — qaytadan boshlang");
     const next = path[0];
-    hints += 1;
+    ui.hintUsed();
     clearGlow();
     next.forEach((id) => toks[id].classList.add('glow'));
-    tip.textContent = `Maslahat: keyingi suzishda salda ${next.map((id) => level.cast[id].name).join(' va ')} bo'lsin. Tugashiga yana ${path.length} ta suzish.`;
-    ctx.sfx('clue');
+    ui.tip(`Maslahat: keyingi suzishda salda ${next.map((id) => level.cast[id].name).join(' va ')} bo'lsin. Tugashiga yana ${path.length} ta suzish.`);
   }
 
-  function showSolution() {
-    const path = solve(level);
-    const sideName = (i) => (i % 2 === 0 ? 'narigi qirg\'oqqa' : 'orqaga');
-    ctx.openSheet(
-      `<div class="kv-sheet">
-        <h2>Yechim (${path.length} suzish)</h2>
-        <p class="kv-muted">O'qituvchi uchun. Bolaga avval o'zi o'ylab ko'rishiga imkon bering — yechimni ko'rgandan keyin bu darajada yulduz berilmaydi.</p>
-        <ol class="kv-steps">${path.map((rs, i) => `<li>${rs.map((id) => level.cast[id].name).join(' + ')} → ${sideName(i)}</li>`).join('')}</ol>
-        <button class="kv-btn main wide" data-ok>Yopish</button>
-      </div>`,
-      (sh) => (sh.querySelector('[data-ok]').onclick = ctx.closeSheet),
-    );
-    sawSolution = true;
-  }
-
-  function win() {
-    over = true;
-    const sec = Math.round((Date.now() - startedAt) / 1000);
-    const starsN = sawSolution ? 0 : hints === 0 && steps === best ? 3 : steps <= best + 4 && hints <= 1 ? 2 : 1;
-    const prev = ctx.progress(level.id);
-    ctx.saveProgress(level.id, { stars: Math.max(starsN, prev?.stars || 0), steps: Math.min(steps, prev?.steps || Infinity), done: true });
-    ctx.sfx('confess');
-    ctx.notify('success');
-    fx.confetti(scene);
-    scene.classList.add('won');
-    setTimeout(() => {
-      const next = ctx.nextLevel(level.id);
-      ctx.openSheet(
-        `<div class="kv-sheet win">
-          <h2>Hamma o'tdi!</h2>
-          <div class="kv-stars">${stars3(starsN)}</div>
-          <p>Siz <b>${steps}</b> suzishda yechdingiz, ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} da. Eng yaxshi natija: <b>${best}</b> suzish.</p>
-          ${sawSolution ? '<p class="kv-muted">Yechim ko\'rilgani uchun yulduz berilmadi.</p>' : steps > best ? `<p>Kamroq qadamda yecha olasizmi? Bunga ${best} suzish yetadi.</p>` : '<p><b>Mukammal!</b> Eng qisqa yo\'lni topdingiz.</p>'}
-          ${next ? '<button class="kv-btn main wide" data-next>Keyingi daraja</button>' : ''}
-          <button class="kv-btn ghost wide" data-again>Yana bir bor</button>
-          <button class="kv-btn ghost wide" data-map>Shaharga qaytish</button>
-        </div>`,
-        (sh) => {
-          sh.querySelector('[data-next]')?.addEventListener('click', () => (ctx.closeSheet(), ctx.openLevel(next)));
-          sh.querySelector('[data-again]').onclick = () => (ctx.closeSheet(), ctx.openLevel(level.id));
-          sh.querySelector('[data-map]').onclick = () => (ctx.closeSheet(), ctx.back());
-        },
-      );
-    }, 1400);
-  }
-
-  el.querySelector('[data-go]').onclick = go;
-  el.querySelector('[data-hint]').onclick = hint;
-  el.querySelector('[data-reset]').onclick = () => (ctx.haptic(), reset());
-  el.querySelector('[data-solution]').onclick = showSolution;
-  el.querySelector('[data-brief]').onclick = brief;
   updateTip();
-  brief();
-
-  // Sahna ekranga to'liq sig'sin: tugmalar va qahramonlar bir qarashda ko'rinadi.
-  const baseK = Number(scene.style.getPropertyValue('--k')) || 1;
-  function fit() {
-    if (!el.isConnected) return removeEventListener('resize', fit);
-    scene.style.width = '';
-    const top = scene.getBoundingClientRect().top + scrollY;
-    const dockH = el.querySelector('[data-dock]').offsetHeight;
-    const avail = (tg()?.viewportStableHeight || innerHeight) - top - dockH - 8;
-    const full = Math.min(el.clientWidth - 16, 430);
-    const w = Math.max(280, Math.min(full, (avail * 390) / 546));
-    scene.style.width = `${w}px`;
-    scene.style.setProperty('--k', String(baseK * Math.min(1, w / 374)));
-  }
-  requestAnimationFrame(fit);
-  addEventListener('resize', fit);
-
-  function brief() {
-    ctx.openSheet(
-      `<div class="kv-sheet">
-        <h2>${ctx.esc(level.title)}</h2>
-        <p>${ctx.esc(level.story)}</p>
-        <p><b>Maqsad:</b> hammani narigi (yuqoridagi) qirg'oqqa o'tkazish.</p>
-        <ul class="kv-brief">
-          ${level.notes.map((n) => `<li>${ctx.esc(n)}</li>`).join('')}
-          ${level.rules.map((r) => `<li class="rule">${ctx.esc(r.text)}</li>`).join('')}
-        </ul>
-        <p class="kv-muted">Qahramonni bosing — salga chiqadi, yana bossangiz — tushadi. Eng qisqa yechim: ${best} suzish.</p>
-        <button class="kv-btn main wide" data-ok>Boshlash</button>
-      </div>`,
-      (sh) =>
-        (sh.querySelector('[data-ok]').onclick = () => {
-          ctx.closeSheet();
-          startedAt = Date.now();
-        }),
-    );
-  }
-
-  const timer = setInterval(() => {
-    if (!el.isConnected) return clearInterval(timer);
-    if (over) return;
-    const sec = Math.round((Date.now() - startedAt) / 1000);
-    el.querySelector('[data-time]').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-  }, 1000);
 }
 
 export { LEVELS };

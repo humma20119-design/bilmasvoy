@@ -1,15 +1,25 @@
-// Karvon — umumiy yordamchilar: yulduzlar, g'alaba effekti. (SVU)
+// Karvon — umumiy qism: o'yin ekrani qobig'i (panel, qoidalar, shart, taymer, maslahat, yechim, g'alaba, xato),
+// yulduzlar va g'alaba effekti. Har bir shahar faqat o'z sahnasi va mantig'ini beradi. (SVU)
 
 const STAR = '<path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/>';
+const BACK = '<svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg>';
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function stars3(n) {
   return [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="kv-star${i < n ? ' on' : ''}" style="--i:${i}">${STAR}</svg>`).join('');
 }
 
+/** Yulduzlar: yechim ko'rilgan — 0; eng qisqa yo'l va maslahatsiz — 3; yaqin (≤ best+4) va ≤1 maslahat — 2; aks holda 1. */
+export function starsFor({ steps, best, hints, sawSolution }) {
+  if (sawSolution) return 0;
+  if (hints === 0 && steps <= best) return 3;
+  if (steps <= best + 4 && hints <= 1) return 2;
+  return 1;
+}
+
 export const fx = {
-  /** Konfetti va quyosh nurlari (sahna ustida). */
   confetti(scene) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (reduced()) return;
     const layer = document.createElement('div');
     layer.className = 'kv-confetti';
     const colors = ['#E2B24A', '#C8283A', '#1F7A5C', '#2B4FA8', '#F7F0E0', '#3FB3C2', '#E8508A'];
@@ -23,4 +33,213 @@ export const fx = {
     scene.append(rays, layer);
     setTimeout(() => (layer.remove(), rays.remove()), 4200);
   },
+  shake(node, ctx) {
+    node.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 360 });
+    ctx?.notify('error');
+  },
+  quake(node) {
+    if (reduced()) return;
+    node.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(6px,-3px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'translate(0,0)' }], { duration: 450, delay: 300 });
+  },
 };
+
+/**
+ * O'yin ekrani qobig'i.
+ * o: { city, index, total, level, best, unit ('suzish'|'harakat'…), notes[], rules[{text, short}], goal, howto,
+ *      sceneHtml, ratio (balandlik/kenglik), k (qahramon o'lchami), action: { label, run }, solution() → [matnlar] }
+ * Qaytaradi: { el, scene, tip(text), step(), steps(), over(bool), fail(info, onUndo, onRestart), win(), restartClock(), hintUsed() }
+ */
+export function shell(el, ctx, o) {
+  const { level, best } = o;
+  const unit = o.unit || 'harakat';
+  let steps = 0;
+  let hints = 0;
+  let sawSolution = false;
+  let startedAt = Date.now();
+  let isOver = false;
+
+  el.classList.add('kv');
+  el.innerHTML = `
+    <div class="topbar kv-top"><button class="back" data-act="back" aria-label="Orqaga">${BACK}</button>
+      <div class="where"><small>${ctx.esc(o.city)} · ${o.index + 1}/${o.total}</small><b>${ctx.esc(level.title)}</b></div>
+      <div class="kv-chip" aria-label="Qadamlar va vaqt"><span>Qadam <b data-steps>0</b><small>/${best}</small></span><span><b data-time>0:00</b></span></div>
+    </div>
+    <div class="kv-rules">
+      <ul>
+        ${o.goal ? `<li class="goal">${ctx.esc(o.goal)}</li>` : ''}
+        ${o.notes.map((n) => `<li>${ctx.esc(n)}</li>`).join('')}
+        ${o.rules.map((r) => `<li class="rule">${ctx.esc(r.short)}</li>`).join('')}
+      </ul>
+      <div class="kv-rules-links"><button class="kv-link" data-brief>Shart</button><button class="kv-link" data-solution>O'qituvchi uchun: yechim</button></div>
+    </div>
+    <div class="kv-scene ${o.sceneClass || ''}" data-scene style="--k:${o.k || 1};--ratio:${o.ratio}">
+      ${o.sceneHtml}
+      <div class="kv-flash"></div>
+      <p class="kv-tip" data-tip></p>
+    </div>
+    <div class="kv-dock" data-dock>
+      <div class="kv-controls">
+        <button class="kv-btn ghost" data-hint>Maslahat</button>
+        <button class="kv-btn main" data-go ${o.action ? '' : 'hidden'}>${o.action ? ctx.esc(o.action.label) : ''}</button>
+        <button class="kv-btn ghost" data-reset>Qaytadan</button>
+      </div>
+    </div>
+    <p class="kv-skill">Rivojlantiradi: ${ctx.esc(o.skill || 'bir necha qadam oldinni rejalashtirish, qoidalarni bir vaqtda hisobga olish')}.</p>`;
+  if (!o.action) el.querySelector('.kv-controls').classList.add('two');
+  const scene = el.querySelector('[data-scene]');
+  const tipEl = el.querySelector('[data-tip]');
+
+  const api = {
+    el,
+    scene,
+    tip(text) {
+      tipEl.textContent = text || '';
+      tipEl.hidden = !text;
+    },
+    step() {
+      steps += 1;
+      el.querySelector('[data-steps]').textContent = steps;
+    },
+    steps: () => steps,
+    over: (v) => (v === undefined ? isOver : (isOver = v)),
+    hintUsed() {
+      hints += 1;
+      ctx.sfx('clue');
+    },
+    restartClock() {
+      steps = 0;
+      isOver = false;
+      startedAt = Date.now();
+      el.querySelector('[data-steps]').textContent = 0;
+    },
+    fail(info, onUndo, onRestart) {
+      isOver = true;
+      ctx.sfx('bad');
+      ctx.notify('error');
+      scene.classList.add('alarm');
+      fx.quake(scene);
+      setTimeout(() => {
+        ctx.openSheet(
+          `<div class="kv-sheet">
+            <h2>${ctx.esc(info.title || 'Qoida buzildi!')}</h2>
+            <p class="kv-broken">${ctx.esc(info.text)}${info.where ? ` <small>(${ctx.esc(info.where)})</small>` : ''}</p>
+            <p>Yaqin keldingiz! ${ctx.esc(info.advice || "Oldindan bir-ikki qadamni o'ylab ko'ring.")}</p>
+            ${onUndo ? '<button class="kv-btn main wide" data-undo>Oxirgi harakatni bekor qilish</button>' : ''}
+            <button class="kv-btn ${onUndo ? 'ghost' : 'main'} wide" data-restart>Qaytadan boshlash</button>
+          </div>`,
+          (sh) => {
+            sh.querySelector('[data-undo]')?.addEventListener('click', () => {
+              ctx.closeSheet();
+              scene.classList.remove('alarm');
+              isOver = false;
+              onUndo();
+            });
+            sh.querySelector('[data-restart]').onclick = () => {
+              ctx.closeSheet();
+              scene.classList.remove('alarm');
+              onRestart();
+            };
+          },
+        );
+      }, info.delay ?? 1100);
+    },
+    win(extra = '') {
+      isOver = true;
+      const sec = Math.round((Date.now() - startedAt) / 1000);
+      const n = starsFor({ steps, best, hints, sawSolution });
+      const prev = ctx.progress(level.id);
+      ctx.saveProgress(level.id, { stars: Math.max(n, prev?.stars || 0), steps: Math.min(steps, prev?.steps || Infinity), done: true });
+      ctx.sfx('confess');
+      ctx.notify('success');
+      fx.confetti(scene);
+      scene.classList.add('won');
+      setTimeout(() => {
+        const next = ctx.nextLevel(level.id);
+        ctx.openSheet(
+          `<div class="kv-sheet win">
+            <h2>${ctx.esc(o.winTitle || 'Bajarildi!')}</h2>
+            <div class="kv-stars">${stars3(n)}</div>
+            <p>Siz <b>${steps}</b> ${unit}da yechdingiz, ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} da. Eng yaxshi natija: <b>${best}</b> ${unit}.</p>
+            ${extra}
+            ${sawSolution ? '<p class="kv-muted">Yechim ko\'rilgani uchun yulduz berilmadi.</p>' : steps > best ? `<p>Kamroq qadamda yecha olasizmi? Bunga ${best} ${unit} yetadi.</p>` : "<p><b>Mukammal!</b> Eng qisqa yo'lni topdingiz.</p>"}
+            ${next ? '<button class="kv-btn main wide" data-next>Keyingi daraja</button>' : ''}
+            <button class="kv-btn ghost wide" data-again>Yana bir bor</button>
+            <button class="kv-btn ghost wide" data-map>Shaharga qaytish</button>
+          </div>`,
+          (sh) => {
+            sh.querySelector('[data-next]')?.addEventListener('click', () => (ctx.closeSheet(), ctx.openLevel(next)));
+            sh.querySelector('[data-again]').onclick = () => (ctx.closeSheet(), ctx.openLevel(level.id));
+            sh.querySelector('[data-map]').onclick = () => (ctx.closeSheet(), ctx.back());
+          },
+        );
+      }, 1400);
+    },
+  };
+
+  function brief() {
+    ctx.openSheet(
+      `<div class="kv-sheet">
+        <h2>${ctx.esc(level.title)}</h2>
+        <p>${ctx.esc(level.story)}</p>
+        ${o.goal ? `<p><b>Maqsad:</b> ${ctx.esc(o.goal)}.</p>` : ''}
+        <ul class="kv-brief">
+          ${o.notes.map((n) => `<li>${ctx.esc(n)}</li>`).join('')}
+          ${o.rules.map((r) => `<li class="rule">${ctx.esc(r.text)}</li>`).join('')}
+        </ul>
+        <p class="kv-muted">${ctx.esc(o.howto)} Eng qisqa yechim: ${best} ${unit}.</p>
+        <button class="kv-btn main wide" data-ok>Boshlash</button>
+      </div>`,
+      (sh) =>
+        (sh.querySelector('[data-ok]').onclick = () => {
+          ctx.closeSheet();
+          startedAt = Date.now();
+        }),
+    );
+  }
+
+  function showSolution() {
+    const lines = o.solution();
+    sawSolution = true;
+    ctx.openSheet(
+      `<div class="kv-sheet">
+        <h2>Yechim (${lines.length} ${unit})</h2>
+        <p class="kv-muted">O'qituvchi uchun. Bolaga avval o'zi o'ylab ko'rishiga imkon bering — yechimni ko'rgandan keyin bu darajada yulduz berilmaydi.</p>
+        <ol class="kv-steps">${lines.map((t) => `<li>${ctx.esc(t)}</li>`).join('')}</ol>
+        <button class="kv-btn main wide" data-ok>Yopish</button>
+      </div>`,
+      (sh) => (sh.querySelector('[data-ok]').onclick = ctx.closeSheet),
+    );
+  }
+
+  el.querySelector('[data-brief]').onclick = brief;
+  el.querySelector('[data-solution]').onclick = showSolution;
+  if (o.action) el.querySelector('[data-go]').onclick = () => !isOver && o.action.run();
+  el.querySelector('[data-hint]').onclick = () => !isOver && o.hint();
+  el.querySelector('[data-reset]').onclick = () => (ctx.haptic(), o.reset());
+
+  // Sahna ekranga to'liq sig'sin: tugmalar va qahramonlar bir qarashda ko'rinadi.
+  const baseK = o.k || 1;
+  function fit() {
+    if (!el.isConnected) return removeEventListener('resize', fit);
+    scene.style.width = '';
+    const top = scene.getBoundingClientRect().top + scrollY;
+    const dockH = el.querySelector('[data-dock]').offsetHeight;
+    const avail = (window.Telegram?.WebApp?.viewportStableHeight || innerHeight) - top - dockH - 8;
+    const full = Math.min(el.clientWidth - 16, 430);
+    const w = Math.max(280, Math.min(full, avail / o.ratio));
+    scene.style.width = `${w}px`;
+    scene.style.setProperty('--k', String(baseK * Math.min(1, w / 374)));
+  }
+  requestAnimationFrame(fit);
+  addEventListener('resize', fit);
+
+  const timer = setInterval(() => {
+    if (!el.isConnected) return clearInterval(timer);
+    if (isOver) return;
+    const sec = Math.round((Date.now() - startedAt) / 1000);
+    el.querySelector('[data-time]').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  }, 1000);
+
+  brief();
+  return api;
+}

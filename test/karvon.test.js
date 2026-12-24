@@ -61,3 +61,38 @@ test('Samarqand: maslahat (BFS) oraliq holatdan ham ishlaydi va tez', () => {
   assert.equal(rest.length, full.length - 5);
   assert.ok(performance.now() - t < 200);
 });
+
+import * as J from '../public/app/karvon/jugs.js';
+
+test("Buxoro: har bir daraja yechiladi, eng qisqa yechim BEST ga teng, qiyinlik o'sib boradi", () => {
+  let prev = 0;
+  for (const l of J.LEVELS) {
+    const path = J.solve(l);
+    assert.ok(path, `${l.id}: yechim yo'q`);
+    assert.equal(path.length, J.BEST[l.id], l.id);
+    assert.ok(path.length >= prev, `${l.id}: oldingisidan oson`);
+    prev = path.length;
+    let a = [...l.start];
+    for (const [f, t] of path) {
+      const r = J.pour(l, a, f, t);
+      assert.ok(r.ok, `${l.id}: ${f}->${t}`);
+      a = r.amounts;
+      assert.equal(J.overflowed(l, a), null);
+    }
+    assert.ok(J.isGoal(l, a));
+    assert.ok(l.goalText && l.story);
+  }
+});
+
+test("Buxoro: quyish qoidalari", () => {
+  const [b1, , b3] = J.LEVELS;
+  assert.deepEqual(J.pour(b1, [0, 0], 'ariq', 1).amounts, [0, 5]);
+  assert.deepEqual(J.pour(b1, [0, 5], 1, 0).amounts, [3, 2]);
+  assert.match(J.pour(b1, [0, 0], 0, 1).error, /bo'sh/);
+  assert.match(J.pour(b3, [0, 0, 3], 2, 0).error, /qaytarib/);
+  assert.match(J.pour(b3, [0, 0, 0], 'ariq', 2).error, /Dalaga/);
+  const noAriq = J.LEVELS.find((l) => !l.ariq);
+  assert.equal(J.pour(noAriq, noAriq.start, 0, 'ariq').ok, false);
+  // Dalaga ortiqcha quyish — tuzatib bo'lmaydigan xato
+  assert.equal(J.overflowed(b3, [0, 0, 8]).name, 'Dala');
+});

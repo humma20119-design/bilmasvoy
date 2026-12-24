@@ -6,6 +6,7 @@
 import { DEFS } from './art.js';
 import { stars3 } from './common.js';
 import { playRiver, LEVELS as RIVER } from './samarqand.js';
+import { playJugs, LEVELS as JUGS } from './buxoro.js';
 
 export const CITIES = [
   {
@@ -17,7 +18,7 @@ export const CITIES = [
     play: playRiver,
     at: [205, 212],
   },
-  { id: 'buxoro', name: 'Buxoro', puzzle: 'Ariq va ko\'zalar', intro: "Buxoroda suv qadrli. Turli hajmdagi ko'zalar bilan aniq miqdorda suv o'lchang va dalalarga taqsimlang.", levels: [], at: [150, 192] },
+  { id: 'buxoro', name: 'Buxoro', puzzle: "Ariq va ko'zalar", intro: "Buxoroda suv qadrli. O'lchov chizig'i yo'q ko'zalar bilan aniq miqdorda suv o'lchang, bo'ling va dalalarga taqsimlang.", levels: JUGS, play: playJugs, at: [150, 192] },
   { id: 'xiva', name: 'Xiva', puzzle: 'Ichan qal\'a ko\'chalari', intro: "Ichan qal'aning tor ko'chalari aravalar bilan to'lib ketgan. Aravalarni surib, karvonga yo'l oching.", levels: [], at: [66, 150] },
   { id: 'qoqon', name: "Qo'qon", puzzle: 'Ko\'prik va fonar', intro: "Tun. Tor ko'prikdan faqat fonar bilan o'tish mumkin, fonar esa bitta. Har kim har xil tezlikda yuradi.", levels: [], at: [322, 148] },
   { id: 'toshkent', name: 'Toshkent', puzzle: 'Zargarning tarozisi', intro: "Karvonning so'nggi manzili. Zargar tangalar orasidan soxtasini topishni so'radi — tarozidan bir necha marta foydalanish mumkin, xolos.", levels: [], at: [252, 112] },
