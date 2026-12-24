@@ -74,6 +74,7 @@ test("egasi: /egasi bir marta belgilanadi, /statistika faqat egasiga ishlaydi", 
   await processUpdate(from(10, '/statistika'), {}, deps);
   const t = f.calls.at(-1).body.text;
   assert.match(t, /Izquvar statistikasi/);
+  assert.match(f.calls.at(-1).body.reply_markup.inline_keyboard[0][0].web_app.url, /\?karvon=1$/, 'egasiga ikkinchi o\'yin sinov tugmasi');
   assert.match(t, /Jami foydalanuvchilar: <b>2<\/b>/, 'ism emas, faqat ID hisoblanadi');
   assert.match(t, /Agent &lt;Tulki&gt; — 130 tajriba/);
   assert.match(t, /Bugun ochilgan ishlar: 1, yopilgan: 1/);

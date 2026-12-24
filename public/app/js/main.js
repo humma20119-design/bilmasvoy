@@ -7,6 +7,7 @@ import { shiftText, reverseWords } from './puzzles/cipher.js';
 import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
 import { sfx, setSound } from './audio.js';
 import { APIS } from './config.js';
+import { karvon } from '../karvon/karvon.js';
 
 const tg = window.Telegram?.WebApp;
 const $ = (id) => document.getElementById(id);
@@ -310,6 +311,8 @@ function go(next) {
 }
 function back() {
   haptic('soft');
+  const kvBack = kv.backOf(ui);
+  if (kvBack) return go(kvBack);
   if (ui.screen === 'puzzle' || ui.screen === 'accuse') return go({ screen: 'case', key: ui.key });
   if (ui.screen === 'board') return go({ screen: 'home' });
   return go({ screen: 'home' });
@@ -367,12 +370,20 @@ function render() {
   } catch {
     /* eski Telegram */
   }
-  const screens = { home: homeScreen, case: caseScreen, puzzle: puzzleScreen, accuse: accuseScreen, board: boardScreen };
+  const screens = { home: homeScreen, case: caseScreen, puzzle: puzzleScreen, accuse: accuseScreen, board: boardScreen, ...kv.screens };
+  const kvScreen = ui.screen === 'karvon' || ui.screen.startsWith('kv-');
+  try {
+    tg?.setHeaderColor?.(kvScreen ? '#E9D3A3' : '#142028');
+    tg?.setBackgroundColor?.(kvScreen ? '#EAD7AE' : '#142028');
+  } catch {
+    /* eski Telegram */
+  }
+  document.body.classList.toggle('kv-body', kvScreen);
   app.innerHTML = '';
   const el = document.createElement('div');
   el.className = 'screen';
   app.append(el);
-  screens[ui.screen](el);
+  screens[ui.screen](el, ui);
   startTicker();
   el.querySelectorAll('[data-act="back"]').forEach((b) => (b.onclick = back));
 }
@@ -424,6 +435,7 @@ function homeScreen(el) {
         <span class="ic">🎲</span><b>Tasodifiy ish</b><small>${randomOpen ? 'Cheksiz ishlar — unvoningizga mos qiyinlikda' : "3-ishni yopgach ochiladi"}</small>
       </button>
     </div>
+    ${karvonTile()}
     <button class="tile wide board-tile" data-board><span class="ic">🏆</span><span><b>Reyting</b><small>Eng zo'r izquvarlar va bugungi kun ishi bellashuvi${S.nick ? ` · siz — ${esc(S.nick)}` : ''}</small></span></button>
     <h2 class="section-title">Ishlar xaritasi</h2>
     ${DISTRICTS.map((dist, di) => {
@@ -466,6 +478,11 @@ function homeScreen(el) {
   el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openCase(b.dataset.open)));
   el.querySelector('[data-daily]').onclick = () => openCase(dailyKey);
   el.querySelector('[data-board]').onclick = () => (haptic(), go({ screen: 'board', tab: 'all' }));
+  el.querySelector('[data-karvon]').onclick = () => {
+    if (!karvonOpen()) return toast(`Ipak yo'li karvoni Izquvar'ning ${ALL_CASES.length} ta ishi yopilgach ochiladi`);
+    haptic();
+    go({ screen: 'karvon' });
+  };
   el.querySelector('[data-sound]').onclick = () => {
     S.sound = S.sound === false;
     setSound(S.sound);
@@ -481,6 +498,36 @@ function homeScreen(el) {
     }
     openCase(S.randomKey);
   };
+}
+
+// ------------------------------------------------------------------ ikkinchi o'yin: Ipak yo'li karvoni
+
+const kv = karvon({
+  get S() {
+    return S;
+  },
+  save,
+  go,
+  back: () => back(),
+  haptic,
+  notify,
+  sfx,
+  toast,
+  openSheet,
+  closeSheet,
+  esc,
+  topbar,
+});
+const karvonOpen = () => Boolean(S.karvonOpen) || ALL_CASES.every((c) => S.cases[c.id]);
+const CAMEL = `<svg viewBox="0 0 90 80" aria-hidden="true"><path d="M8 40 Q4 22 16 18 Q22 16 24 24 L26 40 Q34 26 44 26 Q52 18 58 26 Q66 22 70 30 Q80 30 82 42 Q84 54 74 58 L74 76 L68 76 L68 60 L36 60 L36 76 L30 76 L30 58 Q22 54 22 46 L14 44 Q10 46 8 40Z" fill="#D9A45C"/><path d="M8 40 Q4 22 16 18 Q22 16 24 24 L26 40 Q34 26 44 26 Q52 18 58 26 Q66 22 70 30 Q80 30 82 42 Q84 54 74 58 L74 76 L68 76 L68 60 L36 60 L36 76 L30 76 L30 58 Q22 54 22 46 L14 44 Q10 46 8 40Z" fill="none" stroke="#7A4E1E" stroke-width="2"/><rect x="40" y="30" width="22" height="10" rx="3" fill="#C2273A"/><path d="M42 35 h18" stroke="#E2B24A" stroke-width="2" stroke-dasharray="3 2"/></svg>`;
+function karvonTile() {
+  const open = karvonOpen();
+  const solved = ALL_CASES.filter((c) => S.cases[c.id]).length;
+  const t = open ? kv.totals() : null;
+  return `<button class="tile wide karvon-tile${open ? '' : ' locked'}" data-karvon>
+    <span class="camel">${CAMEL}</span>
+    <span><b>Ipak yo'li karvoni</b><small>${open ? `Ikkinchi o'yin · ${t.done}/${t.total} daraja · ★ ${t.stars}` : `Ikkinchi o'yin — qiyinroq: butun reja tuzish kerak. Izquvar'ning barcha ishlarini yoping (${solved}/${ALL_CASES.length})`}</small></span>
+  </button>`;
 }
 
 function openCase(key) {
@@ -1351,6 +1398,11 @@ $('splash').querySelector('.splash-lens').innerHTML = LENS;
   const started = Date.now();
   const loaded = await load();
   if (loaded?.v === 1) S = { ...fresh(), ...loaded };
+  // Bot egasi uchun sinov tugmasi (?karvon=1) — ikkinchi o'yinni oldinroq ochadi.
+  if (new URLSearchParams(location.search).get('karvon') === '1' && !S.karvonOpen) {
+    S.karvonOpen = true;
+    save();
+  }
   setSound(S.sound !== false);
   setTimeout(() => sync().then(flushPending), 1500);
   // Ilovaga qaytilganda yoki internet tiklanganda — kutib turgan natijalarni darhol yuboramiz.

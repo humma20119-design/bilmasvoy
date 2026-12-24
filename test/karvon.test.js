@@ -1,0 +1,63 @@
+// Ipak yo'li karvoni: har bir darajaning yechimi bor va eng qisqa yechim e'lon qilinganiga teng (BFS).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { LEVELS, BEST, solve, cross, initial, isGoal, breaks } from '../public/app/karvon/river.js';
+
+test("Samarqand: har bir darajaning yechimi bor, eng qisqasi BEST ga teng, qiyinlik o'sib boradi", () => {
+  let prev = 0;
+  for (const l of LEVELS) {
+    const path = solve(l);
+    assert.ok(path, `${l.id}: yechim yo'q`);
+    assert.equal(path.length, BEST[l.id], l.id);
+    assert.ok(path.length >= prev, `${l.id}: oldingisidan oson`);
+    prev = path.length;
+    // Yechimni qadam-baqadam qayta o'ynash — hech bir qoida buzilmaydi va oxirida hamma o'tadi
+    let st = initial(l);
+    for (const riders of path) {
+      const r = cross(l, st, riders);
+      assert.ok(r.ok && !r.broken, `${l.id}: ${riders}`);
+      st = r.state;
+    }
+    assert.ok(isGoal(l, st));
+    // Har bir qoida matni va qisqa matni bor (ekranda ko'rsatiladi)
+    for (const rule of l.rules) assert.ok(rule.text && rule.short);
+    // Har bir qahramonning rasmi bor
+    for (const c of Object.values(l.cast)) assert.ok(c.art);
+  }
+  assert.ok(BEST.s7 > BEST.s5, "oxirgi daraja Yapon testidan qiyin");
+});
+
+test("Samarqand: qoidalar to'g'ri ishlaydi", () => {
+  const l = LEVELS[0];
+  // Cho'pon yolg'iz ketsa — bo'ri echkiga tashlanadi
+  const r = cross(l, initial(l), ['chopon']);
+  assert.ok(r.ok);
+  assert.equal(r.broken.rule.a[0], 'bori');
+  assert.equal(r.broken.where, 'beri');
+  // Salga sig'maydi / boshqaradigan yo'q / narigi qirg'oqdagini olib bo'lmaydi
+  assert.equal(cross(l, initial(l), ['chopon', 'bori', 'echki']).ok, false);
+  assert.equal(cross(l, initial(l), ['bori']).ok, false);
+  assert.match(cross(l, { side: { chopon: 1, bori: 0, echki: 0, karam: 0 }, boat: 1 }, ['bori']).error, /qirg'oq/);
+  // Og'ir sal: 80 kg dan oshmaydi
+  const w = LEVELS.find((x) => x.id === 's3');
+  assert.match(cross(w, initial(w), ['ota', 'ona']).error, /80 kg/);
+  // Savdogarlar: qaroqchilar ko'p bo'lsa — buziladi, savdogar bo'lmasa — yo'q
+  const m = LEVELS.find((x) => x.id === 's2');
+  assert.ok(breaks(m, ['s1', 'q1', 'q2']));
+  assert.equal(breaks(m, ['q1', 'q2', 'q3']), null);
+  // Yapon testi: o'g'ri qorovulsiz oila bilan
+  const j = LEVELS.find((x) => x.id === 's5');
+  assert.ok(breaks(j, ['ogri', 'o1']));
+  assert.equal(breaks(j, ['ogri', 'o1', 'qor']), null);
+});
+
+test('Samarqand: maslahat (BFS) oraliq holatdan ham ishlaydi va tez', () => {
+  const l = LEVELS.find((x) => x.id === 's7');
+  const full = solve(l);
+  let st = initial(l);
+  for (const riders of full.slice(0, 5)) st = cross(l, st, riders).state;
+  const t = performance.now();
+  const rest = solve(l, st);
+  assert.equal(rest.length, full.length - 5);
+  assert.ok(performance.now() - t < 200);
+});
