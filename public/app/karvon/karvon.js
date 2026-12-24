@@ -10,6 +10,10 @@ import { playJugs, LEVELS as JUGS } from './buxoro.js';
 import { playCarts, LEVELS as CARTS } from './xiva.js';
 import { playBridge, LEVELS as BRIDGE } from './qoqon.js';
 import { playScale, LEVELS as SCALE } from './toshkent.js';
+import { BEST as B_RIVER } from './river.js';
+import { BEST as B_JUGS } from './jugs.js';
+import { BEST as B_CARTS } from './carts.js';
+import { BEST as B_BRIDGE } from './bridge.js';
 
 export const CITIES = [
   {
@@ -19,12 +23,14 @@ export const CITIES = [
     intro: "Karvon Zarafshon bo'yiga yetdi. Ko'prik yo'q — bitta sal bor. Kim kim bilan qolishi mumkinligini o'ylab, hammani narigi qirg'oqqa o'tkazing.",
     levels: RIVER,
     play: playRiver,
+    unit: 'suzish',
+    best: (l) => B_RIVER[l.id],
     at: [205, 212],
   },
-  { id: 'buxoro', name: 'Buxoro', puzzle: "Ariq va ko'zalar", intro: "Buxoroda suv qadrli. O'lchov chizig'i yo'q ko'zalar bilan aniq miqdorda suv o'lchang, bo'ling va dalalarga taqsimlang.", levels: JUGS, play: playJugs, at: [150, 192] },
-  { id: 'xiva', name: 'Xiva', puzzle: "Ichan qal'a ko'chalari", intro: "Ichan qal'aning tor ko'chalari aravalar bilan to'lib ketgan. Aravalarni belgilangan joylarga surib, karvonga yo'l oching. Aravani faqat itarish mumkin — tortib bo'lmaydi.", levels: CARTS, play: playCarts, at: [66, 150] },
-  { id: 'qoqon', name: "Qo'qon", puzzle: "Ko'prik va fonar", intro: "Tun. Daradan o'tadigan osma ko'prikdan faqat fonar bilan o'tish mumkin, fonar esa bitta. Har kim o'z tezligida yuradi, fonar moyi esa oz.", levels: BRIDGE, play: playBridge, at: [322, 148] },
-  { id: 'toshkent', name: 'Toshkent', puzzle: 'Zargarning tarozisi', intro: "Karvonning so'nggi manzili. Zargar tangalar orasidan soxtasini topishni so'radi — tarozidan bir necha marta foydalanish mumkin, xolos. Taxmin o'tmaydi: zargar har safar siz uchun eng noqulay natijani ko'rsatadi.", levels: SCALE, play: playScale, at: [252, 112] },
+  { id: 'buxoro', name: 'Buxoro', puzzle: "Ariq va ko'zalar", intro: "Buxoroda suv qadrli. O'lchov chizig'i yo'q ko'zalar bilan aniq miqdorda suv o'lchang, bo'ling va dalalarga taqsimlang.", levels: JUGS, play: playJugs, unit: 'quyish', best: (l) => B_JUGS[l.id], at: [150, 192] },
+  { id: 'xiva', name: 'Xiva', puzzle: "Ichan qal'a ko'chalari", intro: "Ichan qal'aning tor ko'chalari aravalar bilan to'lib ketgan. Aravalarni belgilangan joylarga surib, karvonga yo'l oching. Aravani faqat itarish mumkin — tortib bo'lmaydi.", levels: CARTS, play: playCarts, unit: 'qadam', best: (l) => B_CARTS[l.id], at: [66, 150] },
+  { id: 'qoqon', name: "Qo'qon", puzzle: "Ko'prik va fonar", intro: "Tun. Daradan o'tadigan osma ko'prikdan faqat fonar bilan o'tish mumkin, fonar esa bitta. Har kim o'z tezligida yuradi, fonar moyi esa oz.", levels: BRIDGE, play: playBridge, unit: "o'tish", best: (l) => B_BRIDGE[l.id], at: [322, 148] },
+  { id: 'toshkent', name: 'Toshkent', puzzle: 'Zargarning tarozisi', intro: "Karvonning so'nggi manzili. Zargar tangalar orasidan soxtasini topishni so'radi — tarozidan bir necha marta foydalanish mumkin, xolos. Taxmin o'tmaydi: zargar har safar siz uchun eng noqulay natijani ko'rsatadi.", levels: SCALE, play: playScale, unit: 'tortish', best: (l) => l.k, at: [252, 112] },
 ];
 
 const STAR_ICON = '<svg viewBox="0 0 24 24" class="kv-star on inline"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
@@ -58,8 +64,19 @@ export function karvon(ctx) {
     return list[i + 1]?.level.id || null;
   };
   const openLevel = (levelId) => ctx.go({ screen: 'kv-play', level: levelId });
+  // Birinchi marta yechilganda — Izquvar'dagidek tajriba va tanga (unvon o'sishda davom etadi)
+  function reward(levelId, starsN, first) {
+    if (!first) return '';
+    const ci = CITIES.findIndex((c) => c.levels.some((l) => l.id === levelId));
+    const li = CITIES[ci].levels.findIndex((l) => l.id === levelId);
+    const xp = Math.round((70 + ci * 25 + li * 12) * [0.5, 0.8, 1, 1.25][starsN]);
+    const coins = 10 + starsN * 5;
+    ctx.award(xp, coins);
+    return `<p class="kv-reward">+${xp} tajriba · +${coins} tanga</p>`;
+  }
   const sub = {
     ...ctx,
+    reward,
     progress,
     saveProgress,
     nextLevel,
@@ -221,11 +238,26 @@ export function karvon(ctx) {
   return {
     screens: { karvon: mapScreen, 'kv-city': cityScreen, 'kv-play': playScreen },
     backOf(ui) {
-      if (ui.screen === 'kv-play') return { screen: 'kv-city', city: cityOf(ui.level).id };
+      if (ui.screen === 'kv-play') return { screen: 'home', scrollTo: cityOf(ui.level).id };
       if (ui.screen === 'kv-city') return { screen: 'karvon' };
       if (ui.screen === 'karvon') return { screen: 'home' };
       return null;
     },
     totals,
+    cities: CITIES,
+    progress,
+    cityOpen,
+    levelOpen,
+    openLevel,
+    /** Birinchi yechilmagan (ochiq) daraja — bosh sahifadagi "Yangi ish" uchun. */
+    nextOpen() {
+      for (let i = 0; i < CITIES.length; i++) {
+        const c = CITIES[i];
+        if (!cityOpen(i)) return null;
+        const j = c.levels.findIndex((l) => !progress(l.id)?.done);
+        if (j >= 0) return { city: c, level: c.levels[j], index: i, j };
+      }
+      return null;
+    },
   };
 }

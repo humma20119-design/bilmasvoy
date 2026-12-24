@@ -308,6 +308,7 @@ function go(next) {
   ui = next;
   render();
   window.scrollTo(0, 0);
+  if (next.scrollTo) document.getElementById(`kv-${next.scrollTo}`)?.scrollIntoView({ block: 'start' });
 }
 function back() {
   haptic('soft');
@@ -401,6 +402,9 @@ function homeScreen(el) {
   const dailyDone = S.runs[dailyKey]?.done;
   const randomOpen = Boolean(S.cases.d1c3);
   const name = tg?.initDataUnsafe?.user?.first_name;
+  // Izquvar tugagach — Ipak yo'li davom etadi
+  const kvNext = !featured && karvonOpen() ? kv.nextOpen() : null;
+  const karvonDone = karvonOpen() && !kv.nextOpen() && kv.cities.every((c) => c.levels.every((l) => kv.progress(l.id)?.done));
 
   el.innerHTML = `
     <div class="hq-head">
@@ -424,7 +428,15 @@ function homeScreen(el) {
             <p>${esc(featured.story)}</p>
             <span class="open">${fRun?.solved?.length ? `Davom etish · ${fRun.solved.length}/${featured.steps.length} dalil` : 'Ishni ochish'}</span>
           </button>`
-        : `<div class="folder" data-tab="SHAHAR TINCH"><span class="stamp teal">BAJARILDI</span><h2>Soya qo'lga olindi</h2><p>Uchala tumandagi 30 ta ishning hammasi yopildi. Endi kun ishi va tasodifiy ishlar — har biri unvoningizga mos qiyinlikda.</p></div>`
+        : kvNext
+          ? `<button class="folder kv-folder" data-tab="IPAK YO'LI" data-kvlevel="${kvNext.level.id}">
+              <span class="stamp teal">KARVON</span>
+              <div class="no">${DISTRICTS.length + kvNext.index + 1}. ${esc(kvNext.city.name.toUpperCase())} · ${kvNext.j + 1}-JUMBOQ</div>
+              <h2>${esc(kvNext.level.title)}</h2>
+              <p>${esc(kvNext.level.story)}</p>
+              <span class="open">Boshlash</span>
+            </button>`
+          : `<div class="folder" data-tab="${karvonDone ? 'KARVON MANZILDA' : 'SHAHAR TINCH'}"><span class="stamp teal">BAJARILDI</span><h2>${karvonDone ? 'Karvon Toshkentga yetdi' : "Soya qo'lga olindi"}</h2><p>${karvonDone ? "Izquvar'ning barcha ishlari va Ipak yo'lining barcha jumboqlari yechildi. Endi kun ishi va tasodifiy ishlar — har biri unvoningizga mos qiyinlikda." : "Uchala tumandagi 30 ta ishning hammasi yopildi. Endi kun ishi va tasodifiy ishlar — har biri unvoningizga mos qiyinlikda."}</p></div>`
     }
     <div class="tiles">
       <button class="tile" data-daily>
@@ -435,7 +447,6 @@ function homeScreen(el) {
         <span class="ic">🎲</span><b>Tasodifiy ish</b><small>${randomOpen ? 'Cheksiz ishlar — unvoningizga mos qiyinlikda' : "3-ishni yopgach ochiladi"}</small>
       </button>
     </div>
-    ${karvonTile()}
     <button class="tile wide board-tile" data-board><span class="ic">🏆</span><span><b>Reyting</b><small>Eng zo'r izquvarlar va bugungi kun ishi bellashuvi${S.nick ? ` · siz — ${esc(S.nick)}` : ''}</small></span></button>
     <h2 class="section-title">Ishlar xaritasi</h2>
     ${DISTRICTS.map((dist, di) => {
@@ -473,16 +484,13 @@ function homeScreen(el) {
         ${allDone ? '</details>' : ''}
       </section>`;
     }).join('')}
+    ${kvSections()}
     <div class="soon"><b>👥 Guruh bo'lib o'ynash — tez orada.</b> Do'stlar bilan bitta ishni bo'lishib yechasiz: har kim faqat o'z dalillarini ko'radi.</div>
   `;
   el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openCase(b.dataset.open)));
   el.querySelector('[data-daily]').onclick = () => openCase(dailyKey);
   el.querySelector('[data-board]').onclick = () => (haptic(), go({ screen: 'board', tab: 'all' }));
-  el.querySelector('[data-karvon]').onclick = () => {
-    if (!karvonOpen()) return toast(`Ipak yo'li karvoni Izquvar'ning ${ALL_CASES.length} ta ishi yopilgach ochiladi`);
-    haptic();
-    go({ screen: 'karvon' });
-  };
+  el.querySelectorAll('[data-kvlevel]').forEach((b) => (b.onclick = () => (haptic(), kv.openLevel(b.dataset.kvlevel))));
   el.querySelector('[data-sound]').onclick = () => {
     S.sound = S.sound === false;
     setSound(S.sound);
@@ -517,17 +525,60 @@ const kv = karvon({
   closeSheet,
   esc,
   topbar,
+  award(xp, coins) {
+    const before = rankOf(S.xp).index;
+    S.xp += xp;
+    S.coins += coins;
+    save();
+    const after = rankOf(S.xp);
+    if (after.index > before) setTimeout(() => toast(`Yangi unvon: ${after.name}!`), 1800);
+  },
 });
 const karvonOpen = () => Boolean(S.karvonOpen) || ALL_CASES.every((c) => S.cases[c.id]);
-const CAMEL = `<svg viewBox="0 0 90 80" aria-hidden="true"><path d="M8 40 Q4 22 16 18 Q22 16 24 24 L26 40 Q34 26 44 26 Q52 18 58 26 Q66 22 70 30 Q80 30 82 42 Q84 54 74 58 L74 76 L68 76 L68 60 L36 60 L36 76 L30 76 L30 58 Q22 54 22 46 L14 44 Q10 46 8 40Z" fill="#D9A45C"/><path d="M8 40 Q4 22 16 18 Q22 16 24 24 L26 40 Q34 26 44 26 Q52 18 58 26 Q66 22 70 30 Q80 30 82 42 Q84 54 74 58 L74 76 L68 76 L68 60 L36 60 L36 76 L30 76 L30 58 Q22 54 22 46 L14 44 Q10 46 8 40Z" fill="none" stroke="#7A4E1E" stroke-width="2"/><rect x="40" y="30" width="22" height="10" rx="3" fill="#C2273A"/><path d="M42 35 h18" stroke="#E2B24A" stroke-width="2" stroke-dasharray="3 2"/></svg>`;
-function karvonTile() {
-  const open = karvonOpen();
-  const solved = ALL_CASES.filter((c) => S.cases[c.id]).length;
-  const t = open ? kv.totals() : null;
-  return `<button class="tile wide karvon-tile${open ? '' : ' locked'}" data-karvon>
-    <span class="camel">${CAMEL}</span>
-    <span><b>Ipak yo'li karvoni</b><small>${open ? `Ikkinchi o'yin · ${t.done}/${t.total} daraja · ★ ${t.stars}` : `Ikkinchi o'yin — qiyinroq: butun reja tuzish kerak. Izquvar'ning barcha ishlarini yoping (${solved}/${ALL_CASES.length})`}</small></span>
-  </button>`;
+/** Ipak yo'li shaharlari — Izquvar tumanlaridan keyin, xuddi shu ko'rinishda (4–8-bo'limlar). */
+function kvSections() {
+  const solvedIz = ALL_CASES.filter((c) => S.cases[c.id]).length;
+  return kv.cities
+    .map((c, i) => {
+      const no = DISTRICTS.length + i + 1;
+      const open = karvonOpen() && kv.cityOpen(i);
+      if (!open) {
+        const why =
+          i === 0
+            ? `Izquvar'ning barcha ishlarini yoping (${solvedIz}/${ALL_CASES.length}). Keyin agentlik sizni karvon bilan Ipak yo'liga yuboradi — bu yerda bir qadam emas, butun reja kerak bo'ladi.`
+            : `«${esc(kv.cities[i - 1].name)}»dagi barcha jumboqlarni yeching.`;
+        return `<section class="district locked" id="kv-${c.id}">
+          <h3>${no}. ${esc(c.name)} 🔒</h3>
+          <p>${why} Bu yerda ${c.levels.length} ta yangi jumboq kutyapti: ${esc(c.puzzle.toLowerCase())}.</p>
+        </section>`;
+      }
+      const solved = c.levels.filter((l) => kv.progress(l.id)?.done).length;
+      const allDone = solved === c.levels.length;
+      const starSum = c.levels.reduce((t, l) => t + (kv.progress(l.id)?.stars || 0), 0);
+      const intro = i === 0 ? `Inspektor Zufar: «Shahar tinch. Endi seni karvon bilan Ipak yo'liga yuboraman.» ${c.intro}` : c.intro;
+      return `<section class="district kv-district" id="kv-${c.id}">
+        <h3>${no}. ${esc(c.name)} <small>${solved}/${c.levels.length}${allDone ? ` · ⭐ ${starSum}/${c.levels.length * 3}` : ''}</small></h3>
+        ${allDone ? `<details><summary>${esc(c.name)}dagi barcha jumboqlar yechildi. Ko'rish</summary>` : `<p>${esc(intro)}</p>`}
+        <ol class="trail">
+          ${c.levels
+            .map((l, j) => {
+              const p = kv.progress(l.id);
+              const op = kv.levelOpen(c, j);
+              return `<li class="${p?.done ? 'solved' : op ? 'open' : 'locked'}${l.boss ? ' boss' : ''}">
+                <span class="pin">${l.boss ? '☠' : j + 1}</span>
+                <button class="case-row" ${op ? `data-kvlevel="${l.id}"` : 'disabled'}>
+                  <b>${op ? esc(l.title) : 'Yopiq jumboq'}</b>
+                  <small>${op ? `${esc(c.puzzle)} · eng qisqa yechim: ${c.best(l)} ${c.unit}` : 'Oldingi jumboqni yeching'}</small>
+                  <span class="row-meta">${dots(Math.min(5, 1 + Math.floor((j * 4) / Math.max(1, c.levels.length - 1))))}${p?.done ? stars(p.stars) : ''}</span>
+                </button>
+              </li>`;
+            })
+            .join('')}
+        </ol>
+        ${allDone ? '</details>' : ''}
+      </section>`;
+    })
+    .join('');
 }
 
 function openCase(key) {

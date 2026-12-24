@@ -321,3 +321,5 @@ body.kv-body {
 @keyframes ts-fake { 0%, 100% { filter: drop-shadow(0 0 2px #E04A3A); } 50% { filter: drop-shadow(0 0 10px #E04A3A); } }
 @keyframes ts-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 @media (prefers-reduced-motion: reduce) { .ts-beam, .ts-pan { transition: none; } .ts-coin.fake, .kv-scene.ts.answering .ts-table .ts-coin { animation: none !important; } }
+.kv-reward { text-align: center; font-weight: 800; color: #2A7F7A; }
+.kv-folder .stamp { transform: rotate(-6deg); }

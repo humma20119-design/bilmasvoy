@@ -149,6 +149,7 @@ export function shell(el, ctx, o) {
       const sec = Math.round((Date.now() - startedAt) / 1000);
       const n = starsFor({ steps, best, hints, sawSolution });
       const prev = ctx.progress(level.id);
+      const rewardHtml = ctx.reward?.(level.id, n, !prev?.done) || '';
       ctx.saveProgress(level.id, { stars: Math.max(n, prev?.stars || 0), steps: Math.min(steps, prev?.steps || Infinity), done: true });
       ctx.sfx('confess');
       ctx.notify('success');
@@ -162,10 +163,11 @@ export function shell(el, ctx, o) {
             <div class="kv-stars">${stars3(n)}</div>
             <p>Siz <b>${steps}</b> ${unit}da yechdingiz, ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} da. Eng yaxshi natija: <b>${best}</b> ${unit}.</p>
             ${extra}
+            ${rewardHtml}
             ${sawSolution ? '<p class="kv-muted">Yechim ko\'rilgani uchun yulduz berilmadi.</p>' : steps > best ? `<p>Kamroq qadamda yecha olasizmi? Bunga ${best} ${unit} yetadi.</p>` : "<p><b>Mukammal!</b> Eng qisqa yo'lni topdingiz.</p>"}
             ${next ? '<button class="kv-btn main wide" data-next>Keyingi daraja</button>' : ''}
             <button class="kv-btn ghost wide" data-again>Yana bir bor</button>
-            <button class="kv-btn ghost wide" data-map>Shaharga qaytish</button>
+            <button class="kv-btn ghost wide" data-map>Xaritaga qaytish</button>
           </div>`,
           (sh) => {
             sh.querySelector('[data-next]')?.addEventListener('click', () => (ctx.closeSheet(), ctx.openLevel(next)));
