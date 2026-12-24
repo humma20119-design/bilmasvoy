@@ -115,11 +115,13 @@ va tanga turadi: Izquvar topshirig'ida 2, 3, 4 daqiqa (5/10/15 tanga), Ipak yo'l
 harakatning faqat bir qismi. Yechim ro'yxati faqat egasining sinov rejimida (`?karvon=1`). Maslahatsiz yechilganlar
 ulushi `/statistika`da (`hint_log` jadvali).
 
-## Detektiv kiyimlari (v2.4.0)
+## Detektiv obrazlari (v2.5.0)
 
-O'yinchining o'z detektivi (`public/app/js/avatar.js`, chizmalar `karvon/art.js` bilan bir uslubda) va kiyimlar
-katalogi (`public/app/js/wardrobe-data.js` — telefon va server uchun umumiy). Oddiy narsalar tangaga sotiladi;
-noyoblari (Karvonboshi sallasi, Agentlik mundiri, Oltin lupa) faqat server tekshirgan yutuq bilan ochiladi —
-`/api/sync` ko'rinishni `solved` va `scores` jadvallariga qarab tozalaydi (`looks` jadvali). Reytingda har bir
-o'yinchining detektivi ko'rinadi. «Do'stlarga ko'rsatish»: telefon kartani PNG qilib chizadi, `/api/share` uni bot
-orqali yuboradi va `savePreparedInlineMessage` bilan ulashishga tayyorlaydi (`Telegram.WebApp.shareMessage`).
+Realistik qahramon: AI generatorda yaratilgan rasmlar (o'g'il va qiz bola, 9 tadan obraz; har birida 3 ta noyob).
+`tools/detective.py <rasm> <id> [pet]` fonni olib tashlaydi (rembg), bir xil o'lchamga keltiradi va
+`public/app/img/det/<id>.webp` hamda `<id>-head.webp` (reyting uchun yuz) yozadi. Katalog —
+`public/app/js/wardrobe-data.js` (telefon va server uchun umumiy; `ready: true` — rasmi tayyor). Noyob obrazlar
+(Agentlik mundiri, Karvonboshi, Oltin lupa egasi) faqat server tekshirgan yutuq bilan ochiladi: `/api/sync`
+ko'rinishni `solved` va `scores` jadvallariga qarab tozalaydi (`looks` jadvali). Reytingda har bir o'yinchining yuzi
+ko'rinadi. «Do'stlarga ko'rsatish»: telefon kartani canvas'da chizadi, `/api/share` uni bot orqali yuboradi va
+`savePreparedInlineMessage` bilan ulashishga tayyorlaydi (`Telegram.WebApp.shareMessage`).

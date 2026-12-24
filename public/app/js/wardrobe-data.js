@@ -11,25 +11,25 @@ export const BASES = [
  * ready: rasmi tayyor (public/app/img/det/<id>.webp va <id>-head.webp). Tayyor bo'lmaganlari ko'rsatilmaydi.
  */
 export const OUTFITS = [
-  { id: 'b-oddiy', base: 'boy', name: "Do'ppi va oq ko'ylak", price: 0 },
+  { id: 'b-oddiy', base: 'boy', name: "Do'ppi va oq ko'ylak", price: 0, ready: true },
   { id: 'b-plashch', base: 'boy', name: 'Detektiv plashi', price: 250, ready: true },
-  { id: 'b-chopon', base: 'boy', name: 'Zarbof chopon', price: 200 },
-  { id: 'b-kurtka', base: 'boy', name: 'Charm kurtka', price: 150 },
-  { id: 'b-agent', base: 'boy', name: 'Maxfiy agent', price: 180 },
-  { id: 'b-sherlok', base: 'boy', name: 'Sherlok kiyimi', price: 300 },
-  { id: 'b-mundir', base: 'boy', name: 'Agentlik mundiri', rare: 'iq' },
-  { id: 'b-karvon', base: 'boy', name: 'Karvonboshi', rare: 'karvon' },
-  { id: 'b-oltin', base: 'boy', name: 'Oltin lupa egasi', rare: 'rank' },
+  { id: 'b-chopon', base: 'boy', name: 'Zarbof chopon', price: 200, ready: true },
+  { id: 'b-kurtka', base: 'boy', name: 'Charm kurtka', price: 150, ready: true },
+  { id: 'b-agent', base: 'boy', name: 'Maxfiy agent', price: 180, ready: true },
+  { id: 'b-sherlok', base: 'boy', name: 'Sherlok kiyimi', price: 300, ready: true },
+  { id: 'b-mundir', base: 'boy', name: 'Agentlik mundiri', rare: 'iq', ready: true },
+  { id: 'b-karvon', base: 'boy', name: 'Karvonboshi', rare: 'karvon', ready: true },
+  { id: 'b-oltin', base: 'boy', name: 'Oltin lupa egasi', rare: 'rank', ready: true },
 
-  { id: 'g-oddiy', base: 'girl', name: "Atlas ko'ylak", price: 0 },
-  { id: 'g-plashch', base: 'girl', name: 'Detektiv plashi', price: 250 },
-  { id: 'g-chopon', base: 'girl', name: 'Zarbof chopon', price: 200 },
-  { id: 'g-kurtka', base: 'girl', name: 'Charm kurtka', price: 150 },
-  { id: 'g-agent', base: 'girl', name: 'Maxfiy agent', price: 180 },
-  { id: 'g-sherlok', base: 'girl', name: 'Sherlok kiyimi', price: 300 },
-  { id: 'g-mundir', base: 'girl', name: 'Agentlik mundiri', rare: 'iq' },
-  { id: 'g-karvon', base: 'girl', name: 'Karvonboshi', rare: 'karvon' },
-  { id: 'g-oltin', base: 'girl', name: 'Oltin lupa egasi', rare: 'rank' },
+  { id: 'g-oddiy', base: 'girl', name: "Atlas ko'ylak", price: 0, ready: true },
+  { id: 'g-plashch', base: 'girl', name: 'Detektiv plashi', price: 250, ready: true },
+  { id: 'g-chopon', base: 'girl', name: 'Zarbof chopon', price: 200, ready: true },
+  { id: 'g-kurtka', base: 'girl', name: 'Charm kurtka', price: 150, ready: true },
+  { id: 'g-agent', base: 'girl', name: 'Maxfiy agent', price: 180, ready: true },
+  { id: 'g-sherlok', base: 'girl', name: 'Sherlok kiyimi', price: 300, ready: true },
+  { id: 'g-mundir', base: 'girl', name: 'Agentlik mundiri', rare: 'iq', ready: true },
+  { id: 'g-karvon', base: 'girl', name: 'Karvonboshi', rare: 'karvon', ready: true },
+  { id: 'g-oltin', base: 'girl', name: 'Oltin lupa egasi', rare: 'rank', ready: true },
 ];
 
 export const PETS = [
