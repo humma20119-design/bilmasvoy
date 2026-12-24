@@ -9,6 +9,7 @@ import { playRiver, LEVELS as RIVER } from './samarqand.js';
 import { playJugs, LEVELS as JUGS } from './buxoro.js';
 import { playCarts, LEVELS as CARTS } from './xiva.js';
 import { playBridge, LEVELS as BRIDGE } from './qoqon.js';
+import { playScale, LEVELS as SCALE } from './toshkent.js';
 
 export const CITIES = [
   {
@@ -23,7 +24,7 @@ export const CITIES = [
   { id: 'buxoro', name: 'Buxoro', puzzle: "Ariq va ko'zalar", intro: "Buxoroda suv qadrli. O'lchov chizig'i yo'q ko'zalar bilan aniq miqdorda suv o'lchang, bo'ling va dalalarga taqsimlang.", levels: JUGS, play: playJugs, at: [150, 192] },
   { id: 'xiva', name: 'Xiva', puzzle: "Ichan qal'a ko'chalari", intro: "Ichan qal'aning tor ko'chalari aravalar bilan to'lib ketgan. Aravalarni belgilangan joylarga surib, karvonga yo'l oching. Aravani faqat itarish mumkin — tortib bo'lmaydi.", levels: CARTS, play: playCarts, at: [66, 150] },
   { id: 'qoqon', name: "Qo'qon", puzzle: "Ko'prik va fonar", intro: "Tun. Daradan o'tadigan osma ko'prikdan faqat fonar bilan o'tish mumkin, fonar esa bitta. Har kim o'z tezligida yuradi, fonar moyi esa oz.", levels: BRIDGE, play: playBridge, at: [322, 148] },
-  { id: 'toshkent', name: 'Toshkent', puzzle: 'Zargarning tarozisi', intro: "Karvonning so'nggi manzili. Zargar tangalar orasidan soxtasini topishni so'radi — tarozidan bir necha marta foydalanish mumkin, xolos.", levels: [], at: [252, 112] },
+  { id: 'toshkent', name: 'Toshkent', puzzle: 'Zargarning tarozisi', intro: "Karvonning so'nggi manzili. Zargar tangalar orasidan soxtasini topishni so'radi — tarozidan bir necha marta foydalanish mumkin, xolos. Taxmin o'tmaydi: zargar har safar siz uchun eng noqulay natijani ko'rsatadi.", levels: SCALE, play: playScale, at: [252, 112] },
 ];
 
 const STAR_ICON = '<svg viewBox="0 0 24 24" class="kv-star on inline"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
@@ -158,6 +159,7 @@ export function karvon(ctx) {
     el.innerHTML = `
       ${kvTop(ctx.esc, "Ikkinchi o'yin", "Ipak yo'li karvoni", `<div class="kv-chip"><span>${STAR_ICON} <b>${t.stars}</b></span></div>`)}
       <div class="kv-intro">
+        ${t.done === t.total ? `<p class="kv-final"><b>Karvon Toshkentga yetib keldi!</b> Siz Buyuk Ipak yo'lining besh shahridagi barcha ${t.total} ta jumboqni yechdingiz. Yulduzlarni ko'paytirish uchun darajalarni qayta o'ynashingiz mumkin.</p>` : ''}
         <p>Karvon Samarqanddan yo'lga chiqdi. Har bir shaharda yangi turdagi jumboq kutadi — bu yerda bir qadam emas, <b>butun reja</b> kerak bo'ladi. Har bir daraja kompyuter topgan eng qisqa yechim bilan solishtiriladi.</p>
         <div class="kv-total">${t.done}/${t.total} daraja yechildi</div>
       </div>

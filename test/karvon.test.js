@@ -168,3 +168,38 @@ test("Qo'qon: ko'prik qoidalari", () => {
   assert.equal(st.time, 19);
   assert.ok(st.time > q2.limit);
 });
+
+import * as T from '../public/app/karvon/coins.js';
+
+test('Toshkent: har bir darajada eng kam tortish k ga teng; strategiya raqibga qarshi doim aniq topadi', () => {
+  for (const l of T.LEVELS) {
+    assert.equal(T.minWeighings(l), l.k, l.id);
+    // Raqibning har qanday tanlovida ham (barcha shoxlar) oxirida bitta faraz qoladi
+    const walk = (st, m) => {
+      if (T.hypotheses(st) <= 1 || (l.kind !== 'unknown' && new Set(st.map((s, i) => (s !== 'g' ? i : -1)).filter((x) => x >= 0)).size === 1)) return true;
+      const w = T.nextWeighing(st, m);
+      assert.ok(w, `${l.id}: tortish yo'q`);
+      assert.equal(w.left.length, w.right.length);
+      return ['E', 'L', 'R'].every((res) => {
+        const next = T.apply(st, w.left, w.right, res);
+        return T.hypotheses(next) === 0 || walk(next, m - 1);
+      });
+    };
+    assert.ok(walk(T.initial(l), l.k), l.id);
+  }
+});
+
+test('Toshkent: taxmin bilan topib bo\'lmaydi — raqib boshqa tangani ko\'rsatadi', () => {
+  const t7 = T.LEVELS.find((l) => l.id === 't7');
+  T.setRandom(() => 0);
+  // Yomon tortish: 6 ga 6 — keyin 2 tortishda topib bo'lmaydi, raqib shuni tanlaydi
+  const a = T.adversary(T.initial(t7), [0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11], 2);
+  assert.equal(a.dead, true);
+  // Hech narsa tortmasdan javob — noto'g'ri
+  assert.equal(T.judge(t7, T.initial(t7), 0, true).ok, false);
+  // Bitta faraz qolganda — to'g'ri
+  const st = T.initial(t7).map((s, i) => (i === 4 ? 'l' : 'g'));
+  assert.equal(T.judge(t7, st, 4, false).ok, true);
+  assert.equal(T.judge(t7, st, 4, true).ok, false);
+  T.setRandom(Math.random);
+});

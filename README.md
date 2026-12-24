@@ -84,3 +84,21 @@ Egasi **/statistika** yuborsa: botga yozganlar soni (jami, bugun, 7 kun), server
 bugun ochilgan/yopilgan ishlar, rad etilgan natijalar, kun ishi va reyting top-5.
 Statistika uchun faqat Telegram ID va vaqt saqlanadi (`bot_users`), ism saqlanmaydi.
 Egasini almashtirish: Cloudflare → D1 → `settings` jadvalidagi `owner` qatorini o'chirish.
+
+## Ikkinchi o'yin: «Ipak yo'li karvoni» (`public/app/karvon/`)
+
+Izquvar'ning 30 ta ishi yopilgach ochiladi (bot egasi uchun `/statistika` ostidagi sinov tugmasi — `?karvon=1`).
+Bitta qadam emas, butun reja talab qiladigan jumboqlar; har bir daraja kompyuter topgan eng qisqa yechim bilan
+solishtiriladi. Besh shahar, har birida 7 daraja (jami 35):
+
+| Shahar | Jumboq | Mantiq | Tekshiruv |
+|---|---|---|---|
+| Samarqand | Daryodan o'tish (Yapon IQ testi uslubi) | `river.js` | BFS, 7→21 suzish |
+| Buxoro | Ko'zalar bilan suv o'lchash, dalalarga taqsimlash | `jugs.js` | BFS, 6→19 quyish |
+| Xiva | Aravalarni surish (Sokoban turi) | `carts.js` | BFS + tiqilish aniqlash, 8→60 qadam |
+| Qo'qon | Ko'prik va fonar, vaqt chegarasi | `bridge.js` | Dijkstra, 8→50 daqiqa |
+| Toshkent | Soxta tangani tarozida topish, raqib eng noqulay javob beradi | `coins.js` | strategiya yechuvchisi, 12 tanga / 3 tortish |
+
+Umumiy qobiq (`common.js`): qoidalar, shart, taymer, maslahat (joriy holatdan eng yaxshi keyingi qadam),
+o'qituvchi uchun yechim, g'alaba va xato oynalari, yulduzlar. Grafika — qo'lda chizilgan SVG (`art.js` va har bir
+shahar fayli). Testlar: `test/karvon.test.js` — har bir daraja yechiladi va eng qisqa yechim e'lon qilinganiga teng.
