@@ -134,8 +134,8 @@ function signed(id) {
   p.set('hash', createHmac('sha256', secret).update(check).digest('hex'));
   return p.toString();
 }
-const call = (path, body, store, now = NOW2) =>
-  api(new Request(`https://x${path}`, { method: 'POST', body: JSON.stringify(body) }), { TELEGRAM_BOT_TOKEN: TOKEN2 }, { store, now, bot: 'izquvar_bot' }).then((r) => r.json().then((j) => ({ status: r.status, ...j })));
+const call = (path, body, store, now = NOW2, more = {}) =>
+  api(new Request(`https://x${path}`, { method: 'POST', body: JSON.stringify(body) }), { TELEGRAM_BOT_TOKEN: TOKEN2 }, { store, now, bot: 'izquvar_bot', ...more }).then((r) => r.json().then((j) => ({ status: r.status, ...j })));
 
 // Halol o'yinchi: ishni xuddi telefon kabi tuzib, to'g'ri javoblarni yuboradi.
 import { caseFor, minMs } from '../src/ranked.js';
@@ -373,4 +373,47 @@ test("Ipak yo'li: aldash rad etiladi", async () => {
   assert.equal(again.status, 'done');
   assert.equal(db2.scores.get(5).xp, first.xp);
   assert.equal((await call('/api/run/start', { initData: signed(5), key: 'kv-zz' }, db2)).status, 400);
+});
+
+// ------------------------------------------------------------------ detektiv kiyimi va karta
+test("kiyim: oddiy narsalar saqlanadi, noyobi faqat server ko'rgan yutuq bilan; reytingda ko'rinadi", async () => {
+  const db = memDb();
+  const look = { base: 'girl', hat: 'karvon', coat: 'plashch', glasses: 'round', tool: 'goldlupa', pet: 'mushuk', extra: 'x' };
+  let r = await call('/api/sync', { initData: signed(41), look }, db);
+  assert.deepEqual(r.look, { base: 'girl', hat: 'doppi', coat: 'plashch', glasses: 'round', tool: 'tool-none', pet: 'mushuk' });
+  // Noma'lum narsa va noto'g'ri joy — standart
+  r = await call('/api/sync', { initData: signed(41), look: { hat: 'mushuk', coat: 'yoq' } }, db);
+  assert.equal(r.look.hat, 'doppi');
+  assert.equal(r.look.coat, 'koylak');
+  // 35 ta Ipak yo'li jumbog'i yechilgach — karvonboshi sallasi ochiladi
+  for (const m of [KR, KJ, KC, KB, KT])
+    for (const l of m.LEVELS) {
+      const log = honestKarvon(l.id);
+      assert.equal((await playKv(db, 41, l.id, { ...log, steps: log.moves.length, hints: 0 })).ok, true);
+    }
+  r = await call('/api/sync', { initData: signed(41), look }, db);
+  assert.equal(r.look.hat, 'karvon');
+  assert.equal(r.look.tool, r.score.xp >= 5000 ? 'goldlupa' : 'tool-none'); // oltin lupa — server hisoblagan 5000 tajribadan
+  const board = await call('/api/board', { initData: signed(41), kind: 'all' }, db);
+  assert.equal(board.rows[0].look.hat, 'karvon');
+  assert.equal(board.rows[0].look.pet, 'mushuk');
+});
+
+test('karta: PNG bot orqali yuboriladi va ulashishga tayyorlanadi', async () => {
+  const db = memDb();
+  const calls = [];
+  const deps = {
+    telegramUpload: async (method, fields, field, bytes) => (calls.push([method, fields, bytes.length]), { photo: [{ file_id: 'small' }, { file_id: 'BIG' }] }),
+    telegram: async (method, body) => (calls.push([method, body]), { id: 'PREP1' }),
+  };
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString('base64');
+  const r = await call('/api/share', { initData: signed(42), png }, db, NOW2, deps);
+  assert.equal(r.prepared, 'PREP1');
+  assert.equal(calls[0][0], 'sendPhoto');
+  assert.equal(calls[0][1].chat_id, '42');
+  assert.equal(calls[1][1].result.photo_file_id, 'BIG');
+  assert.match(calls[1][1].result.caption, /Stajyor/);
+  // Tez-tez yuborib bo'lmaydi, PNG bo'lmagani rad etiladi
+  assert.equal((await call('/api/share', { initData: signed(42), png }, db, NOW2 + 5000, deps)).error !== undefined, true);
+  assert.equal((await call('/api/share', { initData: signed(43), png: Buffer.from('hello').toString('base64') }, db, NOW2, deps)).error !== undefined, true);
 });

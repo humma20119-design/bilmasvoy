@@ -8,6 +8,8 @@ import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
 import { sfx, setSound } from './audio.js';
 import { APIS } from './config.js';
 import { karvon } from '../karvon/karvon.js';
+import { avatarSvg, headSvg, figureSvg, ensureDefs, cardSvg, cardPng } from './avatar.js';
+import { SLOTS, ITEMS, ITEM, RARE, DEFAULT_LOOK, rareOk } from './wardrobe-data.js';
 
 const tg = window.Telegram?.WebApp;
 const $ = (id) => document.getElementById(id);
@@ -128,17 +130,18 @@ function nickOk(nick) {
 }
 let nickTimer = null;
 let nickDelay = 10000;
-/** Yangi laqabni serverga yuboradi; aloqa bo'lmasa 10 s → 2 daq oralig'ida qayta urinadi. */
+/** Yangi laqab va kiyimni serverga yuboradi; aloqa bo'lmasa 10 s → 2 daq oralig'ida qayta urinadi. */
 async function pushNick() {
   clearTimeout(nickTimer);
-  if (!S.nickPending || !tg?.initData) return;
+  if (!(S.nickPending || S.lookPending) || !tg?.initData) return;
   const res = await sync();
-  if (!S.nickPending) return (nickDelay = 10000);
+  if (!(S.nickPending || S.lookPending)) return (nickDelay = 10000);
   if (res.error === 'net' || /^server 5/.test(res.error || '')) {
     nickTimer = setTimeout(pushNick, nickDelay);
     nickDelay = Math.min(nickDelay * 2, 120000);
   } else if (res.error) {
     delete S.nickPending; // server qabul qilmadi (qoida) — eski laqab qaytadi
+    delete S.lookPending;
     save();
     toast(res.error);
   }
@@ -147,8 +150,11 @@ async function pushNick() {
 /** Natijalarni reytingga yuboradi (jim, xato bo'lsa keyinroq qayta yuboriladi). */
 async function sync(extra = {}) {
   if (S.nickPending && extra.nick === undefined) extra = { ...extra, nick: S.nickPending };
+  const look = S.lookPending;
+  if (look) extra = { ...extra, look };
   const res = await callApi('/api/sync', extra);
   if (res.nick && S.nickPending && res.nick === S.nickPending) delete S.nickPending;
+  if (res.nick && look && S.lookPending === look) delete S.lookPending;
   if (res.nick) {
     const changed = res.nick !== S.nick;
     S.nick = res.nick;
@@ -410,7 +416,8 @@ function render() {
   } catch {
     /* eski Telegram */
   }
-  const screens = { home: homeScreen, case: caseScreen, puzzle: puzzleScreen, accuse: accuseScreen, board: boardScreen, ...kv.screens };
+  ensureDefs();
+  const screens = { home: homeScreen, case: caseScreen, puzzle: puzzleScreen, accuse: accuseScreen, board: boardScreen, wardrobe: wardrobeScreen, ...kv.screens };
   const kvScreen = ui.screen === 'karvon' || ui.screen.startsWith('kv-');
   try {
     tg?.setHeaderColor?.(kvScreen ? '#E9D3A3' : '#142028');
@@ -453,10 +460,11 @@ function homeScreen(el) {
       ${coinsHtml()}
     </div>
     <div class="badge">
-      <svg class="star" viewBox="0 0 24 24" fill="currentColor">${STAR}</svg>
+      <button class="av-badge" data-wardrobe aria-label="Detektivni kiyintirish">${headSvg(myLook())}</button>
       <div class="rank">${r.name}</div>
       <div class="meta">${S.xp} tajriba${r.next ? ` · keyingi unvon «${r.next.name}» — yana ${r.next.xp - S.xp}` : ' · eng yuqori unvon'}${S.streak.days > 1 ? ` · 🔥 ${S.streak.days} kun` : ''}</div>
       <div class="bar"><i style="width:${pct}%"></i></div>
+      <button class="wear-btn" data-wardrobe>👔 Detektivni kiyintirish<small>${S.coins} tanga</small></button>
     </div>
     ${
       featured
@@ -528,6 +536,7 @@ function homeScreen(el) {
     <button class="reset-link" data-reset>Progressni boshidan boshlash</button>
   `;
   el.querySelector('[data-reset]').onclick = resetSheet;
+  el.querySelectorAll('[data-wardrobe]').forEach((b) => (b.onclick = () => (haptic('soft'), go({ screen: 'wardrobe', slot: 'hat' }))));
   el.querySelector('[data-nickhq]').onclick = nickSheet; // sarlavhadagi ism — reytingdagi laqab bilan bir xil
   el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openCase(b.dataset.open)));
   el.querySelector('[data-daily]').onclick = () => openCase(dailyKey);
@@ -1511,12 +1520,157 @@ async function loadBoard(box, tab) {
   const medal = (i) => ['🥇', '🥈', '🥉'][i] || `${i + 1}`;
   box.innerHTML = `<ol class="board-list">${res.rows
     .map(
-      (r, i) => `<li class="${r.me ? 'me' : ''}"><span class="place">${medal(i)}</span><span class="nick">${esc(r.nick)}${r.me ? ' <em>siz</em>' : ''}</span>
+      (r, i) => `<li class="${r.me ? 'me' : ''}" data-row="${i}"><span class="place">${medal(i)}</span><span class="who"><span class="av-ring">${headSvg(r.me ? myLook() : r.look || DEFAULT_LOOK)}</span><span class="nick">${esc(r.nick)}</span>${r.me ? '<em>siz</em>' : ''}</span>
         <span class="val">${tab === 'daily' ? `${'⭐'.repeat(r.stars)} <small>${mmss(Math.round(r.ms / 1000))}</small>` : `${r.xp} <small>tajriba</small>`}</span></li>`,
     )
     .join('')}</ol>
     ${res.mine && res.mine > res.rows.length ? `<p class="mine">Sizning o'rningiz: <b>${res.mine}</b></p>` : ''}
     ${!res.mine && tab === 'daily' ? '<p class="mine">Bugungi kun ishini yeching — reytingga tushasiz!</p>' : ''}`;
+  box.querySelectorAll('[data-row]').forEach((li) => (li.onclick = () => playerSheet(res.rows[Number(li.dataset.row)])));
+}
+
+/** Reytingdagi o'yinchi: detektivi va natijalari. */
+function playerSheet(r) {
+  haptic('soft');
+  const look = r.me ? myLook() : r.look || DEFAULT_LOOK;
+  const rare = ITEMS.filter((it) => it.rare && Object.values(look).includes(it.id));
+  openSheet(
+    `<div class="player-card">
+      <div class="stage small">${avatarSvg(look)}</div>
+      <h2>${esc(r.nick)}</h2>
+      ${r.xp !== undefined ? `<p class="pc-rank">${esc(rankOf(r.xp).name)} · ${r.xp} tajriba${r.cases ? ` · ${r.cases} ta ish` : ''}${r.stars ? ` · ⭐ ${r.stars}` : ''}</p>` : ''}
+      ${rare.length ? `<p class="pc-rare">${rare.map((it) => `🏅 ${esc(it.name)}`).join(' · ')}</p>` : ''}
+      <button class="ghost-btn" data-close>Yopish</button>
+    </div>`,
+    (sh) => (sh.querySelector('[data-close]').onclick = closeSheet),
+  );
+}
+
+// ------------------------------------------------------------------ detektiv kiyimlari
+
+const myLook = () => ({ ...DEFAULT_LOOK, ...(S.look || {}) });
+function rareProgress() {
+  return {
+    iq: ALL_CASES.filter((c) => S.cases[c.id]).length,
+    karvon: kv.cities.reduce((t, c) => t + c.levels.filter((l) => kv.progress(l.id)?.done).length, 0),
+    xp: S.xp,
+  };
+}
+/** Narsa o'yinchinikimi: tekin, sotib olingan yoki sharti bajarilgan noyob narsa. */
+const hasItem = (it) => (it.rare ? rareOk(it.rare, rareProgress()) : it.price === 0 || (S.wardrobe || []).includes(it.id));
+function wear(it) {
+  S.look = { ...myLook(), [it.slot]: it.id };
+  S.lookPending = S.look;
+  save();
+  pushNick();
+}
+
+function wardrobeScreen(el) {
+  const slot = ui.slot || 'hat';
+  const look = myLook();
+  const r = rankOf(S.xp);
+  const items = ITEMS.filter((it) => it.slot === slot);
+  const preview = (it) => {
+    const l = { ...look, [it.slot]: it.id };
+    if (it.slot === 'hat' || it.slot === 'glasses') return headSvg(l, 'wi-head');
+    if (it.slot === 'tool') return figureSvg(l, 'bust', 'wi-head');
+    if (it.slot === 'pet') return avatarSvg(l, 'wi-full');
+    return figureSvg(l, 'body', 'wi-head');
+  };
+  el.innerHTML = `
+    ${topbar('Agentlik', 'Detektivim')}
+    <section class="wardrobe">
+      <div class="stage">${avatarSvg(look)}</div>
+      <div class="wd-name"><b>${esc(S.nick || 'Detektiv')}</b><small>${esc(r.name)} · ${S.xp} tajriba</small></div>
+      <button class="big-btn" data-show>📸 Do'stlarga ko'rsatish</button>
+      <div class="slot-tabs" role="tablist">
+        ${SLOTS.map((t) => `<button role="tab" aria-selected="${t.id === slot}" data-slot="${t.id}">${esc(t.name)}</button>`).join('')}
+      </div>
+      <div class="items">
+        ${items
+          .map((it) => {
+            const on = look[it.slot] === it.id;
+            const mine = hasItem(it);
+            const tag = on ? '<span class="tag on">Kiyilgan</span>' : mine ? '<span class="tag">Kiyish</span>' : it.rare ? '<span class="tag lock">🔒 Yutuq</span>' : `<span class="tag price"><i></i>${it.price}</span>`;
+            return `<button class="item${on ? ' on' : ''}${!mine && it.rare ? ' locked' : ''}${it.rare ? ' rare' : ''}" data-item="${it.id}">
+              <span class="pv">${preview(it)}</span><b>${esc(it.name)}</b>${tag}</button>`;
+          })
+          .join('')}
+      </div>
+      <p class="wd-note">Tangalarni ishlar va jumboqlarni yechib yig'asiz. 🏅 Noyob narsalarni sotib bo'lmaydi — faqat yutuq bilan ochiladi va reytingda hammaga ko'rinadi.</p>
+    </section>`;
+  el.querySelectorAll('[data-slot]').forEach((b) => (b.onclick = () => (haptic('soft'), (ui = { screen: 'wardrobe', slot: b.dataset.slot }), render())));
+  el.querySelectorAll('[data-item]').forEach((b) => (b.onclick = () => pickItem(ITEM[b.dataset.item])));
+  el.querySelector('[data-show]').onclick = showOff;
+}
+
+function pickItem(it) {
+  const look = myLook();
+  if (look[it.slot] === it.id) return;
+  if (hasItem(it)) {
+    haptic('soft');
+    sfx('page');
+    wear(it);
+    return render();
+  }
+  const big = avatarSvg({ ...look, [it.slot]: it.id });
+  if (it.rare)
+    return openSheet(
+      `<div class="player-card"><div class="stage small">${big}</div><h2>🏅 ${esc(it.name)}</h2>
+        <p>Noyob narsa — sotilmaydi. Ochish uchun: <b>${esc(RARE[it.rare].text)}</b>.</p>
+        <p class="pc-rare">Server tekshirgan yutuq bilan ochiladi, shuning uchun reytingda uni ko'rgan har kim bilsin — bu haqiqiy.</p>
+        <button class="ghost-btn" data-close>Tushunarli</button></div>`,
+      (sh) => (sh.querySelector('[data-close]').onclick = closeSheet),
+    );
+  const enough = S.coins >= it.price;
+  openSheet(
+    `<div class="player-card"><div class="stage small">${big}</div><h2>${esc(it.name)}</h2>
+      <p>${enough ? `Narxi: <b>${it.price} tanga</b>. Sizda ${S.coins} tanga bor.` : `Narxi: <b>${it.price} tanga</b>. Sizda ${S.coins} tanga — yana ${it.price - S.coins} tanga yig'ing: ishlar va jumboqlarni yeching.`}</p>
+      ${enough ? `<button class="big-btn dark" data-buy>Sotib olish va kiyish · ${it.price}</button>` : ''}
+      <button class="ghost-btn" data-close>${enough ? 'Bekor qilish' : 'Tushunarli'}</button></div>`,
+    (sh) => {
+      sh.querySelector('[data-close]').onclick = closeSheet;
+      const buy = sh.querySelector('[data-buy]');
+      if (buy)
+        buy.onclick = () => {
+          if (S.coins < it.price) return;
+          S.coins -= it.price;
+          S.wardrobe = [...new Set([...(S.wardrobe || []), it.id])];
+          wear(it);
+          closeSheet();
+          notify('success');
+          sfx('unlock');
+          render();
+          toast(`${it.name} — sizniki!`);
+        };
+    },
+  );
+}
+
+/** Detektiv kartasini rasm qilib do'stlarga yuborish. */
+async function showOff() {
+  haptic();
+  const look = myLook();
+  const totals = Object.values(S.cases).reduce((t, c) => ({ n: t.n + 1, st: t.st + (c.stars || 0) }), { n: 0, st: 0 });
+  const svg = cardSvg(look, { nick: S.nick || 'Detektiv', rank: rankOf(S.xp).name, stars: totals.st, cases: totals.n });
+  let png;
+  try {
+    png = await cardPng(svg);
+  } catch {
+    return toast("Rasm tayyorlanmadi — qayta urinib ko'ring");
+  }
+  if (!tg?.initData) return toast("Faqat Telegram ichida ishlaydi");
+  toast('Rasm tayyorlanmoqda…');
+  const res = await callApi('/api/share', { png, rank: rankOf(S.xp).name }, 30000);
+  if (res.error) return toast(res.error === 'net' ? "Reyting serveriga ulanib bo'lmadi — birozdan keyin urinib ko'ring" : res.error);
+  if (res.prepared && tg.shareMessage && (!tg.isVersionAtLeast || tg.isVersionAtLeast('8.0'))) {
+    try {
+      return tg.shareMessage(res.prepared);
+    } catch {
+      /* eski Telegram — pastda */
+    }
+  }
+  toast("Rasm bot bilan chatingizga yuborildi — uni do'stlaringizga ulashing");
 }
 
 /** Telegram'dagi ism, reyting laqabi qoidalariga moslab (emoji va belgilarsiz, 20 harfgacha). */

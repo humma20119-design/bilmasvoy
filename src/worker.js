@@ -5,6 +5,8 @@
 
 import { keyKind, serverRank, caseFor, verifyLog, scoreOf, LIMITS } from './ranked.js';
 import { verifyKarvon } from './karvon-verify.js';
+import { cleanLook } from '../public/app/js/wardrobe-data.js';
+import { rankOf } from '../public/app/js/content.js';
 
 export default {
   async fetch(request, env) {
@@ -249,7 +251,14 @@ export async function api(request, env, deps = {}) {
     const nick = cleanNick(body.nick) || prev?.nick || defaultNick(user.id);
     if (!prev || prev.nick !== nick) await db.putNick(user.id, nick, now);
     const sc = await db.getScore(user.id);
-    return json({ ok: true, nick, score: publicScore(sc), bot: await botName(env, deps) });
+    let look;
+    if (body.look && typeof body.look === 'object') {
+      // Oddiy narsalar tanga bilan (telefonda) olinadi; noyoblari — faqat server ko'rgan yutuq bilan.
+      const done = await db.countSolved(user.id);
+      look = cleanLook(body.look, { iq: done.iq, karvon: done.kv, xp: sc?.xp || 0 });
+      await db.putLook(user.id, JSON.stringify(look), now);
+    }
+    return json({ ok: true, nick, score: publicScore(sc), bot: await botName(env, deps), ...(look ? { look } : {}) });
   }
 
   // Ish ochildi: server vaqtni o'z soati bo'yicha belgilaydi.
@@ -329,16 +338,72 @@ export async function api(request, env, deps = {}) {
       const day = /^\d{4}-\d{2}-\d{2}$/.test(body.day) ? body.day : null;
       if (!day) return json({ error: 'Kun noto\'g\'ri' }, 400);
       const { rows, mine } = await db.topDaily(day, user.id);
-      return json({ rows: rows.map(publicRow(user.id)), mine, ...extra });
+      const looks = await db.getLooks(rows.map((x) => x.user_id));
+      return json({ rows: rows.map(publicRow(user.id, looks)), mine, ...extra });
     }
     const { rows, mine } = await db.topAll(user.id);
-    return json({ rows: rows.map(publicRow(user.id)), mine, ...extra });
+    const looks = await db.getLooks(rows.map((x) => x.user_id));
+    return json({ rows: rows.map(publicRow(user.id, looks)), mine, ...extra });
+  }
+
+  // Detektiv kartasi: telefon rasmni chizadi, bot uni yuboradi va ulashish uchun tayyorlaydi.
+  if (path === '/api/share') {
+    const last = Number((await db.getSetting(`share:${user.id}`)) || 0);
+    if (now - last < 20e3) return json({ error: 'Birozdan keyin urinib ko\'ring' }, 429);
+    const b64 = typeof body.png === 'string' ? body.png : '';
+    if (!b64 || b64.length > 3e6) return json({ error: 'Rasm noto\'g\'ri' }, 400);
+    let bytes;
+    try {
+      bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    } catch {
+      return json({ error: 'Rasm noto\'g\'ri' }, 400);
+    }
+    if (!(bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47)) return json({ error: 'Rasm noto\'g\'ri' }, 400);
+    await db.setSetting(`share:${user.id}`, String(now));
+    const me = await db.getPlayer(user.id);
+    const sc = await db.getScore(user.id);
+    const bot = await botName(env, deps);
+    const nick = me?.nick || defaultNick(user.id);
+    const caption = `🕵️ ${nick} — «${rankOf(sc?.xp || 0).name}», Izquvar detektivlik agentligi.\nMeni quvib o'ta olasanmi?${bot ? ` 👉 t.me/${bot}` : ''}`;
+    const button = bot ? { inline_keyboard: [[{ text: "🔍 Izquvar'ni o'ynash", url: `https://t.me/${bot}` }]] } : undefined;
+    try {
+      const sent = await tgUpload(env, deps, 'sendPhoto', { chat_id: String(user.id), caption: `${caption}\n\n(Kartangiz tayyor — uni do'stlaringizga ulashing.)` }, 'photo', bytes);
+      const fileId = sent.photo?.at(-1)?.file_id;
+      let prepared = null;
+      try {
+        const tg = deps.telegram || telegram(env.TELEGRAM_BOT_TOKEN);
+        const p = await tg('savePreparedInlineMessage', {
+          user_id: user.id,
+          result: { type: 'photo', id: `c${now}`, photo_file_id: fileId, caption, ...(button ? { reply_markup: button } : {}) },
+          allow_user_chats: true,
+          allow_group_chats: true,
+        });
+        prepared = p.id;
+      } catch {
+        /* eski Bot API — rasm chatda bor, o'yinchi uni o'zi ulashadi */
+      }
+      return json({ ok: true, prepared });
+    } catch {
+      return json({ error: "Bot rasmni yubora olmadi — botga /start yozib, qayta urinib ko'ring" }, 502);
+    }
   }
   return json({ error: 'Topilmadi' }, 404);
 }
 
 const publicScore = (s) => ({ xp: s?.xp || 0, stars: s?.stars || 0, cases: s?.cases || 0 });
-const publicRow = (me) => (r) => ({ nick: r.nick, xp: r.xp, stars: r.stars, cases: r.cases, ms: r.ms, me: r.user_id === me });
+const publicRow = (me, looks = new Map()) => (r) => ({ nick: r.nick, xp: r.xp, stars: r.stars, cases: r.cases, ms: r.ms, me: r.user_id === me, ...(looks.get(r.user_id) ? { look: looks.get(r.user_id) } : {}) });
+
+/** Telegram'ga fayl yuborish (multipart). Testlarda deps.telegramUpload. */
+async function tgUpload(env, deps, method, fields, fileField, bytes) {
+  if (deps.telegramUpload) return deps.telegramUpload(method, fields, fileField, bytes);
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  fd.append(fileField, new Blob([bytes], { type: 'image/png' }), 'izquvar.png');
+  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, { method: 'POST', body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (!data.ok) throw new Error(`${method}: ${data.description || res.status}`);
+  return data.result;
+}
 
 let cachedBot = null;
 async function botName(env, deps) {
@@ -442,6 +507,24 @@ function d1Store(DB) {
         ),
         top: top.map((x) => ({ xp: x.xp, nick: x.nick || defaultNick(x.user_id) })),
       };
+    },
+    async countSolved(id) {
+      const r = await one("SELECT SUM(CASE WHEN case_id LIKE 'kv-%' THEN 0 ELSE 1 END) AS iq, SUM(CASE WHEN case_id LIKE 'kv-%' THEN 1 ELSE 0 END) AS kv FROM solved WHERE user_id = ?", id);
+      return { iq: r?.iq || 0, kv: r?.kv || 0 };
+    },
+    putLook: (id, look, now) => run('INSERT INTO looks (user_id, look, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET look = excluded.look, updated_at = excluded.updated_at', id, look, now),
+    async getLooks(ids) {
+      const m = new Map();
+      if (!ids.length) return m;
+      const { results } = await DB.prepare(`SELECT user_id, look FROM looks WHERE user_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
+      for (const x of results) {
+        try {
+          m.set(x.user_id, JSON.parse(x.look));
+        } catch {
+          /* buzilgan */
+        }
+      }
+      return m;
     },
     logHints: (runId, game, hints, at) => run('INSERT OR IGNORE INTO hint_log (run_id, game, hints, at) VALUES (?, ?, ?, ?)', runId, game, hints, at),
     putDaily: (d) => run('INSERT OR IGNORE INTO vdaily (day, user_id, stars, ms, at) VALUES (?, ?, ?, ?, ?)', d.day, d.user_id, d.stars, d.ms, d.at),

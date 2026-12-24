@@ -6,6 +6,7 @@ export function memDb() {
   const scores = new Map();
   const runs = new Map();
   const solved = new Map();
+  const lookMap = new Map();
   const vdaily = new Map();
   const botUsers = new Map();
   const settings = new Map();
@@ -60,6 +61,13 @@ export function memDb() {
     },
     closeRun: async (id, f) => Object.assign(runs.get(id), f),
     getSolved: async (id, c) => solved.get(`${id}:${c}`) || null,
+    countSolved: async (id) => {
+      const ks = [...solved.keys()].filter((k) => k.startsWith(`${id}:`)).map((k) => k.slice(String(id).length + 1));
+      return { iq: ks.filter((k) => !k.startsWith('kv-')).length, kv: ks.filter((k) => k.startsWith('kv-')).length };
+    },
+    looks: lookMap,
+    putLook: async (id, look) => lookMap.set(id, JSON.parse(look)),
+    getLooks: async (ids) => new Map(ids.filter((i) => lookMap.has(i)).map((i) => [i, lookMap.get(i)])),
     putSolved: async (id, c, stars) => solved.set(`${id}:${c}`, { stars: Math.max(stars, solved.get(`${id}:${c}`)?.stars || 0) }),
     addScore: async (id, xp, now) => {
       const mine = [...solved.entries()].filter(([k]) => k.startsWith(`${id}:`));

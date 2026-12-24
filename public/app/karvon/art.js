@@ -156,6 +156,38 @@ function hat(kind, o) {
         <path d="M41 36 Q60 28 79 36 L79 42 Q60 34 41 42Z" fill="url(#kv-shade-h)"/>
         <path d="M79 38 q8 2 10 10 q-6 -3 -9 -4 M79 40 q5 6 4 13 q-3 -6 -5 -8" fill="#8E181D"/>
       </g>`;
+    case 'fedora':
+      return `<g>
+        <path d="M28 43 Q60 33 92 43 Q95 48 85 48 Q60 41 35 48 Q25 48 28 43Z" fill="#2A241E"/>
+        <path d="M28 43 Q60 33 92 43 Q95 48 85 48 Q60 41 35 48 Q25 48 28 43Z" fill="url(#kv-shade-h)"/>
+        <path d="M41 43 Q38 24 48 18 Q55 16 60 22 Q65 16 72 18 Q82 24 79 43 Q60 38 41 43Z" fill="#3B342B"/>
+        <path d="M54 20 Q60 26 66 20" stroke="#000" stroke-opacity=".35" stroke-width="1.6" fill="none"/>
+        <path d="M41 37 Q60 32 79 37 L79 43 Q60 38 41 43Z" fill="#8E2A22"/>
+        <path d="M41 37 Q60 32 79 37" stroke="#C9503F" stroke-width=".8" fill="none"/>
+        <path d="M41 43 Q38 24 48 18 Q55 16 60 22 Q65 16 72 18 Q82 24 79 43 Q60 38 41 43Z" fill="url(#kv-round)"/>
+      </g>`;
+    case 'deerstalker':
+      return `<g>
+        <path d="M39 44 Q37 21 60 18 Q83 21 81 44 Q60 37 39 44Z" fill="#9A825A"/>
+        <g stroke="#5E4A2C" stroke-opacity=".55" stroke-width=".9" fill="none">
+          <path d="M44 24 L46 42 M52 20 L53 39 M60 18 L60 38 M68 20 L67 39 M76 24 L74 42"/>
+          <path d="M40 34 Q60 28 80 34 M41 28 Q60 22 79 28"/>
+        </g>
+        <g stroke="#A8433A" stroke-opacity=".5" stroke-width=".6" fill="none"><path d="M48 22 L49 41 M64 19 L64 38 M41 31 Q60 25 79 31"/></g>
+        <path d="M44 40 Q60 50 76 40 Q75 45 60 47 Q45 45 44 40Z" fill="#7C6844"/>
+        <path d="M39 44 Q36 52 40 58 L43 46Z M81 44 Q84 52 80 58 L77 46Z" fill="#8A7350"/>
+        <path d="M55 19 q5 -5 10 0 q-5 3 -10 0Z" fill="#6E5A38"/>
+        <path d="M39 44 Q37 21 60 18 Q83 21 81 44 Q60 37 39 44Z" fill="url(#kv-round)"/>
+      </g>`;
+    case 'karvon':
+      return `<g>
+        <path d="M37 42 Q35 20 60 16 Q85 20 83 42 Q60 33 37 42Z" fill="#E9C46A"/>
+        <path d="M37 40 Q50 29 83 33 M38 34 Q56 23 81 27 M42 28 Q58 18 77 21" stroke="#B8872A" stroke-width="1.8" fill="none"/>
+        <path d="M37 42 Q35 20 60 16 Q85 20 83 42 Q60 33 37 42Z" fill="url(#kv-round)"/>
+        <path d="M60 22 l-3 6 l3 5 l3 -5Z" fill="#B3262E"/><circle cx="60" cy="27.5" r="1.4" fill="#fff" opacity=".7"/>
+        <path d="M60 22 q-2 -8 4 -12 q0 6 -2 12Z" fill="#F4EFE4"/>
+        <path d="M76 22 q7 2 7 10 q-3 -4 -8 -6Z" fill="#D6AE52"/>
+      </g>`;
     case 'hood':
       return `<g>
         <path d="M37 60 Q30 18 60 16 Q90 18 83 60 Q80 46 74 40 Q60 34 46 40 Q40 46 37 60Z" fill="#2A2C33"/>
@@ -277,6 +309,7 @@ export function human(o) {
       ${hair(o.hair, o.hairColor || '#2B1B12')}
       ${face(o)}
       ${beard(o.beard, o.beardColor || '#3A2618')}
+      ${GLASSES[o.glasses] || ''}
       ${o.mask ? '<path d="M44 51 Q60 46 76 51 L76 60 Q60 56 44 60Z" fill="#141518"/><ellipse cx="53" cy="55.5" rx="3.4" ry="2.4" fill="#F5EFE4"/><ellipse cx="67" cy="55.5" rx="3.4" ry="2.4" fill="#F5EFE4"/><circle cx="53.4" cy="55.8" r="1.7" fill="#1a120c"/><circle cx="67.4" cy="55.8" r="1.7" fill="#1a120c"/>' : ''}
       ${hat(o.hat, o)}
     </g>`;
@@ -292,7 +325,32 @@ export function human(o) {
   </svg>`;
 }
 
+const GLASSES = {
+  round: `<g><circle cx="52.5" cy="56" r="5.2" fill="#CFE6F5" fill-opacity=".22" stroke="#3A2616" stroke-width="1.4"/>
+    <circle cx="67.5" cy="56" r="5.2" fill="#CFE6F5" fill-opacity=".22" stroke="#3A2616" stroke-width="1.4"/>
+    <path d="M57.6 55.4 q2.4 -2 4.8 0 M47.3 55 L43 53.6 M72.7 55 L77 53.6" stroke="#3A2616" stroke-width="1.2" fill="none"/>
+    <path d="M49.5 53.5 q2 -1.5 4 -1 M64.5 53.5 q2 -1.5 4 -1" stroke="#fff" stroke-opacity=".8" stroke-width=".8" fill="none"/></g>`,
+  dark: `<g><path d="M45.5 52.5 Q52.5 50.5 58 52.5 Q58.5 60 52 60.5 Q46 60 45.5 52.5Z M62 52.5 Q67.5 50.5 74.5 52.5 Q74 60 68 60.5 Q61.5 60 62 52.5Z" fill="#14161B"/>
+    <path d="M58 53.4 q2 -1.4 4 0 M45.6 53 L42.6 52 M74.4 53 L77.4 52" stroke="#14161B" stroke-width="1.4" fill="none"/>
+    <path d="M47.5 54 q3 -1.6 6 -1.2 M64 54 q3 -1.6 6 -1.2" stroke="#9FC4E8" stroke-opacity=".75" stroke-width="1" fill="none"/></g>`,
+  monocle: `<g><circle cx="67.5" cy="56" r="5.6" fill="#E8F2FA" fill-opacity=".25" stroke="url(#kv-gold)" stroke-width="1.8"/>
+    <path d="M70 53.2 q2 .4 2.6 2.4" stroke="#fff" stroke-opacity=".9" stroke-width=".9" fill="none"/>
+    <path d="M72.4 59.4 Q78 72 72 86" stroke="#C9A14A" stroke-width=".9" stroke-dasharray="1.6 1" fill="none"/></g>`,
+};
+
 const EXTRAS = {
+  lupa: `<g><path d="M86 150 L97 126" stroke="#5E3B1E" stroke-width="4.4" stroke-linecap="round"/><path d="M86 150 L97 126" stroke="#fff" stroke-opacity=".18" stroke-width="1.2"/>
+    <circle cx="102" cy="116" r="11.5" fill="#D8ECF8" fill-opacity=".38" stroke="#3E2A16" stroke-width="3.4"/>
+    <path d="M95 110 q4 -6 11 -5" stroke="#fff" stroke-opacity=".9" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="85.5" cy="150" rx="5.4" ry="6" fill="url(#kv-skin)"/></g>`,
+  goldlupa: `<g><path d="M86 150 L97 126" stroke="url(#kv-gold)" stroke-width="4.6" stroke-linecap="round"/>
+    <circle cx="102" cy="116" r="11.5" fill="#FFF3C4" fill-opacity=".35" stroke="url(#kv-gold)" stroke-width="3.8"/>
+    <path d="M95 110 q4 -6 11 -5" stroke="#fff" stroke-opacity=".95" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M112 100 l1.2 3 l3 1.2 l-3 1.2 l-1.2 3 l-1.2 -3 l-3 -1.2 l3 -1.2Z M90 104 l.8 2 l2 .8 l-2 .8 l-.8 2 l-.8 -2 l-2 -.8 l2 -.8Z" fill="#FFE9A0"/>
+    <ellipse cx="85.5" cy="150" rx="5.4" ry="6" fill="url(#kv-skin)"/></g>`,
+  notebook: `<g transform="rotate(-8 30 146)"><rect x="20" y="130" width="19" height="25" rx="2" fill="#7A2E2A"/><rect x="20" y="130" width="19" height="25" rx="2" fill="url(#kv-round)"/>
+    <rect x="22.5" y="132" width="15" height="21" rx="1" fill="#F3EAD6"/><path d="M25 137 h10 M25 141 h10 M25 145 h7" stroke="#8A7A62" stroke-width=".8"/>
+    <path d="M20 132 v21" stroke="#4A1A18" stroke-width="1.6"/><ellipse cx="34.5" cy="150" rx="5.4" ry="6" fill="url(#kv-skin)"/></g>`,
   staff: `<g><path d="M92 60 L96 206" stroke="url(#kv-wood)" stroke-width="4.5" stroke-linecap="round"/><path d="M90 60 q2 -10 10 -8" stroke="#5E3B1E" stroke-width="4" fill="none" stroke-linecap="round"/></g>`,
   cane: `<g><path d="M24 120 L20 206" stroke="url(#kv-wood)" stroke-width="3.6" stroke-linecap="round"/><path d="M24 120 q2 -8 9 -6" stroke="#5E3B1E" stroke-width="3.4" fill="none" stroke-linecap="round"/></g>`,
   lantern: `<g transform="translate(86 138)">

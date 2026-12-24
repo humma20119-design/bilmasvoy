@@ -97,3 +97,10 @@ CREATE TABLE IF NOT EXISTS hint_log (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS hint_log_at ON hint_log (game, at);
+
+-- Detektiv kiyimi (reytingda ko'rinadi). Noyob narsalar server tekshirgan yutuqlar bilan.
+CREATE TABLE IF NOT EXISTS looks (
+  user_id INTEGER PRIMARY KEY,
+  look TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
