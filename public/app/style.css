@@ -487,17 +487,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .big-btn.danger { background: #A8322D; box-shadow: 0 6px 0 #6E1D1A; }
 .reset-link { display: block; margin: 18px auto 8px; background: none; border: 0; color: #7F909C; font-size: 13px; text-decoration: underline; }
 
-/* ------------------------------------------------------------ detektiv kiyimlari */
+/* ------------------------------------------------------------ detektiv obrazlari */
 .av-badge { grid-row: span 2; width: 60px; height: 60px; padding: 0; border: 2px solid var(--brass); border-radius: 50%; background: radial-gradient(circle at 50% 40%, #FFF3D6, #E6CB8E); overflow: hidden; }
-.av-badge .av-head { width: 100%; height: 100%; display: block; }
+.av-badge img, .av-ring img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .wear-btn { grid-column: 1 / -1; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--night-3); color: var(--paper); border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 800; font-size: 15px; }
 .wear-btn small { font-weight: 700; color: var(--brass); font-size: 13px; }
 .wardrobe { padding: 0 16px 24px; }
-.stage { position: relative; margin: 4px auto 0; max-width: 250px; aspect-ratio: 200 / 216; border-radius: 22px; overflow: hidden;
-  background: radial-gradient(ellipse at 50% 42%, #3A4F63 0%, #1C2B35 70%); box-shadow: inset 0 0 0 2px #2E4352; }
-.stage::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: 4%; height: 10%; border-radius: 50%; background: radial-gradient(#F2C96B55, transparent 70%); pointer-events: none; }
-.stage .av-svg { position: relative; z-index: 1; width: 100%; height: 100%; display: block; }
+.stage { position: relative; margin: 4px auto 0; max-width: 260px; aspect-ratio: 4 / 5; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 38%, #3A4F63 0%, #1C2B35 72%); box-shadow: inset 0 0 0 2px #2E4352; }
+.stage::after { content: ''; position: absolute; left: 14%; right: 14%; bottom: 2%; height: 8%; border-radius: 50%; background: radial-gradient(rgba(0,0,0,.45), transparent 70%); pointer-events: none; }
 .stage.small { max-width: 210px; }
+.av { position: absolute; inset: 4% 0 2%; z-index: 1; }
+.av-fig { position: absolute; bottom: 0; left: 50%; height: 100%; transform: translateX(-50%); }
+.av.with-pet .av-fig { left: 40%; }
+.av-pet { position: absolute; right: 1%; bottom: 0; height: 40%; }
 .wd-name { text-align: center; margin: 10px 0 12px; }
 .wd-name b { display: block; font-size: 20px; color: var(--paper); }
 .wd-name small { color: #9FB0BC; font-size: 13px; }
@@ -506,13 +509,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .slot-tabs button[aria-selected="true"] { background: var(--brass); color: var(--ink); }
 .items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 6px 8px; border-radius: 14px; border: 2px solid transparent; background: var(--paper); color: var(--ink); font-size: 12.5px; line-height: 1.2; text-align: center; }
-.item .pv { width: 100%; aspect-ratio: 1; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #FFF6E2, #EAD9B4); overflow: hidden; display: flex; align-items: flex-end; justify-content: center; }
-.item .wi-head { width: 100%; height: 100%; }
-.item .wi-full { width: 118%; height: 118%; margin-bottom: -6%; }
+.item .pv { width: 100%; aspect-ratio: 3 / 4; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #FFF6E2, #EAD9B4); overflow: hidden; display: flex; align-items: flex-end; justify-content: center; }
+.item .pv-img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.pv-none { margin: auto; font-size: 28px; color: var(--ink-soft); }
 .item b { min-height: 2.4em; display: flex; align-items: center; }
 .item.on { border-color: var(--teal); }
 .item.rare .pv { background: radial-gradient(circle at 50% 40%, #FFF1C2, #E2B860); }
-.item.locked .pv { filter: grayscale(.85) brightness(.85); }
+.item.locked .pv img { filter: grayscale(.85) brightness(.85); }
 .tag { font-weight: 800; font-size: 12px; border-radius: 999px; padding: 3px 9px; background: var(--paper-2); color: var(--ink-soft); display: inline-flex; align-items: center; gap: 4px; }
 .tag.on { background: var(--teal); color: #fff; }
 .tag.lock { background: #3A2E1A; color: #F2C96B; }
@@ -525,5 +528,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pc-rare { font-size: 13px; color: #7A5A14; }
 .board-list .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .av-ring { flex: none; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 40%, #FFF3D6, #E6CB8E); }
-.av-ring .av-head { width: 100%; height: 100%; display: block; }
 .board-list li { cursor: pointer; }

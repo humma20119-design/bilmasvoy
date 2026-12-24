@@ -376,27 +376,33 @@ test("Ipak yo'li: aldash rad etiladi", async () => {
 });
 
 // ------------------------------------------------------------------ detektiv kiyimi va karta
-test("kiyim: oddiy narsalar saqlanadi, noyobi faqat server ko'rgan yutuq bilan; reytingda ko'rinadi", async () => {
+import { ITEM as WITEM } from '../public/app/js/wardrobe-data.js';
+test("obraz: tayyor obrazlar saqlanadi, noyobi faqat server ko'rgan yutuq bilan; reytingda ko'rinadi", async () => {
   const db = memDb();
-  const look = { base: 'girl', hat: 'karvon', coat: 'plashch', glasses: 'round', tool: 'goldlupa', pet: 'mushuk', extra: 'x' };
-  let r = await call('/api/sync', { initData: signed(41), look }, db);
-  assert.deepEqual(r.look, { base: 'girl', hat: 'doppi', coat: 'plashch', glasses: 'round', tool: 'tool-none', pet: 'mushuk' });
-  // Noma'lum narsa va noto'g'ri joy — standart
-  r = await call('/api/sync', { initData: signed(41), look: { hat: 'mushuk', coat: 'yoq' } }, db);
-  assert.equal(r.look.hat, 'doppi');
-  assert.equal(r.look.coat, 'koylak');
-  // 35 ta Ipak yo'li jumbog'i yechilgach — karvonboshi sallasi ochiladi
-  for (const m of [KR, KJ, KC, KB, KT])
-    for (const l of m.LEVELS) {
-      const log = honestKarvon(l.id);
-      assert.equal((await playKv(db, 41, l.id, { ...log, steps: log.moves.length, hints: 0 })).ok, true);
-    }
-  r = await call('/api/sync', { initData: signed(41), look }, db);
-  assert.equal(r.look.hat, 'karvon');
-  assert.equal(r.look.tool, r.score.xp >= 5000 ? 'goldlupa' : 'tool-none'); // oltin lupa — server hisoblagan 5000 tajribadan
-  const board = await call('/api/board', { initData: signed(41), kind: 'all' }, db);
-  assert.equal(board.rows[0].look.hat, 'karvon');
-  assert.equal(board.rows[0].look.pet, 'mushuk');
+  // Sinov uchun barcha rasmlar tayyor deb olamiz
+  const prev = Object.fromEntries(Object.values(WITEM).map((i) => [i.id, i.ready]));
+  Object.values(WITEM).forEach((i) => (i.ready = true));
+  try {
+    let r = await call('/api/sync', { initData: signed(41), look: { base: 'girl', outfit: 'g-karvon', pet: 'mushuk', x: 1 } }, db);
+    assert.deepEqual(r.look, { base: 'girl', outfit: 'g-oddiy', pet: 'mushuk' }); // noyob obraz hali yopiq
+    r = await call('/api/sync', { initData: signed(41), look: { base: 'girl', outfit: 'b-plashch', pet: 'yoq' } }, db);
+    assert.deepEqual(r.look, { base: 'girl', outfit: 'g-oddiy', pet: 'pet-none' }); // boshqa qahramonning obrazi, noma'lum hamroh
+    for (const m of [KR, KJ, KC, KB, KT])
+      for (const l of m.LEVELS) {
+        const log = honestKarvon(l.id);
+        assert.equal((await playKv(db, 41, l.id, { ...log, steps: log.moves.length, hints: 0 })).ok, true);
+      }
+    r = await call('/api/sync', { initData: signed(41), look: { base: 'girl', outfit: 'g-karvon', pet: 'it' } }, db);
+    assert.equal(r.look.outfit, 'g-karvon');
+    const board = await call('/api/board', { initData: signed(41), kind: 'all' }, db);
+    assert.equal(board.rows[0].look.outfit, 'g-karvon');
+    assert.equal(board.rows[0].look.pet, 'it');
+  } finally {
+    Object.values(WITEM).forEach((i) => (i.ready = prev[i.id]));
+  }
+  // Rasmi tayyor bo'lmagan obraz — boshlang'ich obrazga aylanadi
+  const r = await call('/api/sync', { initData: signed(44), look: { base: 'boy', outfit: 'b-chopon' } }, db);
+  assert.equal(WITEM[r.look.outfit].ready, true);
 });
 
 test('karta: PNG bot orqali yuboriladi va ulashishga tayyorlanadi', async () => {
