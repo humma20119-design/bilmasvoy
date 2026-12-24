@@ -1,0 +1,40 @@
+# Qo'lda ishga tushiriladi: bot nomi, «About» va «Description» matnlari.
+# «korish» — hozirgi matnlarni ko'rsatadi; «qoyish» — description'ni shu fayldagi matnga almashtiradi.
+name: Bot profili
+on:
+  workflow_dispatch:
+    inputs:
+      amal:
+        description: 'korish yoki qoyish'
+        required: true
+        default: korish
+        type: choice
+        options: [korish, qoyish]
+jobs:
+  profil:
+    runs-on: ubuntu-latest
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - name: Description'ni almashtirish
+        if: inputs.amal == 'qoyish'
+        run: |
+          api="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
+          desc="🔍 Izquvar — mantiq va zehnni charxlaydigan detektiv o'yin!
+
+          🕵️ Shaharda 30 ta sirli ish: dalillarni yig'ing, gumonlanuvchilarni so'roq qiling va aybdorni toping.
+          🐫 Ipak yo'li karvoni: Samarqanddan Toshkentgacha 35 ta qiyin jumboq.
+          🔭 Ulug'bek rasadxonasi: nur ko'rinmaydi — oynalarni xayolda hisoblab joylang!
+
+          🏆 Reytingda do'stlaringiz bilan bellashing, tanga yig'ib detektivingizni kiyintiring.
+
+          Boshlash uchun pastdagi «🔍 Izquvar» tugmasini bosing 👇"
+          desc="$(printf '%s' "$desc" | sed 's/^          //')"
+          echo "uzunligi: $(printf '%s' "$desc" | wc -m) belgi (chegara 512)"
+          curl -sS "$api/setMyDescription" --data-urlencode "description=$desc" | jq -e '.ok == true'
+      - name: Hozirgi matnlar
+        run: |
+          api="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
+          echo "NOM: $(curl -sS "$api/getMyName" | jq -r '.result.name')"
+          echo "ABOUT: $(curl -sS "$api/getMyShortDescription" | jq -r '.result.short_description')"
+          echo "DESCRIPTION:"; curl -sS "$api/getMyDescription" | jq -r '.result.description'
