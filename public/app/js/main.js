@@ -1549,6 +1549,9 @@ function playerSheet(r) {
 
 /** O'yinchining ko'rinishi (eski kiyim tizimidagi yozuvlar — boshlang'ich obrazga aylanadi). */
 const myLook = () => cleanLook(S.look, rareProgress());
+/** Noyob shart bo'yicha hozirgi natija va qisqa yozuv (kartochka uchun). */
+const rareHave = (k) => ({ iq: rareProgress().iq, karvon: rareProgress().karvon, rank: S.xp })[k];
+const rareShort = (k) => `${Math.min(rareHave(k), RARE[k].need)}/${RARE[k].need}`;
 function rareProgress() {
   return {
     iq: ALL_CASES.filter((c) => S.cases[c.id]).length,
@@ -1588,7 +1591,7 @@ function wardrobeScreen(el) {
           .map((it) => {
             const on = isPet ? look.pet === it.id : look.outfit === it.id;
             const mine = hasItem(it);
-            const tag = on ? '<span class="tag on">Kiyilgan</span>' : mine ? `<span class="tag">${isPet ? 'Tanlash' : 'Kiyish'}</span>` : it.rare ? '<span class="tag lock">🔒 Yutuq</span>' : `<span class="tag price"><i></i>${it.price}</span>`;
+            const tag = on ? '<span class="tag on">Kiyilgan</span>' : mine ? `<span class="tag">${isPet ? 'Tanlash' : 'Kiyish'}</span>` : it.rare ? `<span class="tag lock">🔒 ${rareShort(it.rare)}</span>` : `<span class="tag price"><i></i>${it.price}</span>`;
             const pv = isPet ? (it.id === 'pet-none' ? '<span class="pv-none">—</span>' : petImg(it.id)) : outfitImg(it.id);
             return `<button class="item${on ? ' on' : ''}${!mine && it.rare ? ' locked' : ''}${it.rare ? ' rare' : ''}" data-item="${it.id}">
               <span class="pv">${pv}</span><b>${esc(it.name)}</b>${tag}</button>`;
@@ -1596,7 +1599,18 @@ function wardrobeScreen(el) {
           .join('')}
       </div>
       ${soon ? `<p class="wd-note">Yana ${soon} ta ${isPet ? 'hamroh' : 'obraz'} tez orada qo'shiladi.</p>` : ''}
-      <p class="wd-note">Tangalarni ishlar va jumboqlarni yechib yig'asiz. 🏅 Noyob obrazlarni sotib bo'lmaydi — faqat yutuq bilan ochiladi va reytingda hammaga ko'rinadi.</p>
+      ${
+        isPet
+          ? ''
+          : `<div class="rare-goals"><b>🏅 Noyob obrazlar</b> sotilmaydi — shartni bajarsangiz o'zi ochiladi:
+        <ul>${Object.entries(RARE)
+          .map(([k, g]) => {
+            const have = Math.min(rareHave(k), g.need);
+            return `<li><span>${esc(OUTFITS.find((o) => o.rare === k && o.base === tab)?.name || '')} — ${esc(g.text)}</span><i style="--p:${Math.round((have / g.need) * 100)}%"></i><small>${have} / ${g.need}</small></li>`;
+          })
+          .join('')}</ul></div>`
+      }
+      <p class="wd-note">Tangalarni ishlar va jumboqlarni yechib yig'asiz.</p>
     </section>`;
   el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => (haptic('soft'), (ui = { screen: 'wardrobe', tab: b.dataset.tab }), render())));
   el.querySelectorAll('[data-item]').forEach((b) => (b.onclick = () => pickItem(ITEM[b.dataset.item], isPet)));
@@ -1618,6 +1632,7 @@ function pickItem(it, isPet) {
     return openSheet(
       `<div class="player-card"><div class="stage small">${big}</div><h2>🏅 ${esc(it.name)}</h2>
         <p>Noyob obraz — sotilmaydi. Ochish uchun: <b>${esc(RARE[it.rare].text)}</b>.</p>
+        <p>Hozir: <b>${Math.min(rareHave(it.rare), RARE[it.rare].need)} / ${RARE[it.rare].need}</b>. Shart bajarilishi bilan obraz o'zi ochiladi — keyin shu yerda «Kiyish»ni bosasiz.</p>
         <p class="pc-rare">Server tekshirgan yutuq bilan ochiladi — reytingda uni ko'rgan har kim bilsin: bu haqiqiy.</p>
         <button class="ghost-btn" data-close>Tushunarli</button></div>`,
       (sh) => (sh.querySelector('[data-close]').onclick = closeSheet),
