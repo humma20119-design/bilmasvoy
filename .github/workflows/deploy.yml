@@ -157,7 +157,7 @@ jobs:
             sleep 30
           done
           jq -e '.ok == true' webhook.json || { cat webhook.json; exit 1; }
-          curl -sS "$api/setMyCommands" -H 'content-type: application/json' -d '{
+          curl -sS --retry 3 --retry-all-errors "$api/setMyCommands" -H 'content-type: application/json' -d '{
             "commands": [
               {"command": "start", "description": "🕵️ Agentlikka kirish"},
               {"command": "yordam", "description": "Qanday o\u02bbynaladi"}
