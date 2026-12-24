@@ -118,9 +118,37 @@ async function callApi(path, body, wait = 15000) {
   return { error: 'net' };
 }
 
+/** Server bilan bir xil laqab qoidasi. */
+function nickOk(nick) {
+  const t = String(nick || '').replace(/\s+/g, ' ').trim();
+  if (t.length < 2 || t.length > 20) return null;
+  if (!/^[\p{L}\p{N} '\u02bc\u2018\u2019-]+$/u.test(t)) return null;
+  if (/https?|www|t\.me|@/i.test(t)) return null;
+  return t;
+}
+let nickTimer = null;
+let nickDelay = 10000;
+/** Yangi laqabni serverga yuboradi; aloqa bo'lmasa 10 s → 2 daq oralig'ida qayta urinadi. */
+async function pushNick() {
+  clearTimeout(nickTimer);
+  if (!S.nickPending || !tg?.initData) return;
+  const res = await sync();
+  if (!S.nickPending) return (nickDelay = 10000);
+  if (res.error === 'net' || /^server 5/.test(res.error || '')) {
+    nickTimer = setTimeout(pushNick, nickDelay);
+    nickDelay = Math.min(nickDelay * 2, 120000);
+  } else if (res.error) {
+    delete S.nickPending; // server qabul qilmadi (qoida) — eski laqab qaytadi
+    save();
+    toast(res.error);
+  }
+}
+
 /** Natijalarni reytingga yuboradi (jim, xato bo'lsa keyinroq qayta yuboriladi). */
 async function sync(extra = {}) {
+  if (S.nickPending && extra.nick === undefined) extra = { ...extra, nick: S.nickPending };
   const res = await callApi('/api/sync', extra);
+  if (res.nick && S.nickPending && res.nick === S.nickPending) delete S.nickPending;
   if (res.nick) {
     const changed = res.nick !== S.nick;
     S.nick = res.nick;
@@ -183,11 +211,11 @@ function logOf(run) {
 
 function rankedText(run) {
   if (!tg?.initData || !run) return '';
-  if (run.unranked) return "Bu ish internetsiz boshlangani uchun reytingga yozilmaydi.";
+  if (run.unranked) return "Bu ish reyting serveriga ulanmasdan boshlangani uchun reytingga yozilmaydi.";
   if (run.rankState === 'done') return run.rankXp ? `🏆 Server tekshirdi: reytingga +${run.rankXp} tajriba yozildi.` : '🏆 Server tekshirdi: natija reytingga yozildi.';
   if (run.rankState === 'rejected') return `Reytingga yozilmadi: ${esc(run.rankNote || '')}.`;
   if (run.rankState === 'sending') return 'Natija reytingga yuborilmoqda…';
-  if (run.rankState === 'retry') return "Server bilan aloqa bo'lmadi. Natija saqlandi — internet bo'lganda o'zi qayta yuboriladi.";
+  if (run.rankState === 'retry') return "Server bilan aloqa bo'lmadi. Natija saqlandi — aloqa tiklanganda o'zi qayta yuboriladi.";
   return '';
 }
 
@@ -1468,7 +1496,7 @@ async function loadBoard(box, tab) {
   const res = await callApi('/api/board', tab === 'daily' ? { kind: 'daily', day: today() } : { kind: 'all' });
   if (!box.isConnected) return;
   if (res.error) {
-    box.innerHTML = `<p class="intro">Reytingni yuklab bo'lmadi${res.error === 'net' ? ' — internet aloqasini tekshiring' : ''}. <button class="ghost-btn small" data-retry>Qayta urinish</button></p>`;
+    box.innerHTML = `<p class="intro">Reytingni yuklab bo'lmadi${res.error === 'net' ? " — reyting serveriga ulanib bo'lmadi. Ba'zi mobil tarmoqlar uni to'sib qo'yadi; Wi-Fi'da yoki birozdan keyin urinib ko'ring" : ''}. <button class="ghost-btn small" data-retry>Qayta urinish</button></p>`;
     box.querySelector('[data-retry]').onclick = () => loadBoard(box, tab);
     return;
   }
@@ -1534,21 +1562,23 @@ function nickSheet() {
     (sh) => {
       const input = sh.querySelector('input');
       sh.querySelector('[data-close]').onclick = closeSheet;
-      const save = async () => {
-        const res = await sync({ nick: input.value });
-        if (res.error) {
-          sh.querySelector('[data-fb]').textContent = res.error === 'net' ? "Internet yo'q — keyinroq urinib ko'ring." : res.error === 'telegram' ? 'Faqat Telegram ichida.' : res.error;
-          return;
-        }
+      // Laqab darhol telefonda saqlanadi; serverga ulanib bo'lmasa — keyinroq o'zi yuboriladi.
+      const submit = () => {
+        const v = nickOk(input.value);
+        if (!v) return void (sh.querySelector('[data-fb]').textContent = "Laqab 2–20 harf bo'lsin (havola va @ mumkin emas)");
+        S.nick = v;
+        S.nickPending = v;
+        save();
         closeSheet();
         render();
+        pushNick();
       };
-      sh.querySelector('[data-ok]').onclick = save;
+      sh.querySelector('[data-ok]').onclick = submit;
       const tgBtn = sh.querySelector('[data-tgname]');
       if (tgBtn)
         tgBtn.onclick = () => {
           input.value = tgName(); // faqat o'yinchi o'zi bosganda — reytingda hammaga ko'rinadi
-          save();
+          submit();
         };
       setTimeout(() => input.focus(), 100);
     },
@@ -1581,10 +1611,10 @@ $('splash').querySelector('.splash-lens').innerHTML = LENS;
     save();
   }
   setSound(S.sound !== false);
-  setTimeout(() => sync().then(flushPending), 1500);
+  setTimeout(() => sync().then(() => (flushPending(), pushNick())), 1500);
   // Ilovaga qaytilganda yoki internet tiklanganda — kutib turgan natijalarni darhol yuboramiz.
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && flushPending());
-  window.addEventListener('online', () => flushPending());
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && (flushPending(), pushNick()));
+  window.addEventListener('online', () => (flushPending(), pushNick()));
   render();
   setTimeout(() => $('splash').classList.add('gone'), Math.max(0, 1100 - (Date.now() - started)));
   if (!S.seenIntro) {
