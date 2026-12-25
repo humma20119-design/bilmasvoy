@@ -494,7 +494,7 @@ function homeScreen(el) {
   el.innerHTML = `
     <div class="hq-head">
       <div class="hq-logo">${LENS}</div>
-      <div class="hq-name"><div class="t">IZQUVAR</div><button class="s nick-link" data-nickhq>${S.nick ? esc(S.nick) : name ? `Detektiv ${esc(name)}` : 'Detektivlik agentligi'}</button></div>
+      <div class="hq-name"><div class="hq-school">Arsif 18-maktab</div><div class="t">IZQUVAR</div><button class="s nick-link" data-nickhq>${S.nick ? esc(S.nick) : name ? `Detektiv ${esc(name)}` : 'Detektivlik agentligi'}</button></div>
       <button class="icon-round" data-sound aria-label="${S.sound === false ? 'Ovozni yoqish' : "Ovozni o'chirish"}">${S.sound === false ? '🔇' : '🔊'}</button>
       ${coinsHtml()}
     </div>
@@ -573,7 +573,7 @@ function homeScreen(el) {
     ${kvSections()}
     <div class="soon"><b>👥 Guruh bo'lib o'ynash — tez orada.</b> Do'stlar bilan bitta ishni bo'lishib yechasiz: har kim faqat o'z dalillarini ko'radi.</div>
     <button class="reset-link" data-reset>Progressni boshidan boshlash</button>
-    <p class="app-foot">Muallif: Homidjonov Suhrob (SVU) · <a href="https://t.me/matematika_svu" data-ext>@matematika_svu</a> · <a href="maxfiylik.html" data-ext>Maxfiylik</a><br>© 2026 SVU</p>
+    <p class="app-foot">Muallif: Homidjonov Suhrob (SVU) · <a href="https://t.me/matematika_svu" data-ext>@matematika_svu</a> · <a href="maxfiylik.html" data-ext>Maxfiylik</a><br>Arsif 18-maktab · © 2026 SVU</p>
   `;
   el.querySelector('[data-reset]').onclick = resetSheet;
   el.querySelectorAll('[data-ext]').forEach((a) =>

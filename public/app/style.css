@@ -70,6 +70,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hq-name { flex: 1; min-width: 0; }
 .hq-name .t { font-family: var(--type); font-size: 26px; letter-spacing: .03em; line-height: 1; }
 .hq-name .s { font-size: 13px; color: #8FA1AE; margin-top: 3px; }
+.hq-school { font-size: 11px; font-weight: 800; letter-spacing: .04em; color: #E8B65A; margin-bottom: 3px; }
+.splash-school { margin-top: 14px; padding: 5px 14px; border: 1px solid rgba(232, 182, 90, .55); border-radius: 999px; font-size: 14px; font-weight: 800; letter-spacing: .03em; color: #E8B65A; }
 .nick-link { display: block; background: none; border: 0; padding: 0; font-family: inherit; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .badge {
