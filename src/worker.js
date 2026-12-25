@@ -77,6 +77,7 @@ const WELCOME =
   "🔭 <b>Ulug'bek rasadxonasi</b> — nur ko'rinmaydi! Oynalarni xayolda hisoblab joylang, nurni faqat 3 marta yoqish mumkin.\n\n" +
   "🏆 Har kuni yangi «kun ishi», reyting va detektivingiz uchun kiyimlar.\n\n" +
   'Boshlash uchun pastdagi tugmani bosing 👇\n\n' +
+  "🏫 <b>Arsif 18-maktab</b>\n" +
   "👨‍🏫 Muallif: <b>Homidjonov Suhrob</b> (SVU), matematika o'qituvchisi.\n" +
   "Taklif va xatolar uchun: @matematika_svu\n" +
   '© 2026 SVU';
@@ -88,7 +89,7 @@ const HELP =
   "<b>🔭 Ulug'bek rasadxonasi.</b> Karvon manzilga yetgach ochiladi. Oyna, prizma va rangli shishani joylang — nur ko'rinmaydi, uni xayolda kuzating. Nurni faqat 3 marta yoqish mumkin.\n\n" +
   "💡 Maslahat kuniga 3 ta, har biri biroz kutish va tanga evaziga.\n" +
   "🏆 Natijalar server tomonidan tekshiriladi va reytingga tushadi.\n\n" +
-  "Savol va takliflar: @matematika_svu\n" +
+  "🏫 Arsif 18-maktab · Savol va takliflar: @matematika_svu\n" +
   '<a href="https://humma20119-design.github.io/bilmasvoy/maxfiylik.html">Maxfiylik siyosati</a> · © 2026 SVU';
 
 /**
