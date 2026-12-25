@@ -24,7 +24,7 @@ export function memDb() {
           const ks = [...solved.keys()].filter((k) => k.startsWith(`${id}:`)).map((k) => k.slice(String(id).length + 1));
           const s = scores.get(id);
           const c = coinsT.get(id);
-          return { user_id: id, nick: players.get(id).nick, xp: s?.xp || 0, coins: c ? c.coins : null, last: Math.max(s?.updated_at || 0, c?.at || 0, players.get(id).updated_at || 0), iq: ks.filter((k) => !k.startsWith('kv-')).length, kv: ks.filter((k) => k.startsWith('kv-') && !k.startsWith('kv-rs-')).length, rs: ks.filter((k) => k.startsWith('kv-rs-')).length };
+          return { user_id: id, nick: players.get(id).nick, xp: s?.xp || 0, coins: c ? c.coins : null, last: Math.max(s?.updated_at || 0, c?.at || 0, players.get(id).updated_at || 0), iq: ks.filter((k) => !k.startsWith('kv-')).length, kv: ks.filter((k) => k.startsWith('kv-') && !/^kv-(rs|mk)-/.test(k)).length, rs: ks.filter((k) => k.startsWith('kv-rs-')).length };
         })
         .sort((a, b) => b.xp - a.xp || b.last - a.last);
     },
@@ -78,7 +78,7 @@ export function memDb() {
     getSolved: async (id, c) => solved.get(`${id}:${c}`) || null,
     countSolved: async (id) => {
       const ks = [...solved.keys()].filter((k) => k.startsWith(`${id}:`)).map((k) => k.slice(String(id).length + 1));
-      return { iq: ks.filter((k) => !k.startsWith('kv-')).length, kv: ks.filter((k) => k.startsWith('kv-') && !k.startsWith('kv-rs-')).length, rs: ks.filter((k) => k.startsWith('kv-rs-')).length };
+      return { iq: ks.filter((k) => !k.startsWith('kv-')).length, kv: ks.filter((k) => k.startsWith('kv-') && !/^kv-(rs|mk)-/.test(k)).length, rs: ks.filter((k) => k.startsWith('kv-rs-')).length };
     },
     looks: lookMap,
     putLook: async (id, look) => lookMap.set(id, JSON.parse(look)),

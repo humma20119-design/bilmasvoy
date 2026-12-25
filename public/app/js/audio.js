@@ -61,6 +61,23 @@ const N = (n) => 440 * 2 ** ((n - 69) / 12); // MIDI → Hz
 
 const SOUNDS = {
   tap: () => tone(1400, 0, 0.03, { type: 'square', vol: 0.04 }),
+  // «Men kimman?» jonivorlari (sintez)
+  bark: () =>
+    [0, 0.34].forEach((t) => {
+      tone(340, t, 0.17, { type: 'sawtooth', vol: 0.3, to: 130, attack: 0.012 });
+      tone(170, t, 0.19, { type: 'square', vol: 0.12, to: 85, attack: 0.01 });
+      noise(t, 0.15, { vol: 0.5, freq: 850, q: 1.1 });
+    }),
+  baa: () => {
+    for (let i = 0; i < 9; i++) tone(i % 2 ? 330 : 296, i * 0.075, 0.1, { type: 'sawtooth', vol: 0.11, attack: 0.02 });
+    noise(0, 0.6, { vol: 0.09, freq: 1300, q: 2 });
+  },
+  squeak: () => [0, 0.1, 0.24].forEach((t) => tone(3100, t, 0.07, { vol: 0.09, to: 4300 })),
+  cluck: () =>
+    [0, 0.16, 0.32, 0.5].forEach((t, i) => {
+      tone(i === 3 ? 760 : 520, t, i === 3 ? 0.24 : 0.08, { type: 'sawtooth', vol: 0.13, to: i === 3 ? 980 : 400, attack: 0.01 });
+      noise(t, 0.05, { vol: 0.14, freq: 1700, q: 2 });
+    }),
   page: () => noise(0, 0.14, { vol: 0.12, freq: 2500, q: 0.6 }),
   good: () => {
     tone(N(84), 0, 0.14, { vol: 0.18 });

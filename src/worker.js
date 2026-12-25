@@ -629,7 +629,7 @@ function d1Store(DB) {
           `SELECT p.user_id, p.nick, COALESCE(s.xp, 0) AS xp, c.coins AS coins,
              MAX(COALESCE(s.updated_at, 0), COALESCE(c.at, 0), p.updated_at) AS last,
              (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id NOT LIKE 'kv-%') AS iq,
-             (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id LIKE 'kv-%' AND v.case_id NOT LIKE 'kv-rs-%') AS kv,
+             (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id LIKE 'kv-%' AND v.case_id NOT LIKE 'kv-rs-%' AND v.case_id NOT LIKE 'kv-mk-%') AS kv,
              (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id LIKE 'kv-rs-%') AS rs
            FROM players p LEFT JOIN scores s ON s.user_id = p.user_id LEFT JOIN coins c ON c.user_id = p.user_id
            ORDER BY xp DESC, last DESC LIMIT 1000`,
@@ -677,7 +677,7 @@ function d1Store(DB) {
       };
     },
     async countSolved(id) {
-      const r = await one("SELECT SUM(CASE WHEN case_id LIKE 'kv-%' THEN 0 ELSE 1 END) AS iq, SUM(CASE WHEN case_id LIKE 'kv-%' AND case_id NOT LIKE 'kv-rs-%' THEN 1 ELSE 0 END) AS kv, SUM(CASE WHEN case_id LIKE 'kv-rs-%' THEN 1 ELSE 0 END) AS rs FROM solved WHERE user_id = ?", id);
+      const r = await one("SELECT SUM(CASE WHEN case_id LIKE 'kv-%' THEN 0 ELSE 1 END) AS iq, SUM(CASE WHEN case_id LIKE 'kv-%' AND case_id NOT LIKE 'kv-rs-%' AND case_id NOT LIKE 'kv-mk-%' THEN 1 ELSE 0 END) AS kv, SUM(CASE WHEN case_id LIKE 'kv-rs-%' THEN 1 ELSE 0 END) AS rs FROM solved WHERE user_id = ?", id);
       return { iq: r?.iq || 0, kv: r?.kv || 0 };
     },
     putLook: (id, look, now) => run('INSERT INTO looks (user_id, look, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET look = excluded.look, updated_at = excluded.updated_at', id, look, now),

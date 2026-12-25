@@ -16,6 +16,7 @@ import { BEST as B_JUGS } from './jugs.js';
 import { BEST as B_CARTS } from './carts.js';
 import { BEST as B_BRIDGE } from './bridge.js';
 import { SECTIONS as RASAD, playOptics } from './rasadxona.js';
+import { SECTIONS as MEN, playMen } from './menkimman.js';
 
 export const CITIES = [
   {
@@ -50,6 +51,8 @@ export const CITIES = [
         ? "Inspektor SVU: «Karvon manzilga yetdi. Endi Samarqanddagi Ulug'bek rasadxonasiga bor. U yerda nur ko'rinmaydi — oynalarni xayolda hisoblab qo'yasan, nurni esa faqat uch marta yoqish mumkin.»"
         : null,
   })),
+  // To'rtinchi bob: «Men kimman?» — hozircha faqat egasining sinov rejimida ko'rinadi (draft)
+  ...MEN.map((sec) => ({ id: sec.id, name: sec.name, puzzle: sec.puzzle, intro: sec.intro, levels: sec.levels, play: playMen, unit: 'qadam', best: (l) => l.best, chapter: 'men', draft: true, sub: (l) => `${l.cand.length} nomzod · ${l.seers.length} jonivor · ${l.k} qadam` })),
 ];
 
 const STAR_ICON = '<svg viewBox="0 0 24 24" class="kv-star on inline"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
@@ -60,7 +63,7 @@ export function kvTop(esc, small, title, right = '') {
     <div class="where"><small>${esc(small)}</small><b>${esc(title)}</b></div>${right}</div>`;
 }
 
-const allLevels = () => CITIES.flatMap((c) => c.levels.map((l) => ({ city: c, level: l })));
+const allLevels = () => CITIES.filter((c) => !c.draft).flatMap((c) => c.levels.map((l) => ({ city: c, level: l })));
 
 export function karvon(ctx) {
   const K = () => {
@@ -75,13 +78,13 @@ export function karvon(ctx) {
   };
   const cityDone = (c) => c.levels.length > 0 && c.levels.every((l) => progress(l.id)?.done);
   // Egasining sinov rejimida (/statistika tugmasi) hamma bo'lim va darajalar ochiq
-  const cityOpen = (i) => i === 0 || Boolean(ctx.teacher?.()) || cityDone(CITIES[i - 1]);
+  const cityOpen = (i) => i === 0 || Boolean(ctx.teacher?.()) || (!CITIES[i].draft && cityDone(CITIES[i - 1]));
   const levelOpen = (city, j) => j === 0 || Boolean(ctx.teacher?.()) || Boolean(progress(city.levels[j - 1].id)?.done);
   const cityOf = (levelId) => CITIES.find((c) => c.levels.some((l) => l.id === levelId));
   const nextLevel = (levelId) => {
-    const list = allLevels();
-    const i = list.findIndex((x) => x.level.id === levelId);
-    return list[i + 1]?.level.id || null;
+    const c0 = cityOf(levelId);
+    const list = CITIES.filter((c) => Boolean(c.draft) === Boolean(c0.draft)).flatMap((c) => c.levels);
+    return list[list.findIndex((l) => l.id === levelId) + 1]?.id || null;
   };
   const openLevel = (levelId) => ctx.go({ screen: 'kv-play', level: levelId });
   // Birinchi marta yechilganda — Izquvar'dagidek tajriba va tanga (unvon o'sishda davom etadi)
@@ -266,7 +269,10 @@ export function karvon(ctx) {
       return null;
     },
     totals,
-    cities: CITIES,
+    /** Tayyor boblar; sinovdagi (draft) bobni faqat egasi ko'radi. */
+    get cities() {
+      return ctx.teacher?.() ? CITIES : CITIES.filter((c) => !c.draft);
+    },
     progress,
     cityOpen,
     levelOpen,

@@ -531,3 +531,32 @@ test("xato rad etilgan ishlar ilova ochilganda 1 yulduz bilan hisobga olinadi (b
   const s3 = await call('/api/sync', { initData: signed(82) }, db);
   assert.equal(s3.healed, undefined);
 });
+
+import * as MK from '../public/app/karvon/men.js';
+test("Men kimman: halol yechim o'tadi, soxta munosabat va tavakkal rad etiladi, Ipak yo'li hisobiga qo'shilmaydi", async () => {
+  const db = memDb();
+  const honest = (l) => {
+    let st = MK.initial(l);
+    let left = l.k;
+    const moves = [];
+    while (st.cand.length > 1) {
+      const m = MK.bestMoves(l, st)[0];
+      left -= MK.costOf(l, m.d);
+      const r = MK.worstOutcomes(l, st, m, left)[0];
+      moves.push({ ...m, res: r.res });
+      st = r.next;
+    }
+    return { moves, answer: st.cand[0], steps: l.k - left, hints: 0, saw: false };
+  };
+  for (const l of MK.LEVELS) {
+    const r = await playKv(db, 91, l.id, honest(l));
+    assert.equal(r.ok, true, `${l.id}: ${r.reason}`);
+    assert.equal(r.stars, 3, l.id);
+  }
+  assert.equal((await db.countSolved(91)).kv, 0);
+  const l = MK.LEVELS[9];
+  assert.equal((await playKv(db, 92, l.id, { moves: [], answer: 'bori', steps: 1, hints: 0 })).ok, false);
+  const h = honest(l);
+  assert.equal((await playKv(db, 93, l.id, { ...h, answer: h.answer === 'bori' ? 'tulki' : 'bori' })).ok, false);
+  assert.equal((await playKv(db, 94, l.id, { ...h, moves: h.moves.map((m) => ({ ...m, res: 'X' })) })).ok, false);
+});

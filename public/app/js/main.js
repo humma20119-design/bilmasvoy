@@ -1607,7 +1607,7 @@ const rareShort = (k) => `${Math.min(rareHave(k), RARE[k].need)}/${RARE[k].need}
 function rareProgress() {
   return {
     iq: ALL_CASES.filter((c) => S.cases[c.id]).length,
-    karvon: kv.cities.filter((c) => c.chapter !== 'rasad').reduce((t, c) => t + c.levels.filter((l) => kv.progress(l.id)?.done).length, 0),
+    karvon: kv.cities.filter((c) => !c.chapter).reduce((t, c) => t + c.levels.filter((l) => kv.progress(l.id)?.done).length, 0),
     rasad: kv.cities.filter((c) => c.chapter === 'rasad').reduce((t, c) => t + c.levels.filter((l) => kv.progress(l.id)?.done).length, 0),
     xp: S.xp,
   };

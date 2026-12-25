@@ -6,6 +6,7 @@ import * as Bridge from '../public/app/karvon/bridge.js';
 import * as Coins from '../public/app/karvon/coins.js';
 import { OPTICS_LEVELS } from '../public/app/karvon/optics-levels.js';
 import { validPlacement, solved } from '../public/app/karvon/optics.js';
+import { LEVELS as MEN_LEVELS, replay as menReplay } from '../public/app/karvon/men.js';
 import { starsFor, rewardOf } from '../public/app/karvon/score.js';
 
 const CITIES = [River, Jugs, Carts, Bridge, Coins];
@@ -16,6 +17,8 @@ OPTICS_LEVELS.forEach((l) => {
   const li = OPTICS_LEVELS.filter((o) => o.sec === l.sec).indexOf(l);
   INDEX.set(l.id, { ci: 5 + l.sec, li, level: l, optics: true });
 });
+// «Men kimman?»: ci 10 dan boshlab
+MEN_LEVELS.forEach((l) => INDEX.set(l.id, { ci: 10 + l.sec, li: MEN_LEVELS.filter((o) => o.sec === l.sec).indexOf(l), level: l, men: true }));
 /** Rasadxonada yechilgan darajalar kaliti shu bilan boshlanadi (kamyob kiyim uchun) */
 export const RASAD_PREFIX = 'kv-rs-';
 export const RASAD_TOTAL = OPTICS_LEVELS.length;
@@ -27,7 +30,8 @@ const arr = (x, max = 200) => Array.isArray(x) && x.length <= max;
 const ids = (x, max) => arr(x, max) && x.every((v) => typeof v === 'string' && v.length <= 12);
 
 /** Qaytaradi { ok, reason } yoki { ok, moves (bajarilgan harakatlar soni), best } */
-function replay({ ci, level, optics }, log) {
+function replay({ ci, level, optics, men }, log) {
+  if (men) return menReplay(level, log);
   if (optics) {
     // Joylashuv qoidaga mosmi va hamma kristallni yoqadimi; «harakat» — nurni yoqishlar soni
     if (!validPlacement(level, log.place)) return { ok: false, reason: "Ma'lumot noto'g'ri" };

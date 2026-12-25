@@ -236,3 +236,22 @@ test("Rasadxona: qoidalar — rangli shisha boshqa rangni to'sadi, boyo'g'li uyg
   const r = OP.trace(owl, []);
   assert.ok(r.owl && !OP.solved(owl, []));
 });
+
+// ------------------------------------------------------------------ Men kimman?
+import * as MK from '../public/app/karvon/men.js';
+test('Men kimman: 15 daraja, eng yomon holatda ham ruxsat etilgan qadamda aniq topiladi', () => {
+  assert.equal(MK.LEVELS.length, 15);
+  const walk = (l, st, left) => {
+    if (st.cand.length === 1) return;
+    const m = MK.bestMoves(l, st)[0];
+    assert.ok(m, l.id);
+    const rest = left - MK.costOf(l, m.d);
+    assert.ok(rest >= 0, l.id);
+    for (const r of MK.outcomes(st, m)) walk(l, MK.apply(st, m, r), rest);
+  };
+  for (const l of MK.LEVELS) {
+    assert.ok(l.best >= 1 && l.best <= l.k, l.id);
+    walk(l, MK.initial(l), l.k);
+    assert.equal(MK.judge(MK.initial(l), l.cand[0]).ok, false, 'tavakkal o\'tmaydi');
+  }
+});
