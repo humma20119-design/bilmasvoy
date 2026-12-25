@@ -8,6 +8,13 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      - name: Sayt va server tekshiruvi
+        run: |
+          getent hosts humma20119-design.github.io || echo "DNS: topilmadi"
+          curl -sS -o /dev/null -w "sahifa: %{http_code} %{time_total}s\n" https://humma20119-design.github.io/bilmasvoy/ || true
+          curl -sS -o /dev/null -w "server: %{http_code} %{time_total}s\n" https://bilmasvoy.humma20119.workers.dev/ || true
+          echo "--- menyu tugmasi manzili:"
+          curl -sS "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/getChatMenuButton" | jq -r '.result.web_app.url // .result.type' | sed -E 's/[?].*//'
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -21,5 +28,7 @@ jobs:
           sed -i "s/__D1_DATABASE_ID__/$id/" wrangler.toml
           npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT key, status, reason, ms, xp, stars, started_at, submitted_at FROM runs ORDER BY started_at DESC LIMIT 60" | jq -c '.[0].results[]'
           npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT COUNT(*) AS players, SUM(xp) AS xp FROM scores" | jq -c '.[0].results[]'
+          echo "--- oxirgi 3 soatda ochilgan ishlar:"
+          npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT COUNT(*) AS n, COUNT(DISTINCT user_id) AS u FROM runs WHERE started_at > (strftime('%s','now') - 10800) * 1000" | jq -c '.[0].results[]'
           echo "--- rad etish sabablari:"
           npx wrangler d1 execute bilmasvoy --remote --json --command "SELECT status, reason, COUNT(*) AS n FROM runs GROUP BY status, reason ORDER BY n DESC" | jq -c '.[0].results[]'
