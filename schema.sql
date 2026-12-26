@@ -111,3 +111,16 @@ CREATE TABLE IF NOT EXISTS coins (
   coins INTEGER NOT NULL,
   at INTEGER NOT NULL
 );
+
+-- Yangilik xabarlari: kimga yuborilgani (takror ketmasin) va kim rad etgani.
+CREATE TABLE IF NOT EXISTS news_sent (
+  news TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'boshlandi',
+  PRIMARY KEY (news, user_id)
+);
+CREATE TABLE IF NOT EXISTS news_mute (
+  user_id INTEGER PRIMARY KEY,
+  at INTEGER NOT NULL
+);

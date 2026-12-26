@@ -24,11 +24,16 @@ export function memDb() {
           const ks = [...solved.keys()].filter((k) => k.startsWith(`${id}:`)).map((k) => k.slice(String(id).length + 1));
           const s = scores.get(id);
           const c = coinsT.get(id);
-          return { user_id: id, nick: players.get(id).nick, xp: s?.xp || 0, coins: c ? c.coins : null, last: Math.max(s?.updated_at || 0, c?.at || 0, players.get(id).updated_at || 0), iq: ks.filter((k) => !k.startsWith('kv-')).length, kv: ks.filter((k) => k.startsWith('kv-') && !/^kv-(rs|mk)-/.test(k)).length, rs: ks.filter((k) => k.startsWith('kv-rs-')).length };
+          return { user_id: id, nick: players.get(id).nick, xp: s?.xp || 0, coins: c ? c.coins : null, last: Math.max(s?.updated_at || 0, c?.at || 0, players.get(id).updated_at || 0), iq: ks.filter((k) => !k.startsWith('kv-')).length, kv: ks.filter((k) => k.startsWith('kv-') && !/^kv-(rs|mk)-/.test(k)).length, rs: ks.filter((k) => k.startsWith('kv-rs-')).length, mk: ks.filter((k) => k.startsWith('kv-mk-')).length };
         })
         .sort((a, b) => b.xp - a.xp || b.last - a.last);
     },
     seenBotUser: async (id, now) => botUsers.set(id, { first_seen: botUsers.get(id)?.first_seen ?? now, last_seen: now }),
+    muted: new Set(),
+    async muteNews(id) {
+      this.muted.add(id);
+      return true;
+    },
     getSetting: async (k) => settings.get(k) ?? null,
     setSetting: async (k, v) => settings.set(k, v),
     stats: async ({ today, week, day }) => {

@@ -51,8 +51,8 @@ export const CITIES = [
         ? "Inspektor SVU: «Karvon manzilga yetdi. Endi Samarqanddagi Ulug'bek rasadxonasiga bor. U yerda nur ko'rinmaydi — oynalarni xayolda hisoblab qo'yasan, nurni esa faqat uch marta yoqish mumkin.»"
         : null,
   })),
-  // To'rtinchi bob: «Men kimman?» — hozircha faqat egasining sinov rejimida ko'rinadi (draft)
-  ...MEN.map((sec) => ({ id: sec.id, name: sec.name, puzzle: sec.puzzle, intro: sec.intro, levels: sec.levels, play: playMen, unit: 'qadam', best: (l) => l.best, chapter: 'men', draft: true, sub: (l) => `${l.cand?.length || l.n} nomzod · ${l.seers?.length || l.m} jonivor · ${l.k} qadam` })),
+  // To'rtinchi bob: «Men kimman?» — rasadxona tugagach ochiladi
+  ...MEN.map((sec, i) => ({ id: sec.id, name: sec.name, puzzle: sec.puzzle, intro: sec.intro, levels: sec.levels, play: playMen, unit: 'qadam', best: (l) => l.best, chapter: 'men', lead: i === 0 ? "Inspektor SVU: «Endi eng g'alati ish: aybdorni emas, o'zingni topasan. Kimligingni hech kim aytmaydi, uni boshqalarning munosabatidan bilib olasan.»" : null, sub: (l) => `${l.cand?.length || l.n} nomzod · ${l.seers?.length || l.m} jonivor · ${l.k} qadam` })),
 ];
 
 const STAR_ICON = '<svg viewBox="0 0 24 24" class="kv-star on inline"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
@@ -63,7 +63,7 @@ export function kvTop(esc, small, title, right = '') {
     <div class="where"><small>${esc(small)}</small><b>${esc(title)}</b></div>${right}</div>`;
 }
 
-const allLevels = () => CITIES.filter((c) => !c.draft).flatMap((c) => c.levels.map((l) => ({ city: c, level: l })));
+const allLevels = () => CITIES.filter((c) => !c.chapter).flatMap((c) => c.levels.map((l) => ({ city: c, level: l })));
 
 export function karvon(ctx) {
   const K = () => {

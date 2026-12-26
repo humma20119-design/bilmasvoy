@@ -71,10 +71,11 @@ export default {
 
 const WELCOME =
   "🕵️ <b>Izquvar</b> — detektivlik agentligi.\n\n" +
-  "Sizni uchta sarguzasht kutmoqda:\n\n" +
+  "Sizni to'rtta sarguzasht kutmoqda:\n\n" +
   "🔍 <b>Shahar sirlari</b> — 30 ta ish. Shifrlangan xatlar, guvohlar, alibi jadvali va izlar orqali aybdorni toping.\n\n" +
   "🐫 <b>Ipak yo'li karvoni</b> — Samarqanddan Toshkentgacha 35 ta mantiqiy jumboq.\n\n" +
   "🔭 <b>Ulug'bek rasadxonasi</b> — nur ko'rinmaydi! Oynalarni xayolda hisoblab joylang, nurni faqat 3 marta yoqish mumkin.\n\n" +
+  "🐺 <b>Men kimman?</b> — 50 daraja. Kim ekaningizni bilmaysiz: jonivorlarning munosabatidan o'zingizni toping.\n\n" +
   "🏆 Har kuni yangi «kun ishi», reyting va detektivingiz uchun kiyimlar.\n\n" +
   'Boshlash uchun pastdagi tugmani bosing 👇\n\n' +
   "🏫 <b>Arsif 18-maktab</b>\n" +
@@ -87,6 +88,7 @@ const HELP =
   "<b>🔍 Shahar sirlari.</b> Ishni oching va gumonlanuvchilarga qarang. Har bir jumboq bitta dalil beradi (masalan, «Aybdor ko'zoynak taqadi»). Dalilga mos kelmaganlarni chiqarib, aybdorni ko'rsating.\n\n" +
   "<b>🐫 Ipak yo'li karvoni.</b> Hamma 30 ta ish yechilgach ochiladi. Har shaharda qoidalari bor jumboq: qoidani buzmasdan, iloji boricha kam qadamda yeching.\n\n" +
   "<b>🔭 Ulug'bek rasadxonasi.</b> Karvon manzilga yetgach ochiladi. Oyna, prizma va rangli shishani joylang — nur ko'rinmaydi, uni xayolda kuzating. Nurni faqat 3 marta yoqish mumkin.\n\n" +
+  "<b>🐺 Men kimman?</b> Rasadxona tugagach ochiladi. Jonivorlarga yaqinlashing: kim qochadi, kim huradi, kim yaqin keladi? Shunga qarab o'zingiz kimligingizni toping.\n\n" +
   "💡 Maslahat kuniga 3 ta, har biri biroz kutish va tanga evaziga.\n" +
   "🏆 Natijalar server tomonidan tekshiriladi va reytingga tushadi.\n\n" +
   "🏫 Arsif 18-maktab · Savol va takliflar: @matematika_svu\n" +
@@ -156,6 +158,19 @@ export async function processUpdate(update, env, deps = {}) {
     if (cq.data === 'oyinchilar' && deps.store && cq.from && (await deps.store.getSetting('owner')) === String(cq.from.id)) {
       await tg('answerCallbackQuery', { callback_query_id: cq.id }).catch(() => {});
       return sendPlayers(tg, deps.store, cq.message.chat.id, deps.now || Date.now());
+    }
+    // Yangilik xabaridagi «Bunday xabar kelmasin» (tools/xabar.mjs keyingi safar bu odamni o'tkazib yuboradi)
+    if (cq.data === 'xabar-yoq' && cq.from) {
+      let ok = false;
+      try {
+        if (deps.store) ok = Boolean(await deps.store.muteNews(cq.from.id, deps.now || Date.now()));
+      } catch {
+        /* quyida aytiladi */
+      }
+      await tg('answerCallbackQuery', { callback_query_id: cq.id, text: ok ? "Xo'p, bunday xabarlar endi kelmaydi." : "Hozir saqlanmadi, birozdan keyin qayta bosing.", show_alert: !ok }).catch(() => {});
+      if (ok && cq.message)
+        await tg('editMessageReplyMarkup', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, ...(button.reply_markup ? button : { reply_markup: { inline_keyboard: [] } }) }).catch(() => {});
+      return;
     }
     // Eski xabarlardagi tugmalar (oldingi versiyadan qolgan) — yangi o'yinga yo'naltiramiz.
     await tg('answerCallbackQuery', { callback_query_id: cq.id, text: "Bu tugma eskirgan. Izquvar'ni oching 🕵️" }).catch(() => {});
@@ -229,11 +244,11 @@ async function sendPlayers(tg, db, chatId, now) {
   const head =
     `👥 <b>Barcha o'yinchilar</b> — ${list.length} ta\n` +
     `Jami tangalar: ${totalCoins} 🪙\n\n` +
-    `<i>⭐ tajriba (server tekshirgan) · 🔍 yechilgan ishlar · 🐫 Ipak yo'li · 🔭 Rasadxona · 🪙 tangalar (telefonidagi, oxirgi kirganda) · 🕑 oxirgi faollik</i>\n`;
+    `<i>⭐ tajriba (server tekshirgan) · 🔍 yechilgan ishlar · 🐫 Ipak yo'li · 🔭 Rasadxona · 🐺 Men kimman · 🪙 tangalar (telefonidagi, oxirgi kirganda) · 🕑 oxirgi faollik</i>\n`;
   const lines = list.map(
     (p, i) =>
       `\n${i + 1}. <b>${escH(p.nick || 'Nomsiz')}</b>${p.user_id === owner ? ' (siz)' : ''}\n` +
-      `   ⭐ ${p.xp} · 🔍 ${p.iq} · 🐫 ${p.kv} · 🔭 ${p.rs} · 🪙 ${p.coins ?? '—'} · 🕑 ${when(p.last)}`,
+      `   ⭐ ${p.xp} · 🔍 ${p.iq} · 🐫 ${p.kv} · 🔭 ${p.rs} · 🐺 ${p.mk || 0} · 🪙 ${p.coins ?? '—'} · 🕑 ${when(p.last)}`,
   );
   const parts = [];
   let cur = head;
@@ -630,7 +645,8 @@ function d1Store(DB) {
              MAX(COALESCE(s.updated_at, 0), COALESCE(c.at, 0), p.updated_at) AS last,
              (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id NOT LIKE 'kv-%') AS iq,
              (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id LIKE 'kv-%' AND v.case_id NOT LIKE 'kv-rs-%' AND v.case_id NOT LIKE 'kv-mk-%') AS kv,
-             (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id LIKE 'kv-rs-%') AS rs
+             (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id LIKE 'kv-rs-%') AS rs,
+             (SELECT COUNT(*) FROM solved v WHERE v.user_id = p.user_id AND v.case_id LIKE 'kv-mk-%') AS mk
            FROM players p LEFT JOIN scores s ON s.user_id = p.user_id LEFT JOIN coins c ON c.user_id = p.user_id
            ORDER BY xp DESC, last DESC LIMIT 1000`,
         ).all()
@@ -642,6 +658,10 @@ function d1Store(DB) {
         now,
         now,
       ),
+    async muteNews(id, now) {
+      await run('INSERT OR IGNORE INTO news_mute (user_id, at) VALUES (?, ?)', id, now);
+      return true;
+    },
     getSetting: async (k) => (await one('SELECT value FROM settings WHERE key = ?', k))?.value ?? null,
     setSetting: (k, v) => run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, v),
     async stats({ today, week, day }) {
@@ -678,7 +698,7 @@ function d1Store(DB) {
     },
     async countSolved(id) {
       const r = await one("SELECT SUM(CASE WHEN case_id LIKE 'kv-%' THEN 0 ELSE 1 END) AS iq, SUM(CASE WHEN case_id LIKE 'kv-%' AND case_id NOT LIKE 'kv-rs-%' AND case_id NOT LIKE 'kv-mk-%' THEN 1 ELSE 0 END) AS kv, SUM(CASE WHEN case_id LIKE 'kv-rs-%' THEN 1 ELSE 0 END) AS rs FROM solved WHERE user_id = ?", id);
-      return { iq: r?.iq || 0, kv: r?.kv || 0 };
+      return { iq: r?.iq || 0, kv: r?.kv || 0, rs: r?.rs || 0 };
     },
     putLook: (id, look, now) => run('INSERT INTO looks (user_id, look, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET look = excluded.look, updated_at = excluded.updated_at', id, look, now),
     async getLooks(ids) {

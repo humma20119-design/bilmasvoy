@@ -571,14 +571,14 @@ function homeScreen(el) {
             <span class="open">${fRun?.solved?.length ? `Davom etish · ${fRun.solved.length}/${featured.steps.length} dalil` : 'Ishni ochish'}</span>
           </button>`
         : kvNext
-          ? `<button class="folder kv-folder" data-tab="IPAK YO'LI" data-kvlevel="${kvNext.level.id}">
-              <span class="stamp teal">KARVON</span>
+          ? `<button class="folder kv-folder" data-tab="${{ rasad: "ULUG'BEK RASADXONASI", men: 'MEN KIMMAN?' }[kvNext.city.chapter] || "IPAK YO'LI"}" data-kvlevel="${kvNext.level.id}">
+              <span class="stamp teal">${{ rasad: 'YULDUZ', men: 'SIR' }[kvNext.city.chapter] || 'KARVON'}</span>
               <div class="no">${DISTRICTS.length + kvNext.index + 1}. ${esc(kvNext.city.name.toUpperCase())} · ${kvNext.j + 1}-JUMBOQ</div>
               <h2>${esc(kvNext.level.title)}</h2>
               <p>${esc(kvNext.level.story)}</p>
               <span class="open">Boshlash</span>
             </button>`
-          : `<div class="folder" data-tab="${karvonDone ? 'KARVON MANZILDA' : 'SHAHAR TINCH'}"><span class="stamp teal">BAJARILDI</span><h2>${karvonDone ? 'Karvon Toshkentga yetdi' : "Soya qo'lga olindi"}</h2><p>${karvonDone ? "Izquvar'ning barcha ishlari va Ipak yo'lining barcha jumboqlari yechildi. Endi kun ishi va tasodifiy ishlar — har biri unvoningizga mos qiyinlikda." : "Uchala tumandagi 30 ta ishning hammasi yopildi. Endi kun ishi va tasodifiy ishlar — har biri unvoningizga mos qiyinlikda."}</p></div>`
+          : `<div class="folder" data-tab="${karvonDone ? 'HAMMASI YECHILDI' : 'SHAHAR TINCH'}"><span class="stamp teal">BAJARILDI</span><h2>${karvonDone ? "To'rttala o'yin ham tugadi" : "Soya qo'lga olindi"}</h2><p>${karvonDone ? "Izquvar, Ipak yo'li, Rasadxona va «Men kimman?»ning hammasini yechdingiz. Endi kun ishi va tasodifiy ishlar — har biri unvoningizga mos qiyinlikda." : "Uchala tumandagi 30 ta ishning hammasi yopildi. Endi kun ishi va tasodifiy ishlar — har biri unvoningizga mos qiyinlikda."}</p></div>`
     }
     <div class="tiles">
       <button class="tile" data-daily>

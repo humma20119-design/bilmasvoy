@@ -25,8 +25,9 @@ jobs:
           🕵️ Shaharda 30 ta sirli ish: dalillarni yig'ing, gumonlanuvchilarni so'roq qiling va aybdorni toping.
           🐫 Ipak yo'li karvoni: Samarqanddan Toshkentgacha 35 ta qiyin jumboq.
           🔭 Ulug'bek rasadxonasi: nur ko'rinmaydi — oynalarni xayolda hisoblab joylang!
+          🐺 Men kimman? O'zingizni jonivorlar munosabatidan toping!
 
-          🏆 Reytingda do'stlaringiz bilan bellashing, tanga yig'ib detektivingizni kiyintiring.
+          🏆 Do'stlar bilan bellashing, tanga yig'ib detektivingizni kiyintiring.
 
           Boshlash uchun pastdagi «🔍 Izquvar» tugmasini bosing 👇"
           desc="$(printf '%s' "$desc" | sed 's/^          //')"

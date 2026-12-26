@@ -82,7 +82,7 @@ test("egasi: /egasi bir marta belgilanadi, /statistika faqat egasiga ishlaydi", 
   const pl = f.calls.at(-1).body.text;
   assert.match(pl, /Barcha o'yinchilar/);
   assert.match(pl, /Agent &lt;Tulki&gt;/);
-  assert.match(pl, /⭐ 130 · 🔍 1 · 🐫 0 · 🔭 0 · 🪙 145/);
+  assert.match(pl, /⭐ 130 · 🔍 1 · 🐫 0 · 🔭 0 · 🐺 0 · 🪙 145/);
   assert.doesNotMatch(pl, /\b30\b.*Tulki/, 'Telegram ID ko\'rsatilmaydi');
   await processUpdate({ callback_query: { id: 'q2', data: 'oyinchilar', from: { id: 20 }, message: { message_id: 5, chat: { id: 20, type: 'private' } } } }, {}, deps);
   assert.doesNotMatch(f.calls.at(-1).body.text || '', /Barcha o'yinchilar/, 'boshqalarga ko\'rinmaydi');

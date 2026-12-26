@@ -1,0 +1,38 @@
+# Qo'lda ishga tushiriladi: yangi o'yin haqidagi xabar. «sinov» — faqat bot egasiga, «hammaga» — har kimga bir marta.
+name: Yangilik xabari
+on:
+  workflow_dispatch:
+    inputs:
+      amal:
+        description: 'sinov yoki hammaga'
+        required: true
+        default: sinov
+        type: choice
+        options: [sinov, hammaga]
+permissions:
+  contents: read
+concurrency:
+  group: xabar
+  cancel-in-progress: false
+jobs:
+  xabar:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      AMAL: ${{ inputs.amal }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Yuborish
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          D1_ID="$(npx wrangler d1 list --json | jq -r '.[] | select(.name=="bilmasvoy") | (.uuid // .id // .database_id)' | head -n1)"
+          test -n "$D1_ID"
+          echo "::add-mask::$D1_ID"
+          export D1_ID APP="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/?v=${GITHUB_SHA::8}"
+          node tools/xabar.mjs "$AMAL"
