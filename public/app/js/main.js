@@ -8,6 +8,7 @@ import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
 import { sfx, setSound } from './audio.js';
 import { APIS } from './config.js';
 import { karvon } from '../karvon/karvon.js';
+import { VOWS, gameOf } from './vijdon.js';
 import { avatarHtml, headHtml, outfitImg, petImg, gadImg } from './avatar.js';
 import { BASES, OUTFITS, PETS, GADGETS, ITEM, RARE, DEFAULT_LOOK, rareOk, cleanLook, starter } from './wardrobe-data.js';
 
@@ -363,6 +364,7 @@ function topbar(small, title) {
 }
 
 function go(next) {
+  if (next.screen === 'kv-play' && !vowed(next.level)) return askVow(next.level, () => go(next));
   ui = next;
   render();
   window.scrollTo(0, 0);
@@ -375,6 +377,42 @@ function back() {
   if (ui.screen === 'puzzle' || ui.screen === 'accuse') return go({ screen: 'case', key: ui.key });
   if (ui.screen === 'board') return go({ screen: 'home' });
   return go({ screen: 'home' });
+}
+
+// ------------------------------------------------------------------ vijdon va'dasi
+// Har bir o'yinga kuniga birinchi kirishda chiqadi. Matnlar: vijdon.js
+const vowed = (level = '') => S.vijdon?.[gameOf(level)] === today();
+function askVow(level, then) {
+  const g = gameOf(level);
+  const t = VOWS[g];
+  const box = document.createElement('div');
+  box.className = 'vow';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.innerHTML = `<div class="vow-in"><small>${esc(t.game)}</small><h2>${esc(t.title)}</h2>${t.text.map((p) => `<p>${esc(p)}</p>`).join('')}
+    <blockquote>Men, <b>${esc(S.nick || 'o\'yinchi')}</b>, va'da beraman: javobni sun'iy intellektdan ham, birovdan ham olmayman. Yechsam, o'zim yechaman. Yecholmasam, buni ham halol tan olaman.</blockquote>
+    <button class="big-btn" data-yes disabled></button><button class="vow-no" data-no>Va'da bera olmayman</button></div>`;
+  document.body.append(box);
+  const yes = box.querySelector('[data-yes]');
+  let left = 6;
+  const tick = () => {
+    if (!box.isConnected) return;
+    yes.disabled = left > 0;
+    yes.textContent = left > 0 ? `Avval o'qing · ${left}` : "Va'da beraman";
+    if (left-- > 0) setTimeout(tick, 1000);
+  };
+  tick();
+  yes.onclick = () => {
+    S.vijdon = { ...S.vijdon, [g]: today() };
+    save();
+    haptic();
+    box.remove();
+    then();
+  };
+  box.querySelector('[data-no]').onclick = () => {
+    box.remove();
+    toast("Rostgo'yligingiz uchun rahmat. Tayyor bo'lsangiz, qaytib keling.");
+  };
 }
 
 function openSheet(html, bind) {
@@ -741,6 +779,7 @@ function kvSections() {
 }
 
 function openCase(key) {
+  if (!vowed() && !S.runs[key]?.done) return askVow('', () => openCase(key));
   haptic();
   sfx('page');
   const run = runOf(key);

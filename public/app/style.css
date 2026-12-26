@@ -550,3 +550,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Sun'iy intellektga eslatma: jumboq ekranlarida xira takrorlanuvchi yozuv (skrinshotda ham ko'rinadi) */
 .ai-guard { position: fixed; inset: 0; z-index: 9000; pointer-events: none; background-repeat: repeat; background-size: 560px 230px; opacity: .14; }
 @media print { .ai-guard { opacity: .3; } }
+
+/* Vijdon va'dasi */
+.vow { position: fixed; inset: 0; z-index: 9500; overflow: auto; display: flex; background: radial-gradient(ellipse at 50% 0, #2B3E4A, #0E171D 70%); color: #F4EFE2; }
+.vow-in { margin: auto; width: 100%; max-width: 440px; padding: calc(24px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom)); }
+.vow small { color: var(--brass); font-weight: 800; font-size: 14px; }
+.vow h2 { font-family: var(--type); font-weight: 400; font-size: 29px; line-height: 1.15; margin: 6px 0 16px; color: var(--lamp); }
+.vow p { font-size: 17px; line-height: 1.5; margin: 0 0 13px; }
+.vow blockquote { margin: 18px 0; padding: 14px 16px; border-radius: 12px; background: var(--file); color: #2B2113; font-size: 16.5px; line-height: 1.45; font-weight: 700; }
+.vow .big-btn { width: 100%; }
+.vow-no { display: block; width: 100%; margin-top: 14px; padding: 12px; border: 0; background: none; color: #AEBBC4; font: inherit; font-size: 15px; text-decoration: underline; }
