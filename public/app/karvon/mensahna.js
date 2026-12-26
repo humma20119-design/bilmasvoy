@@ -11,7 +11,8 @@ const ART = {
 };
 // Joylar: [markaz x, oyoq y, tomon] — 0 chapda (o'ngga qaraydi), 1 o'ngda
 export const SLOT = { it: [0.8, 0.66, 1], qoy: [0.2, 0.64, 0], tovuq: [0.17, 0.95, 0], sichqon: [0.84, 0.94, 1] };
-const HOME = [0.5, 0.9];
+const HOMES = { 1: [[0.5, 0.9]], 2: [[0.4, 0.92], [0.6, 0.92]], 3: [[0.36, 0.94], [0.5, 0.86], [0.64, 0.94]] };
+const TINT = ['236,240,244', '255,206,120', '150,196,255'];
 
 const VS = `attribute vec2 a;uniform vec2 view,pos,size;uniform float flip,rot,lift;varying vec2 v;
 void main(){vec2 q=a*1.16-.08;v=q;vec2 p=vec2((q.x-.5)*flip,(q.y-1.))*size;float s=sin(rot),c=cos(rot);vec2 m=vec2(0.,-size.y*.4);p-=m;p=vec2(c*p.x-s*p.y,s*p.x+c*p.y)+m;
@@ -34,7 +35,7 @@ const load = (src) =>
   });
 const ease = (x) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 
-export function meadow(scene, seers) {
+export function meadow(scene, seers, { souls: nSouls = 1, back = false } = {}) {
   scene.insertAdjacentHTML('afterbegin', `<img class="mk-bg" src="${IMG}otloq.webp" alt=""><canvas class="mk-gl"></canvas><canvas class="mk-fog"></canvas>`);
   const cg = scene.querySelector('.mk-gl');
   const cf = scene.querySelector('.mk-fog');
@@ -99,7 +100,9 @@ export function meadow(scene, seers) {
     else c2.setTransform(r, 0, 0, r, 0, 0);
   }
 
-  const soul = { x: HOME[0], y: HOME[1], tx: HOME[0], ty: HOME[1], show: 1, who: null, t0: 0 };
+  // back: qochgan jonivor qaytib keladi va munosabat tugagach holat tozalanadi (4–10-bo'limlar)
+  const souls = HOMES[nSouls].map((home, i) => ({ home, tint: TINT[i], x: home[0], y: home[1], tx: home[0], ty: home[1], who: null, t0: 0, veil: 1 }));
+  let demo = false; // kuzatish payti: faqat birinchi soya ko'rinadi
 
   function drawBeast(b, t) {
     const A = ART[b.id];
@@ -115,6 +118,8 @@ export function meadow(scene, seers) {
     let br = Math.sin(t * 2.1 + b.i) * 1.8;
     const step = Math.floor(e * 9) % 2;
     b.x = 0;
+    if (back && b.res === 'A' && e > 2.5) b.res = null;
+    if (back && b.res === 'P' && e > 2.5) b.res = null;
     if (b.res === 'A' && e > 0) {
       if (e < 3.6) {
         pose = 1;
@@ -124,7 +129,8 @@ export function meadow(scene, seers) {
         wag = Math.sin(t * 9) * 0.12;
       }
     } else if (b.res === 'Y' && e > 0) {
-      const mv = ease(e / 1.1);
+      const mv = ease(e / 1.1) * (back ? 1 - ease((e - 1.9) / 0.8) : 1);
+      if (back && e > 2.8) b.res = null;
       b.x = mv * (b.id === 'it' ? 0.05 : 0.09) * (side ? -1 : 1);
       if (b.id === 'it') {
         pose = e < 6 ? 2 : 0;
@@ -136,14 +142,19 @@ export function meadow(scene, seers) {
       br *= 1.2;
     } else if (b.res === 'Q' && e > 0) {
       if (e < 0.28) lift = Math.sin((e / 0.28) * Math.PI) * H * 0.03;
-      else {
+      else if (back && e > 1.45) {
+        const q = ease((e - 1.45) / 1.1);
+        pose = b.id === 'sichqon' ? 1 : step ? 2 : 0;
+        b.x = (side ? 1 : -1) * 0.5 * (1 - q);
+        if (e > 2.6) b.res = null;
+      } else {
         const q = e - 0.28;
         flip = -flip;
         pose = b.id === 'sichqon' ? 1 : step ? 1 : 2;
         b.x = (side ? 1 : -1) * (q * 0.25 + q * q * 0.5);
         lift = Math.abs(Math.sin(q * 15)) * H * 0.016;
         rot = Math.sin(q * 15) * 0.045;
-        if (q > 1.5) b.gone = true;
+        if (!back && q > 1.5) b.gone = true;
       }
     } else if (b.res === 'P' && e > 0) head += Math.sin(Math.min(1, e / 2.4) * Math.PI) * (b.id === 'it' ? -0.1 : 0.16);
     if (b.gone) return;
@@ -193,13 +204,31 @@ export function meadow(scene, seers) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  function drawSoul(t) {
+  function drawVeil(b, t) {
+    const [sx, sy] = SLOT[b.id];
+    b.vy = (b.vy || 0) + ((b.veil ? 1 : 0) - (b.vy || 0)) * 0.09;
+    if (b.vy < 0.02) return;
+    for (let i = 0; i < 22; i++) {
+      const a = i * 2.4 + t * 0.4;
+      const r = W * 0.1;
+      const x = sx * W + Math.cos(a) * W * 0.1 * (0.3 + (i % 5) / 5);
+      const y = sy * H - H * 0.1 + Math.sin(a * 1.3) * H * 0.07;
+      const g = f2.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(226,232,236,${0.85 * b.vy})`);
+      g.addColorStop(1, 'rgba(226,232,236,0)');
+      f2.fillStyle = g;
+      f2.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+  }
+
+  function drawSoul(soul, t) {
     const rev = soul.who ? ease((t - soul.t0) / 1.6) : 0;
     const cx = soul.x * W;
     const by = soul.y * H;
     const h = H * 0.34;
     if (soul.img) {
-      const k = Math.min((H * 0.42) / soul.img.height, (W * 0.44) / soul.img.width);
+      const z = nSouls > 1 && !demo ? 0.66 : 1;
+      const k = Math.min((H * 0.42 * z) / soul.img.height, (W * 0.44 * z) / soul.img.width);
       const w = soul.img.width * k;
       const hh = soul.img.height * k;
       f2.save();
@@ -217,7 +246,7 @@ export function meadow(scene, seers) {
       f2.drawImage(soul.img, cx - w / 2, by - hh, w, hh);
       f2.restore();
     }
-    const fade = 1 - rev;
+    const fade = Math.max(1 - rev, soul.haze || 0);
     if (fade <= 0.01) return;
     for (let i = 0; i < 30; i++) {
       const v = i / 30;
@@ -228,8 +257,8 @@ export function meadow(scene, seers) {
       const r = q * (1.1 + 0.22 * Math.sin(t * 1.1 + i));
       const g = f2.createRadialGradient(x, y, 0, x, y, r);
       const dark = i % 3 === 0;
-      g.addColorStop(0, dark ? `rgba(58,66,80,${0.46 * fade})` : `rgba(236,240,244,${0.33 * fade})`);
-      g.addColorStop(1, dark ? 'rgba(58,66,80,0)' : 'rgba(236,240,244,0)');
+      g.addColorStop(0, dark ? `rgba(58,66,80,${0.46 * fade})` : `rgba(${soul.tint},${0.33 * fade})`);
+      g.addColorStop(1, dark ? 'rgba(58,66,80,0)' : `rgba(${soul.tint},0)`);
       f2.fillStyle = g;
       f2.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
@@ -243,38 +272,60 @@ export function meadow(scene, seers) {
     const t = now();
     const dt = Math.min(0.05, t - last);
     last = t;
-    soul.x += (soul.tx - soul.x) * Math.min(1, dt * 3.2);
-    soul.y += (soul.ty - soul.y) * Math.min(1, dt * 3.2);
+    for (const s of souls) {
+      s.x += (s.tx - s.x) * Math.min(1, dt * 3.2);
+      s.y += (s.ty - s.y) * Math.min(1, dt * 3.2);
+    }
     f2.clearRect(0, 0, W, H);
     if (gl) {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
     } else c2.clearRect(0, 0, W, H);
     [...beasts].sort((a, b) => SLOT[a.id][1] - SLOT[b.id][1]).forEach((b) => drawBeast(b, t));
-    drawSoul(t);
+    (demo ? souls.slice(0, 1) : [...souls].sort((a, b) => a.y - b.y)).forEach((s) => drawSoul(s, t));
+    if (back) beasts.forEach((b) => drawVeil(b, t));
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
   return {
     /** Soya jonivorga yaqinlashadi (d: 'n' yaqin, 'f' uzoq), jonivor 1 soniyadan keyin munosabat bildiradi. */
-    meet(id, d, res) {
+    meet(id, d, res, u = 0) {
+      const soul = souls[u];
       const [sx, sy, side] = SLOT[id];
       const near = d === 'n';
-      soul.tx = near ? sx + (side ? -0.25 : 0.25) : HOME[0] + (sx - HOME[0]) * -0.25;
+      soul.tx = near ? sx + (side ? -0.25 : 0.25) : 0.5 + (sx - 0.5) * -0.25;
       soul.ty = near ? sy + 0.01 : 0.84;
       const b = beasts.find((x) => x.id === id);
       b.res = res;
       b.t0 = now() + 0.95;
-      setTimeout(() => ((soul.tx = HOME[0]), (soul.ty = HOME[1])), 3000);
+      setTimeout(() => ([soul.tx, soul.ty] = soul.home), back ? 2600 : 3000);
+    },
+    /** Jonivor soya qimirlamasdan munosabat bildiradi (kuzatish va guvohlar uchun) */
+    act(id, res, delay = 0) {
+      const b = beasts.find((x) => x.id === id);
+      b.res = res;
+      b.t0 = now() + delay;
+    },
+    veil(id) {
+      beasts.forEach((b) => (b.veil = b.id === id));
+    },
+    /** Kuzatish: birinchi soya o'rnida tanlangan qiyofa turadi (null — kuzatish tugadi) */
+    async show(who, haze = 0) {
+      const m = who && (await load(`${IMG}${ART[who] ? `${who}0` : who}.webp`));
+      demo = Boolean(who);
+      Object.assign(souls[0], { who, img: m || null, t0: now() - 1, haze, x: 0.5, y: 0.93, tx: 0.5, ty: 0.93 });
+      if (!who) [souls[0].tx, souls[0].ty] = souls[0].home;
     },
     reset() {
       beasts.forEach((b) => Object.assign(b, { res: null, gone: false }));
-      Object.assign(soul, { tx: HOME[0], ty: HOME[1], who: null, img: null });
+      demo = false;
+      beasts.forEach((b) => (b.veil = false));
+      souls.forEach((s) => Object.assign(s, { tx: s.home[0], ty: s.home[1], who: null, img: null, haze: 0 }));
     },
-    async reveal(who) {
+    async reveal(who, u = 0) {
       const m = await load(`${IMG}${ART[who] ? `${who}0` : who}.webp`);
-      Object.assign(soul, { who, img: m, t0: now(), tx: HOME[0], ty: 0.95 });
+      Object.assign(souls[u], { who, img: m, t0: now(), haze: 0, tx: nSouls > 1 ? (nSouls === 2 ? [0.36, 0.64] : [0.33, 0.52, 0.69])[u] : 0.5, ty: 0.95 });
     },
   };
 }

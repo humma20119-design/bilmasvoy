@@ -2,21 +2,32 @@
 import { SECTIONS as RAW, LEVELS, initial, options, apply, react, worstOutcomes, judge, bestMoves, costOf, need } from './men.js';
 import { shell } from './common.js';
 import { meadow, SLOT } from './mensahna.js';
+import { SECTIONS2, LEVELS2 } from './men2.js';
+import { playMen2 } from './menkimman2.js';
 
 const IMG = 'img/men/';
 export const NAME = { bori: "Bo'ri", tulki: 'Tulki', mushuk: 'Mushuk', chopon: "Cho'pon", it: 'It', qoy: "Qo'y", sichqon: 'Sichqon', tovuq: 'Tovuq' };
 const DID = { A: 'hurdi', Q: 'qochdi', Y: 'yaqin keldi', P: 'parvo qilmadi' };
 const DOES = { A: 'huradi', Q: 'qochadi', Y: 'yaqin keladi', P: 'parvo qilmaydi' };
 const VOICE = { it: 'bark', qoy: 'baa', sichqon: 'squeak', tovuq: 'cluck' };
-const PUZZLE = ["Jonivorlar munosabati", 'Oz savol, aniq javob', 'Uzoqdan va yaqindan'];
+const PUZZLE = ['Jonivorlar munosabati', 'Oz savol, aniq javob', 'Uzoqdan va yaqindan', 'Kun va tun', 'Bittasi niqobda', 'Ikki noma\'lum soya', 'Boshqaning ko\'zi bilan', 'Uch noma\'lum soya', 'Har qadamda yangi qiyofa', 'Boshqaga yo\'l ko\'rsatish'];
 const INTRO = [
   "O'zingizni ko'rmaysiz. Jonivorlarga yaqinlashing: kim qochadi, kim yaqin keladi — shundan kimligingizni toping.",
   "Yaqinlashish soni kam. Kimdan boshlashni oldindan o'ylang.",
   "Jonivor uzoqdan boshqacha, yaqindan boshqacha munosabat qiladi. Qochgani esa qaytmaydi.",
+  "Bundan buyon jadval yo'q: har safar jonivorlarning fe'li yangi, uni o'zingiz kuzatib o'rganasiz. Kunduzi va tunda ular boshqacha.",
+  "Jonivorlardan biri niqobda va teskarisini ko'rsatadi. Kimga ishonishni o'zingiz hal qilasiz.",
+  "Yoningizda yana bir soya bor, u ham o'zini bilmaydi. Ikkalangizni ham toping.",
+  "Siz borgan jonivorni tuman yopadi. Faqat guvohning munosabatini ko'rasiz.",
+  "Uchta soya, hech kim o'zini bilmaydi. Hammasini toping.",
+  "Har qadamdan keyin boshqa qiyofaga aylanasiz. Hozir kimsiz?",
+  "Hammasi teskari: endi siz bilasiz, adashgan soya esa bilmaydi. Uni o'ziga olib boring.",
 ];
-export const SECTIONS = RAW.map((s, i) => ({ ...s, puzzle: PUZZLE[i], intro: INTRO[i] }));
+export const SECTIONS = [...RAW, ...SECTIONS2].map((s, i) => ({ ...s, puzzle: PUZZLE[i], intro: INTRO[i] }));
 
 export function playMen(el, ctx, levelId) {
+  const hard = LEVELS2.find((l) => l.id === levelId);
+  if (hard) return playMen2(el, ctx, hard, SECTIONS[hard.sec], NAME);
   const level = LEVELS.find((l) => l.id === levelId);
   const sec = SECTIONS[level.sec];
   let st = initial(level);

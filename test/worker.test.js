@@ -560,3 +560,37 @@ test("Men kimman: halol yechim o'tadi, soxta munosabat va tavakkal rad etiladi, 
   assert.equal((await playKv(db, 93, l.id, { ...h, answer: h.answer === 'bori' ? 'tulki' : 'bori' })).ok, false);
   assert.equal((await playKv(db, 94, l.id, { ...h, moves: h.moves.map((m) => ({ ...m, res: 'X' })) })).ok, false);
 });
+
+import * as M2 from '../public/app/karvon/men2.js';
+import { POOL as M2P } from '../public/app/karvon/men2-pool.js';
+test("Men kimman 4–10: 35 daraja, server har o'yinchini o'z o'tlog'i bo'yicha tekshiradi", async () => {
+  assert.equal(M2.LEVELS2.length, 35);
+  const db = memDb();
+  const honest = (l, v) => {
+    const w = M2.build(l, v);
+    let H = w.H;
+    const moves = [];
+    const S = l.mir ? null : M2.solver(w);
+    const path = l.mir ? M2.guide(w)[0] : null;
+    while (!M2.unique(H)) {
+      const t = moves.length;
+      const a = l.mir ? path[t] : S.best(H, t, l.k - t)[0];
+      assert.ok(a && t < l.k, l.id);
+      H = M2.narrow(w, H, a, t, M2.seen(w, w.truth, a, t));
+      moves.push(a);
+    }
+    return { v, moves, answer: M2.answerOf(w, w.truth, moves.length), steps: moves.length, hints: 0, saw: false };
+  };
+  for (const l of M2.LEVELS2) {
+    assert.ok(M2P[l.id]?.length >= 30, `${l.id}: tuzilma kam`);
+    const r = await playKv(db, 95, l.id, honest(l, [M2P[l.id][3], 777]));
+    assert.equal(r.ok, true, `${l.id}: ${r.reason}`);
+    assert.equal(r.stars, 3);
+  }
+  assert.equal((await db.countSolved(95)).kv, 0);
+  const l = M2.LEVELS2[4];
+  const h = honest(l, [M2P[l.id][0], 5]);
+  assert.equal((await playKv(db, 96, l.id, { ...h, moves: [] , steps: 1 })).ok, false);
+  assert.equal((await playKv(db, 97, l.id, { ...h, v: [999999, 5] })).ok, false);
+  assert.equal((await playKv(db, 98, l.id, { ...h, answer: '9' })).ok, false);
+});
