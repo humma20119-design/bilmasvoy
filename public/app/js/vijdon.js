@@ -34,3 +34,16 @@ export const VOWS = {
     ],
   },
 };
+
+/** «Va'da bera olmayman» bosilganda: buning haqiqiy oqibatlari. */
+export const REFUSE = {
+  title: "Va'da bera olmaslikning narxi",
+  now: ["Bu o'yin hozir ochilmaydi.", "Undan tajriba ham, tanga ham olmaysiz. Reytingda esa halol o'ynaganlar sizdan o'tib ketaveradi."],
+  later: [
+    "O'ylamagan aql kuchsizlanadi. Bugun jumboqni birovga yechtirgan odam ertaga oddiy masala oldida ham o'ziga ishonmaydi.",
+    "Tayyor javob odat bo'ladi. Imtihon xonasida esa yoningizda na telefon, na sun'iy intellekt bo'ladi.",
+    "Ishonch bir kunda yo'qoladi, yillab qaytmaydi. Bir marta aldagan odamning haqiqiy yutug'iga ham shubha bilan qarashadi.",
+    "Eng yomoni: maqtov eshitasiz-u, ichingizda bir ovoz «bu meniki emas» deb turadi.",
+  ],
+  end: "Xato qilish uyat emas. Yecholmaslik ham uyat emas. Uyati — birovning aqlini o'ziniki deb ko'rsatish.",
+};

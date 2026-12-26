@@ -560,3 +560,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .vow blockquote { margin: 18px 0; padding: 14px 16px; border-radius: 12px; background: var(--file); color: #2B2113; font-size: 16.5px; line-height: 1.45; font-weight: 700; }
 .vow .big-btn { width: 100%; }
 .vow-no { display: block; width: 100%; margin-top: 14px; padding: 12px; border: 0; background: none; color: #AEBBC4; font: inherit; font-size: 15px; text-decoration: underline; }
+.vow.refuse { background: radial-gradient(ellipse at 50% 0, #4A2320, #160C0C 70%); }
+.vow h3 { margin: 14px 0 4px; font-size: 16px; color: #F0A58C; }
+.vow ul { margin: 0; padding-left: 20px; }
+.vow li { font-size: 16px; line-height: 1.42; margin-bottom: 7px; }

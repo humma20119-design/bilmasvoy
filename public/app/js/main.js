@@ -8,7 +8,7 @@ import { SHAPES, COLORS as MCOLORS } from './puzzles/matrix.js';
 import { sfx, setSound } from './audio.js';
 import { APIS } from './config.js';
 import { karvon } from '../karvon/karvon.js';
-import { VOWS, gameOf } from './vijdon.js';
+import { VOWS, REFUSE, gameOf } from './vijdon.js';
 import { avatarHtml, headHtml, outfitImg, petImg, gadImg } from './avatar.js';
 import { BASES, OUTFITS, PETS, GADGETS, ITEM, RARE, DEFAULT_LOOK, rareOk, cleanLook, starter } from './wardrobe-data.js';
 
@@ -409,9 +409,27 @@ function askVow(level, then) {
     box.remove();
     then();
   };
+  // Rad etsa: avval oqibatlari, keyin yana tanlov
   box.querySelector('[data-no]').onclick = () => {
-    box.remove();
-    toast("Rostgo'yligingiz uchun rahmat. Tayyor bo'lsangiz, qaytib keling.");
+    const ul = (a) => `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    const why = document.createElement('div');
+    why.className = 'vow-in';
+    why.innerHTML = `<small>${esc(t.game)}</small><h2>${esc(REFUSE.title)}</h2><h3>Hozir</h3>${ul(REFUSE.now)}<h3>Odatga aylansa</h3>${ul(REFUSE.later)}<blockquote>${esc(REFUSE.end)}</blockquote>
+      <button class="big-btn" data-back>Va'daga qaytaman</button><button class="vow-no" data-leave>Baribir chiqaman</button>`;
+    const first = box.firstElementChild;
+    first.replaceWith(why);
+    box.classList.add('refuse');
+    box.scrollTop = 0;
+    haptic();
+    why.querySelector('[data-back]').onclick = () => {
+      why.replaceWith(first);
+      box.classList.remove('refuse');
+      box.scrollTop = 0;
+    };
+    why.querySelector('[data-leave]').onclick = () => {
+      box.remove();
+      toast("Rostgo'yligingiz uchun rahmat. Tayyor bo'lsangiz, qaytib keling.");
+    };
   };
 }
 
