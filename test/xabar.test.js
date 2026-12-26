@@ -37,7 +37,7 @@ test('xabar: hammaga bir martadan, qayta ishga tushsa takrorlanmaydi', async () 
 
 test('xabar: tunda hammaga yuborilmaydi', async () => {
   const s = setup();
-  await assert.rejects(broadcast({ ...s, now: () => Date.UTC(2026, 11, 26, 20), mode: 'hammaga', send: async () => ({ ok: true }) }), /9:00/);
+  await assert.rejects(broadcast({ ...s, now: () => Date.UTC(2026, 11, 26, 20), mode: 'hammaga', send: async () => ({ ok: true }) }), /8:00/);
 });
 
 test('«Bunday xabar kelmasin» saqlanadi va tugma olinadi', async () => {

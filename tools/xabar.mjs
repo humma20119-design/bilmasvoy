@@ -16,7 +16,7 @@ export const keyboard = (app) => ({
 });
 export const goodHour = (now) => {
   const h = new Date(now + 5 * 3600e3).getUTCHours(); // Toshkent vaqti
-  return h >= 9 && h < 21;
+  return h >= 8 && h < 21;
 };
 
 /** send(id) → { ok, code, wait }; q(sql, ...params) → qatorlar */
@@ -29,7 +29,7 @@ export async function broadcast({ mode, q, send, now = Date.now, sleep = (ms) =>
     return { yuborildi: 1 };
   }
   if (mode !== 'hammaga') throw new Error("Noma'lum amal");
-  if (!goodHour(now())) throw new Error('Hammaga faqat 9:00–21:00 orasida (Toshkent) yuboriladi');
+  if (!goodHour(now())) throw new Error('Hammaga faqat 8:00–21:00 orasida (Toshkent) yuboriladi');
   const list = await q(
     `SELECT user_id FROM (SELECT user_id FROM bot_users UNION SELECT user_id FROM players)
      WHERE user_id != ? AND user_id NOT IN (SELECT user_id FROM news_mute) AND user_id NOT IN (SELECT user_id FROM news_sent WHERE news = ?)`,
