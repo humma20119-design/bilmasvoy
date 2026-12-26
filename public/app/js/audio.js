@@ -1,4 +1,5 @@
-// Izquvar ovozlari — fayl yo'q, hammasi brauzerning o'zida (Web Audio) sintez qilinadi.
+// Izquvar ovozlari — brauzerning o'zida (Web Audio) sintez qilinadi. Faqat «Men kimman?» jonivorlari
+// haqiqiy yozuv (snd/men/, mualliflari MANBA.md da); yuklanmasa, sintez ishlaydi.
 // Ovoz faqat o'yinchi biror narsani bosgandan keyin yoqiladi (brauzer qoidasi).
 
 let ctx = null;
@@ -110,10 +111,47 @@ const SOUNDS = {
   tick: () => tone(2000, 0, 0.02, { type: 'square', vol: 0.03 }),
 };
 
+// Jonivor yozuvlari: har biri ikki xil, navbat bilan almashadi
+const FILES = { bark: 'it', baa: 'qoy', squeak: 'sichqon', cluck: 'tovuq' };
+const raw = {}; // yuklangan mp3 baytlari
+const bufs = {}; // ochilgan ovozlar
+const turn = {};
+
+export function loadVoices() {
+  for (const f of Object.values(FILES))
+    for (const i of [0, 1])
+      raw[f + i] ??= fetch(`snd/men/${f}${i}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+        .catch(() => {
+          delete raw[f + i]; // keyingi kirishda yana urinadi
+          return null;
+        });
+}
+
+function voice(name) {
+  const f = FILES[name];
+  const key = f + ((turn[f] = (turn[f] ?? 1) ^ 1));
+  bufs[key] ??= (raw[key] ?? Promise.resolve(null))
+    .then((b) => b && new Promise((ok, no) => ctx.decodeAudioData(b.slice(0), ok, no)))
+    .catch(() => null);
+  const asked = performance.now();
+  bufs[key].then((b) => {
+    if (!b) delete bufs[key];
+    if (!enabled || performance.now() - asked > 700) return; // kechikkan ovoz sahnaga mos kelmaydi
+    if (!b) return SOUNDS[name]();
+    const src = ctx.createBufferSource();
+    src.buffer = b;
+    src.playbackRate.value = 0.97 + Math.random() * 0.06;
+    src.connect(master);
+    src.start();
+  });
+}
+
 export function sfx(name) {
   if (!enabled || !SOUNDS[name]) return;
   try {
     if (!ac()) return;
+    if (FILES[name]) return voice(name);
     SOUNDS[name]();
   } catch {
     /* ovoz bo'lmasa ham o'yin davom etadi */

@@ -4,6 +4,7 @@ import { shell } from './common.js';
 import { meadow, SLOT } from './mensahna.js';
 import { SECTIONS2, LEVELS2 } from './men2.js';
 import { playMen2 } from './menkimman2.js';
+import { loadVoices } from '../js/audio.js';
 
 const IMG = 'img/men/';
 export const NAME = { bori: "Bo'ri", tulki: 'Tulki', mushuk: 'Mushuk', chopon: "Cho'pon", it: 'It', qoy: "Qo'y", sichqon: 'Sichqon', tovuq: 'Tovuq' };
@@ -26,6 +27,7 @@ const INTRO = [
 export const SECTIONS = [...RAW, ...SECTIONS2].map((s, i) => ({ ...s, puzzle: PUZZLE[i], intro: INTRO[i] }));
 
 export function playMen(el, ctx, levelId) {
+  loadVoices();
   const hard = LEVELS2.find((l) => l.id === levelId);
   if (hard) return playMen2(el, ctx, hard, SECTIONS[hard.sec], NAME);
   const level = LEVELS.find((l) => l.id === levelId);
