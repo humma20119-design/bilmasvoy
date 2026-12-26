@@ -463,7 +463,7 @@ const mmss = (sec) => `${sec < 0 ? '-' : ''}${Math.floor(Math.abs(sec) / 60)}:${
 function timerChip(key) {
   const t = timeLeft(key);
   if (t === null) return '';
-  return `<span class="timer${t < 0 ? ' late' : t < 120 ? ' low' : ''}" data-timer>⏱ ${t < 0 ? 'Vaqt tugadi' : mmss(t)}</span>`;
+  return `<span class="timer${t < 0 ? ' late' : t < 120 ? ' low' : ''}" data-timer>⏱ ${t < 0 ? "Bonus vaqti tugadi, davom etavering" : mmss(t)}</span>`;
 }
 function startTicker() {
   clearInterval(ticker);
@@ -471,7 +471,7 @@ function startTicker() {
   ticker = setInterval(() => {
     document.querySelectorAll('[data-timer]').forEach((el) => {
       const t = timeLeft(ui.key);
-      el.textContent = t === null ? '' : `⏱ ${t < 0 ? 'Vaqt tugadi' : mmss(t)}`;
+      el.textContent = t === null ? '' : `⏱ ${t < 0 ? "Bonus vaqti tugadi, davom etavering" : mmss(t)}`;
       el.classList.toggle('low', t !== null && t >= 0 && t < 120);
       el.classList.toggle('late', t !== null && t < 0);
     });

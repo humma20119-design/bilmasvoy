@@ -67,7 +67,11 @@ export function generate(rng, d, ctx = {}) {
       answer: truth,
       intro: "Voqealar aralashib ketgan. Dalillarni o'qing va voqealarni bo'lgan tartibida bosing: birinchi bo'lganini birinchi.",
       hints: [
-        "Avval «birinchi» yoki «oxirgi» degan dalilni qidiring — u voqeani darhol joyiga qo'yadi.",
+        clues.some((c) => c.kind === 'first' || c.kind === 'last')
+          ? "Avval «birinchi» yoki «oxirgi» degan dalilni qidiring — u voqeani darhol joyiga qo'yadi."
+          : clues.some((c) => c.kind === 'next')
+            ? "Avval «darhol» degan dalilni toping: o'sha ikki voqeani yonma-yon juft qilib oling. Keyin juftni o'rinlarga qo'yib, qolgan dalillarni birma-bir tekshiring."
+            : "Bitta voqeani tanlab, har bir o'ringa qo'yib ko'ring va dalillarni birma-bir tekshiring: mos kelmagan o'rinlar tushib qoladi.",
         `Birinchi voqea: «${events[truth[0]]}».`,
         `To'g'ri tartib: ${truth.map((e) => `«${events[e]}»`).join(' → ')}.`,
       ],
