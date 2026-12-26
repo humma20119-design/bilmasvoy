@@ -28,8 +28,8 @@ const shuffle = (a, r) => {
 const L = (title, n, m, best, o, story, thought) => ({ title, n, m, best, k: best, ...o, story, thought });
 const RAW = [
   { id: 'mk-holat', name: 'Men kimman: kun va tun', all: { day: 1 }, levels: [
-    L('Birinchi tun', 4, 2, 2, {}, "Bu o'tloqda jonivorlar siz bilganingizdek emas. Har qadamdan keyin kun tunga almashadi, tunda esa ular boshqacha tutadi o'zini.", "Bir jonivor kunduzi boshqa, tunda boshqa. Qaysi biri haqiqiysi?"),
-    L("G'ira-shira", 5, 2, 2, {}, "Kimga kunduzi, kimga tunda borishni o'ylang.", "To'g'ri savol noto'g'ri paytda berilsa, javobi ham boshqa bo'ladi."),
+    L("Notanish o'tloq", 4, 2, 2, { day: 0 }, "Bu o'tloqda jonivorlar siz bilganingizdek emas: qo'y bo'ridan qo'rqmasligi, tovuqdan qochishi mumkin. Avval ularni kuzatib o'rganing.", "Bilganlaringiz har joyda ham to'g'ri kelavermaydi."),
+    L('Birinchi tun', 5, 2, 2, {}, "Endi har qadamdan keyin kun tunga almashadi. Tunda jonivorlar boshqacha tutadi o'zini.", "To'g'ri savol noto'g'ri paytda berilsa, javobi ham boshqa bo'ladi."),
     L('Uch guvoh', 5, 3, 2, {}, "Jonivor ko'paydi, qadam esa ikkita.", "Hammani so'rab chiqish shart emas."),
     L('Uzun tun', 6, 3, 2, {}, "Olti nomzod, ikki qadam: biri kunduzi, biri tunda.", "Vaqt ham savolning bir qismi."),
     L('Tong oldi', 7, 3, 3, { boss: true }, "Yetti nomzod, uch qadam: kun, tun va yana kun.", "Savol: kayfiyatingiz o'zgarsa, siz ham o'zgarasizmi?"),
